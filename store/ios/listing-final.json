@@ -1,6 +1,6 @@
 {
   "_readme": "Text sent to App Store Connect by .github/workflows/apple-metadata.yml. Copy comes from docs/specs/app-store-listing.md (name variant A, the recommended one). Tim reviews THIS file; apply is refused until approved is true. Open decisions are tracked in issue #114.",
-  "approved": false,
+  "approved": true,
   "locale": "en-US",
   "appInfo": {
     "name": "Would You Rather? Family Fun",
