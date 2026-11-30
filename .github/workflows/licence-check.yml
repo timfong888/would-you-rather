@@ -1,0 +1,62 @@
+name: Licence Check
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '30 9 * * 1'  # weekly Monday 09:30 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          persist-credentials: false
+
+      - name: Check licences against allow-list
+        continue-on-error: true
+        run: |
+          python3 - <<'PYEOF'
+          import json, re, os, sys
+
+          RESTRICTED = re.compile(
+              r'\b(BUSL-?1\.1|GPL-2\.0|GPL-3\.0|AGPL-?3\.0|SSPL-?1\.0|EUPL|CDDL|EPL-?\d)\b',
+              re.I,
+          )
+
+          allow_path = 'licence-allow-list.json'
+          allow_list = json.load(open(allow_path)) if os.path.exists(allow_path) else {'allowList': []}
+          allowed = {a['name'] for a in allow_list.get('allowList', [])}
+
+          lock_files = [f for f in ['package-lock.json', 'tools/eas-cli/package-lock.json']
+                        if os.path.exists(f)]
+
+          flagged = []
+          for lock_path in lock_files:
+              data = json.load(open(lock_path))
+              for pkg_path, info in data.get('packages', {}).items():
+                  if not pkg_path:
+                      continue
+                  name = pkg_path.split('node_modules/')[-1]
+                  licence = info.get('license', '')
+                  if RESTRICTED.search(str(licence)):
+                      if name in allowed:
+                          print(f'ALLOWED   {name} ({licence})  [{lock_path}]')
+                      else:
+                          flagged.append((name, licence, lock_path))
+
+          if flagged:
+              print(f'\n{len(flagged)} unapproved restricted licence(s):')
+              for name, lic, path in flagged:
+                  print(f'  RESTRICTED  {name} ({lic})  [{path}]')
+              print('\nAdd to licence-allow-list.json if approved.')
+              sys.exit(1)
+          else:
+              print('All restricted licences are approved or none found.')
+          PYEOF

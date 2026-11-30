@@ -1,0 +1,99 @@
+name: OSV-Scanner
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '30 8 * * 1'  # weekly Monday 08:30 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          persist-credentials: false
+
+      - name: Run OSV-Scanner
+        id: osv
+        continue-on-error: true
+        uses: google/osv-scanner-action/osv-scanner-action@e69cc6c86b31f1e7e23935bbe7031b50e51082de # v2.0.2
+        with:
+          scan-args: |-
+            --format=json
+            --output=osv-results.json
+            --recursive
+            ./
+
+      - name: Open issues for medium+ findings
+        if: always() && steps.osv.outcome != 'skipped'
+        uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7
+        with:
+          script: |
+            const fs = require('fs');
+            if (!fs.existsSync('osv-results.json')) {
+              console.log('No results file; scanner may have errored before writing.');
+              return;
+            }
+            const data = JSON.parse(fs.readFileSync('osv-results.json', 'utf8'));
+            const SEVERITY = new Set(['CRITICAL', 'HIGH', 'MEDIUM']);
+            const findings = [];
+            for (const result of (data.results || [])) {
+              for (const pkg of (result.packages || [])) {
+                const { name, version, ecosystem } = pkg.package || {};
+                for (const v of (pkg.vulnerabilities || [])) {
+                  const sev = (v.database_specific?.severity || '').toUpperCase();
+                  if (!SEVERITY.has(sev)) continue;
+                  findings.push({ name, version, ecosystem, id: v.id, sev, summary: v.summary || '' });
+                }
+              }
+            }
+            if (!findings.length) {
+              console.log('No medium+ vulnerabilities found.');
+              return;
+            }
+            console.log(`Found ${findings.length} vulnerability(ies) >= MEDIUM`);
+
+            // Ensure label exists
+            try {
+              await github.rest.issues.getLabel({
+                owner: context.repo.owner, repo: context.repo.repo, name: 'osv-vulnerability',
+              });
+            } catch {
+              await github.rest.issues.createLabel({
+                owner: context.repo.owner, repo: context.repo.repo,
+                name: 'osv-vulnerability', color: 'e11d48', description: 'Flagged by OSV-Scanner',
+              });
+            }
+
+            const { data: open } = await github.rest.issues.listForRepo({
+              owner: context.repo.owner, repo: context.repo.repo,
+              state: 'open', labels: 'osv-vulnerability', per_page: 100,
+            });
+            for (const f of findings) {
+              const title = `OSV: ${f.id} in ${f.name}@${f.version} [${f.sev}]`;
+              if (open.some(i => i.title === title)) {
+                console.log('Already open:', title);
+                continue;
+              }
+              await github.rest.issues.create({
+                owner: context.repo.owner, repo: context.repo.repo,
+                title,
+                body: [
+                  `**Package:** \`${f.name}@${f.version}\` (${f.ecosystem})`,
+                  `**Severity:** ${f.sev}`,
+                  `**ID:** [${f.id}](https://osv.dev/vulnerability/${f.id})`,
+                  `**Summary:** ${f.summary}`,
+                  '',
+                  `*Found by OSV-Scanner on ${new Date().toISOString().slice(0, 10)}.*`,
+                ].join('\n'),
+                labels: ['osv-vulnerability'],
+              });
+              console.log('Opened issue:', title);
+            }
