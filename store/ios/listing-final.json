@@ -4,7 +4,7 @@
   "locale": "en-US",
   "appInfo": {
     "name": "Would You Rather? Family Fun",
-    "subtitle": "Questions for the whole family",
+    "subtitle": "Icebreaker questions & games",
     "privacyPolicyUrl": "https://www.wouldyourather.fyi/privacy"
   },
   "version": {
@@ -12,8 +12,45 @@
     "description": "One question, two choices, a table full of opinions. Would You Rather turns dinner, car rides and waiting rooms into real conversation. Pick A or B, send the question to someone, and see if they chose the same.\n\nHOW IT WORKS\n- Read a dilemma and tap the option you would choose.\n- Send the question to a friend and see if they pick the same.\n- As more people answer a question, you see how everyone voted.\n\nEIGHT CATEGORIES\nThe High Life, Moral Compass, Social Blunders, Time Traveler, Career Climber, Tech Dystopia and Wildest Dreams for teens and adults, plus Kids & Family for the whole table. New questions are added over time.\n\nFREE TO START\nEvery category has free questions to try. Moral Compass, Social Blunders, Career Climber and Tech Dystopia are free to play with an optional expansion, and Kids & Family is free. Other categories include a free preview.\n\nUNLOCK WHAT YOU LIKE\n- Unlock one category with a single purchase.\n- Or unlock every category in one pack, including questions added later.\n- No subscription. Restore Purchases is always available.\n\nPRIVATE BY DEFAULT\nNo account and no sign-up. Your answers are stored anonymously to build vote totals. Kids & Family answers are stored with no device ID and no location.\n\nSome categories contain mature themes and are meant for teens and adults. Kids & Family is designed for families to play together.",
     "keywords": "game,icebreaker,road trip,this or that,date night,dilemma,conversation,parents,teens,couples,party",
     "promotionalText": "Pick a side, then see if your family or friends picked the same. Hundreds of dilemmas, free to start, no account needed.",
-    "whatsNew": null,
+    "whatsNew": "Welcome to Would You Rather. Pick a side, challenge a friend, and see if they chose the same. Eight categories, free to start.",
     "supportUrl": "https://www.wouldyourather.fyi/support",
     "marketingUrl": "https://www.wouldyourather.fyi"
+  },
+  "_draft": {
+    "_note": "Fields in this section are agent-drafted for Tim to enter in App Store Connect. The apple-metadata workflow does not write these fields. See docs/specs/app-store-submission-draft.md for the full field table.",
+    "ageRating": {
+      "_note": "Tim enters these answers in ASC → App Information → Age Rating. Expected result: 13+.",
+      "profanityOrCrudeHumor": "INFREQUENT_OR_MILD",
+      "alcoholTobaccoDrugs": "INFREQUENT_OR_MILD",
+      "matureOrSuggestiveThemes": "INFREQUENT_OR_MILD",
+      "sexualContentOrNudity": "NONE",
+      "horrorOrFearThemes": "NONE",
+      "cartoonOrFantasyViolence": "NONE",
+      "realisticViolence": "NONE",
+      "gambling": "NONE",
+      "medicalOrTreatmentInfo": "NONE",
+      "unrestrictedWebAccess": false,
+      "userGeneratedContent": false,
+      "madeForKids": false,
+      "inAppPurchases": true,
+      "expectedRating": "13+"
+    },
+    "category": {
+      "primary": "ENTERTAINMENT",
+      "secondary": null,
+      "_secondaryNote": "Optional. Candidates: GAMES_FAMILY or SOCIAL_NETWORKING. Leave null for launch."
+    },
+    "pricing": {
+      "tier": "0",
+      "model": "free_with_iap",
+      "_note": "Free app. IAP products defined in store/ios/iap.md."
+    },
+    "territories": ["US"],
+    "releaseType": "MANUAL",
+    "reviewNotes": "No sign-in required. To review: open any category from the home screen and play. Kids & Family is fully free. Moral Compass, Social Blunders, Career Climber and Tech Dystopia are free to play with an optional expansion. The High Life, Time Traveler and Wildest Dreams show a free preview then a paywall. Use an App Store sandbox account to test a purchase: tap a paywall to unlock one category ($1.99) or all grown-up categories ($4.99). Restore Purchases is on every paywall. Kids & Family: tap Unlock in that category to trigger the parental gate (a simple sum). The app is not in the Kids Category and contains no advertising.",
+    "contentRights": {
+      "usesThirdPartyContent": false,
+      "statement": "All questions are original to this project. No third-party content is licensed."
+    }
   }
 }
