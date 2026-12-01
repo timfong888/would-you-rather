@@ -14,14 +14,14 @@
     { "productId": "wyr_unlock_career_climber", "referenceName": "Unlock Career Climber", "displayName": "Career Climber", "description": "Unlock all of Career Climber", "priceUsd": "1.99" },
     { "productId": "wyr_unlock_tech_dystopia", "referenceName": "Unlock Tech Dystopia", "displayName": "Tech Dystopia", "description": "Unlock all of Tech Dystopia", "priceUsd": "1.99" },
     { "productId": "wyr_unlock_wildest_dreams", "referenceName": "Unlock Wildest Dreams", "displayName": "Wildest Dreams", "description": "Unlock all of Wildest Dreams", "priceUsd": "1.99" },
-    { "productId": "wyr_unlock_tiny_choices", "referenceName": "Unlock Tiny Choices", "displayName": "Tiny Choices", "description": "Unlock all of Tiny Choices", "priceUsd": "1.99", "reviewShot": "device" },
-    { "productId": "wyr_unlock_make_believe", "referenceName": "Unlock Make-Believe", "displayName": "Make-Believe", "description": "Unlock all of Make-Believe", "priceUsd": "1.99", "reviewShot": "device" },
-    { "productId": "wyr_unlock_giggle_factory", "referenceName": "Unlock Giggle Factory", "displayName": "Giggle Factory", "description": "Unlock all of Giggle Factory", "priceUsd": "1.99", "reviewShot": "device" },
-    { "productId": "wyr_unlock_road_trip_rally", "referenceName": "Unlock Road Trip Rally", "displayName": "Road Trip Rally", "description": "Unlock all of Road Trip Rally", "priceUsd": "1.99", "reviewShot": "device" },
-    { "productId": "wyr_unlock_dinner_table", "referenceName": "Unlock Dinner Table", "displayName": "Dinner Table", "description": "Unlock all of Dinner Table", "priceUsd": "1.99", "reviewShot": "device" },
-    { "productId": "wyr_unlock_heart_to_heart", "referenceName": "Unlock Heart to Heart", "displayName": "Heart to Heart", "description": "Unlock all of Heart to Heart", "priceUsd": "1.99", "reviewShot": "device" },
-    { "productId": "wyr_unlock_future_me", "referenceName": "Unlock Future Me", "displayName": "Future Me", "description": "Unlock all of Future Me", "priceUsd": "1.99", "reviewShot": "device" },
-    { "productId": "wyr_unlock_real_talk", "referenceName": "Unlock Real Talk", "displayName": "Real Talk", "description": "Unlock all of Real Talk", "priceUsd": "1.99", "reviewShot": "device" },
-    { "productId": "wyr_unlock_holiday_table", "referenceName": "Unlock Holiday Table", "displayName": "Holiday Table", "description": "Unlock all of Holiday Table", "priceUsd": "1.99", "reviewShot": "device" }
+    { "productId": "wyr_unlock_tiny_choices", "referenceName": "Unlock Tiny Choices", "displayName": "Tiny Choices", "description": "Unlock all of Tiny Choices", "priceUsd": "1.99" },
+    { "productId": "wyr_unlock_make_believe", "referenceName": "Unlock Make-Believe", "displayName": "Make-Believe", "description": "Unlock all of Make-Believe", "priceUsd": "1.99" },
+    { "productId": "wyr_unlock_giggle_factory", "referenceName": "Unlock Giggle Factory", "displayName": "Giggle Factory", "description": "Unlock all of Giggle Factory", "priceUsd": "1.99" },
+    { "productId": "wyr_unlock_road_trip_rally", "referenceName": "Unlock Road Trip Rally", "displayName": "Road Trip Rally", "description": "Unlock all of Road Trip Rally", "priceUsd": "1.99" },
+    { "productId": "wyr_unlock_dinner_table", "referenceName": "Unlock Dinner Table", "displayName": "Dinner Table", "description": "Unlock all of Dinner Table", "priceUsd": "1.99" },
+    { "productId": "wyr_unlock_heart_to_heart", "referenceName": "Unlock Heart to Heart", "displayName": "Heart to Heart", "description": "Unlock all of Heart to Heart", "priceUsd": "1.99" },
+    { "productId": "wyr_unlock_future_me", "referenceName": "Unlock Future Me", "displayName": "Future Me", "description": "Unlock all of Future Me", "priceUsd": "1.99" },
+    { "productId": "wyr_unlock_real_talk", "referenceName": "Unlock Real Talk", "displayName": "Real Talk", "description": "Unlock all of Real Talk", "priceUsd": "1.99" },
+    { "productId": "wyr_unlock_holiday_table", "referenceName": "Unlock Holiday Table", "displayName": "Holiday Table", "description": "Unlock all of Holiday Table", "priceUsd": "1.99" }
   ]
 }
