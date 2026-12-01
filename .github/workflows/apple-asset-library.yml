@@ -43,6 +43,7 @@ jobs:
   upload:
     runs-on: ubuntu-latest
     # Key-holding job: runs only from main (GitHub environment branch rule, #246).
+    if: github.actor == 'timfong888'
     environment: apple-ops
     timeout-minutes: 10
     steps:

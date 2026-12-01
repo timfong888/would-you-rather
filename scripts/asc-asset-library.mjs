@@ -87,6 +87,11 @@ async function run() {
   }
 
   const absPath = resolve(imagePath);
+  const repoRoot = process.cwd();
+  if (!absPath.startsWith(repoRoot + '/')) {
+    console.error(`IMAGE_PATH must be a file within the repository checkout (${repoRoot}). Got: ${absPath}`);
+    process.exit(2);
+  }
   let fileSize;
   let fileName;
   try {

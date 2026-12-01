@@ -2,9 +2,12 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { generateKeyPairSync } from 'node:crypto';
-import { mkdtempSync, writeFileSync, readFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { mkdtempSync, writeFileSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
+
+// Temp dirs created within the repo so the path-traversal guard passes.
+const _tempDirs: string[] = [];
+process.on('exit', () => { for (const d of _tempDirs) { try { rmSync(d, { recursive: true }); } catch {} } });
 
 // EC key for subprocess JWT signing (same approach as asc-api-readonly.test.ts).
 const { privateKey } = generateKeyPairSync('ec', { namedCurve: 'P-256' });
@@ -50,7 +53,8 @@ const minPng = Buffer.from(
 );
 
 function makeTempPng(): string {
-  const dir = mkdtempSync(join(tmpdir(), 'asc-al-'));
+  const dir = mkdtempSync(join(process.cwd(), 'tmp-asc-al-'));
+  _tempDirs.push(dir);
   const p = join(dir, 'img.png');
   writeFileSync(p, minPng);
   return p;
@@ -58,7 +62,9 @@ function makeTempPng(): string {
 
 function dryRunResult() {
   const imagePath = makeTempPng();
-  const log = join(mkdtempSync(join(tmpdir(), 'asc-al-fetch-')), 'calls.log');
+  const logDir = mkdtempSync(join(process.cwd(), 'tmp-asc-al-fetch-'));
+  _tempDirs.push(logDir);
+  const log = join(logDir, 'calls.log');
   const r = spawnSync(
     process.execPath,
     ['--import', './tests/fixtures/asc-fetch-stub.mjs', 'scripts/asc-asset-library.mjs'],
@@ -156,4 +162,28 @@ test('dry-run: stdout does not reference reviewSubmissions (publish guard)', () 
 test('dry-run: stdout does not reference appAssetLibraryPlacements (publish guard)', () => {
   const { r } = dryRunResult();
   assert.ok(!r.stdout.includes('appAssetLibraryPlacements'), 'dry-run must not reference placement creation');
+});
+
+// --- Path traversal guard ---
+
+test('path traversal: rejects IMAGE_PATH outside repo root', () => {
+  const r = spawnSync(
+    process.execPath,
+    ['--import', './tests/fixtures/asc-fetch-stub.mjs', 'scripts/asc-asset-library.mjs'],
+    {
+      env: {
+        PATH: process.env.PATH ?? '',
+        ASC_KEY_ID: 'K',
+        ASC_ISSUER_ID: 'I',
+        ASC_PRIVATE_KEY: pem,
+        APP_ID: '6836653723',
+        IMAGE_PATH: '../../../etc/passwd',
+        CATEGORY: 'APP_SCREENSHOTS_AND_PREVIEWS',
+        DRY_RUN: 'true',
+      } as unknown as NodeJS.ProcessEnv,
+      encoding: 'utf8',
+    },
+  );
+  assert.notEqual(r.status, 0, 'Script must exit non-zero for out-of-repo path');
+  assert.ok(r.stderr.includes('repository checkout'), `Expected error about repository checkout; got: ${r.stderr}`);
 });
