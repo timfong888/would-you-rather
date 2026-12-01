@@ -148,8 +148,19 @@ async function composeShot(shot, rawDir, outDir) {
   // 1. Gradient background
   const bgBuf = await makeBackground();
 
+  // 1b. If the shot defines cropRatio, extract only the top fraction of the raw
+  //     screenshot — removes price buttons or other compliance-sensitive UI.
+  let screenInputBuf = rawBuf;
+  if (shot.cropRatio && shot.cropRatio > 0 && shot.cropRatio < 1) {
+    const meta = await sharp(rawBuf).metadata();
+    const cropH = Math.round((meta.height ?? CANVAS_H) * shot.cropRatio);
+    screenInputBuf = await sharp(rawBuf)
+      .extract({ left: 0, top: 0, width: meta.width ?? CANVAS_W, height: cropH })
+      .toBuffer();
+  }
+
   // 2. Scale + round the raw screenshot
-  const screenBuf = await applyRoundedCorners(rawBuf, SCREEN_W, SCREEN_H);
+  const screenBuf = await applyRoundedCorners(screenInputBuf, SCREEN_W, SCREEN_H);
 
   // 3. Caption SVG overlay
   const captionSvg = await makeCaptionOverlay(shot.lines);
