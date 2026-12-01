@@ -140,10 +140,37 @@ export async function pollBuild(get, { appId = NEVILLE_APP_ID, build, version, s
   return { state: sawOk ? state : (httpState || state), polls: maxPolls };
 }
 
-export function summaryMarkdown(build, state, version, dir) {
+export function summaryMarkdown(build, state, version, dir, sha) {
   const v = version ? `Version ${version}, build ${build}` : `Build ${build}`;
   const d = dir === undefined ? '' : `Directory: \`${validateNevilleDir(dir)}\`\n\n`;
-  return `### Neville iOS build\n\n${d}${v}: ${state === 'VALID' ? 'processed by Apple, ready in TestFlight' : state}\n\n| Build number | TestFlight processing state |\n| --- | --- |\n| ${build} | ${state} |\n`;
+  const shaTag = sha ? ` at ${String(sha).slice(0, 7)}` : '';
+  const headline = version && dir ? `**Neville ${version} (${build}) from ${validateNevilleDir(dir)}${shaTag}**\n\n` : '';
+  return `### Neville iOS build\n\n${headline}${d}${v}: ${state === 'VALID' ? 'processed by Apple, ready in TestFlight' : state}\n\n| Build number | TestFlight processing state |\n| --- | --- |\n| ${build} | ${state} |\n`;
+}
+
+// Read the highest existing iOS pre-release version from App Store Connect (GET only).
+// Returns the highest version string, or null if no pre-release versions exist.
+export async function getHighestPreReleaseVersion(get, { appId = NEVILLE_APP_ID } = {}) {
+  const r = await get(
+    `/v1/preReleaseVersions?filter[app]=${appId}&filter[platform]=IOS&limit=50` +
+    '&fields[preReleaseVersions]=version',
+  );
+  if (r.status !== 200) throw new Error(`Failed to read pre-release versions from App Store Connect (HTTP ${r.status}).`);
+  const versions = (r.body?.data || [])
+    .map((d) => d.attributes?.version)
+    .filter((v) => v && /^\d+(\.\d+)*$/.test(v));
+  if (!versions.length) return null;
+  return versions.reduce((best, v) => (versionAtLeast(v, versionParts(best)) ? v : best), versions[0]);
+}
+
+// Fail if buildVersion is lower than highestVersion (would be hidden in TestFlight).
+export function assertVersionNotHidden(buildVersion, highestVersion) {
+  if (!highestVersion) return; // no existing versions: any build is fine
+  if (!versionAtLeast(buildVersion, versionParts(highestVersion))) {
+    throw new Error(
+      `this build would be hidden under an older version train: building ${buildVersion} but ${highestVersion} already exists in TestFlight`,
+    );
+  }
 }
 
 // Secretless check that the chosen neville directory builds on its own. Reads files only; prints no file content
