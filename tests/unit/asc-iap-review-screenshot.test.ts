@@ -4,11 +4,11 @@ import { readFileSync, existsSync } from 'node:fs';
 // @ts-ignore: plain .mjs script
 import { pngSize, shotProblems, plan, WIDTH, HEIGHT } from '../../scripts/asc-iap-review-screenshot.mjs';
 // @ts-ignore: plain .mjs script
-import { shotPlan, FORBIDDEN } from '../../scripts/render-iap-review-screenshots.mjs';
+import { shotPlan, FORBIDDEN, YOUNG_PRODUCTS } from '../../scripts/render-iap-review-screenshots.mjs';
 
 const spec = JSON.parse(readFileSync('store/ios/iap-products.json', 'utf8'));
 
-// All 17 products have shots. The 9 kids and teen products (D22, #255) were shot from the web paywall once their gate was passed, so no product is marked reviewShot "device" any more.
+// All 17 products have shots. The 9 kids and teen products (D22, #255) were shot from the web paywall once their gate was passed, so no product is marked reviewShot "device" any more (the marker is still supported by the upload script for a future product).
 const NO_SHOT_YET = (productId: string) => spec.products.find((p: any) => p.productId === productId).reviewShot === 'device';
 
 test('every IAP with a paywall to shoot has a committed 1290x2796 PNG review screenshot; none are pending', () => {
@@ -53,10 +53,11 @@ test('each shot sells its own product at its approved price, never a free unlock
   assert.equal(shots.length, 17);
   for (const s of shots) {
     assert.ok(s.mustShow.includes(`$${s.priceUsd}`), s.productId);
-    assert.equal(s.renderable, !NO_SHOT_YET(s.productId), s.productId);
+    assert.equal(s.renderable, !YOUNG_PRODUCTS.test(s.productId), s.productId);
     if (s.renderable && s.productId !== 'wyr_premium_all') assert.equal(s.route, `/unlock/${s.productId.replace('wyr_unlock_', '').replace(/_/g, '-')}`);
   }
-  assert.equal(shots.filter((x: any) => x.renderable).length, 17);
+  assert.equal(shots.filter((x: any) => x.renderable).length, 8, 'without the flag only the 8 grown-up shots render');
+  assert.equal(shotPlan(spec.products, { youngSellable: true }).filter((x: any) => x.renderable).length, 17, 'with --young-sellable all 17 render');
   assert.deepEqual(FORBIDDEN, ['FREE FOR NOW', 'TEST MODE']);
 });
 

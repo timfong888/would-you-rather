@@ -1,5 +1,5 @@
 {
-  "_comment": "reviewShot \"device\" = the review screenshot is shot on a device once kids and teen are sellable (#252); every other product must have a PNG. Input for scripts/asc-iap-create.mjs. Must match lib/catalog.ts buildCatalog() (unit-tested) and store/ios/iap.md. Prices approved by Tim 2026-11-18. One product per category, no tranches (D22, #255).",
+  "_comment": "Every product has a PNG in store/ios/iap-review/ (the 9 kids and teen shots come from scripts/render-iap-review-screenshots.mjs --young-sellable). reviewShot \"device\" would mark a future product whose shot is taken on a device and skipped by the upload; none is marked now. Input for scripts/asc-iap-create.mjs. Must match lib/catalog.ts buildCatalog() (unit-tested) and store/ios/iap.md. Prices approved by Tim 2026-11-18. One product per category, no tranches (D22, #255).",
   "type": "NON_CONSUMABLE",
   "locale": "en-US",
   "baseTerritory": "USA",
