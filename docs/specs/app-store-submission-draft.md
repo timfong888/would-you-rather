@@ -88,8 +88,8 @@ Ranked by what blocks the submission button in ASC:
 1. **Screenshots** — 6 × 6.9" (1320×2868, no alpha) required; none uploaded. Blocks submission. See spec §2 storyboard and `store/ios/README.md`.
 2. **Build not attached** — a TestFlight build must be attached to v1.0 before App Review opens. Requires CI/Expo build passing EAS.
 3. **Privacy Policy URL content** — `https://www.wouldyourather.fyi/privacy` must accurately disclose PostHog and RevenueCat before Apple reviews it. PR #85 (growth session) is unmerged.
-4. **IAP review screenshots** — Apple requires a screenshot per product (17 products). Upload workflow in `.github/workflows/apple-iap-review-screenshot.yml`. Needs `apply=true` and Tim's go.
-5. **9 kids/teen IAP products not in ASC** — `wyr_unlock_tiny_choices` through `wyr_unlock_holiday_table` are not created yet (issue #252). Create workflow ready; needs Tim's go (`confirm=CREATE-9-IAPS`).
+4. **IAP review screenshots (8 adult + pack)** — 9 adult products and pack are `READY_TO_SUBMIT`; 8 have screenshots. Run the upload workflow (`.github/workflows/apple-iap-review-screenshot.yml`) with `apply=true` and Tim's go.
+5. **IAP review screenshots (9 kids/teen)** — All 9 kids/teen products exist in ASC (`MISSING_METADATA`; verified 2026-12-01). They need one review screenshot each. PR #304 adds the screenshots; run the upload workflow after it merges.
 6. **Paid Apps agreement, banking and tax** — Account Holder action in ASC → Business. Without this, IAP purchases will not complete in production.
 7. **App Privacy nutrition label** — Tim enters answers in ASC → App Privacy (see human-only table below). Tim confirmed answers entered 2026-11-27; confirm status is "Published" before submitting.
 8. **App Compliance** — Tim answers encryption and export questions in ASC (HTTPS only; `ITSAppUsesNonExemptEncryption: false` already set in `app.json`).
