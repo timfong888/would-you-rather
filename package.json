@@ -52,7 +52,7 @@
     "sharp": "^0.35.3"
   },
   "devDependencies": {
-    "@babel/core": "^7.24.0",
+    "@babel/core": "^8.1.4",
     "@electric-sql/pglite": "^0.5.16",
     "@types/react": "~19.1.10",
     "babel-preset-expo": "~54.0.12",
