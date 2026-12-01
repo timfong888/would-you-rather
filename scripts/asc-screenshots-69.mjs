@@ -159,7 +159,7 @@ async function run() {
   const uploaded = [];
   for (const file of files) {
     console.log(`\nStep 3/${files.indexOf(file) + 1}: Uploading ${file.name} (${file.data.length} bytes)…`);
-    const md5 = createHash('md5').update(file.data).digest('base64');
+    const md5 = createHash('md5').update(file.data).digest('hex'); // Apple requires hex; Content-MD5 header is base64 (per-part)
 
     // Reserve slot
     const reserve = await ascApi('POST', '/v1/appScreenshots', {
@@ -185,7 +185,7 @@ async function run() {
         ...Object.fromEntries((op.requestHeaders ?? []).map(h => [h.name, h.value])),
       };
       const upRes = await fetch(op.url, { method: op.method ?? 'PUT', headers, body: slice });
-      if (!upRes.ok) throw new Error(`Upload PUT ${op.url} → ${upRes.status}`);
+      if (!upRes.ok) throw new Error(`Upload part ${ops.indexOf(op)} for ${file.name} → HTTP ${upRes.status}`);
     }
 
     // Commit with whole-file MD5

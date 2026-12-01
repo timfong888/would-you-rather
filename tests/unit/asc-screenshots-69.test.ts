@@ -139,6 +139,50 @@ test('validation: exits non-zero when APP_ID is non-numeric', () => {
   assert.ok(r.stderr.includes('numeric'), `stderr: ${r.stderr}`);
 });
 
+// --- REGRESSION: sourceFileChecksum must be hex, not base64 ---
+
+test('sourceFileChecksum: hex and base64 encodings of the same MD5 differ', () => {
+  // If the script uses base64 instead of hex, Apple rejects the commit with a checksum mismatch.
+  const { createHash } = require('node:crypto');
+  const data = Buffer.from('test-screenshot-bytes');
+  const hexMd5 = createHash('md5').update(data).digest('hex');
+  const b64Md5 = createHash('md5').update(data).digest('base64');
+  assert.notEqual(hexMd5, b64Md5, 'hex and base64 MD5 must differ');
+  // hex MD5 is exactly 32 lowercase hex chars; base64 MD5 is 24 chars ending in =
+  assert.match(hexMd5, /^[0-9a-f]{32}$/, 'hex MD5 must be 32 lowercase hex chars');
+  assert.match(b64Md5, /^[A-Za-z0-9+/]{22}==$/, 'base64 MD5 must be 24-char base64 ending ==');
+});
+
+test('sourceFileChecksum: script passes hex md5 as sourceFileChecksum', () => {
+  const { readFileSync } = require('node:fs');
+  const src = readFileSync('scripts/asc-screenshots-69.mjs', 'utf8');
+  // The whole-file MD5 line must use 'hex'. Find the line that sets `const md5`.
+  const md5Line = src.split('\n').find(l => l.includes('const md5 =') && l.includes('digest('));
+  assert.ok(md5Line, 'script must have a const md5 = ... line');
+  assert.ok(md5Line.includes("digest('hex')"), `sourceFileChecksum must use hex; found: ${md5Line}`);
+  assert.ok(!md5Line.includes("digest('base64')"), `sourceFileChecksum must not use base64; found: ${md5Line}`);
+});
+
+test('sourceFileChecksum: Content-MD5 header still uses base64 (per-part)', () => {
+  const { readFileSync } = require('node:fs');
+  const src = readFileSync('scripts/asc-screenshots-69.mjs', 'utf8');
+  // Content-MD5 header is base64 per RFC 1864; only sourceFileChecksum is hex.
+  assert.ok(src.includes("digest('base64')"), 'Content-MD5 must still use base64 digest');
+});
+
+// --- REGRESSION: PUT error must not leak presigned URL ---
+
+test('PUT error message: format does not contain the upload URL', () => {
+  // The error thrown on upload failure must print only the operation index + status,
+  // never the presigned URL (which carries temporary credentials).
+  const { readFileSync } = require('node:fs');
+  const src = readFileSync('scripts/asc-screenshots-69.mjs', 'utf8');
+  const errorLine = src.split('\n').find(l => l.includes('upRes.ok') && l.includes('throw'));
+  assert.ok(errorLine, 'upload error throw line must exist');
+  assert.ok(!errorLine.includes('op.url'), 'error message must not include op.url (presigned URL)');
+  assert.ok(errorLine.includes('indexOf(op)') || errorLine.includes('part '), 'error message must include operation index');
+});
+
 // --- Workflow environment test ---
 
 test('apple-screenshots-69.yml uses apple-ops environment with actor guard', () => {
