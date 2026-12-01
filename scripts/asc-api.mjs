@@ -126,38 +126,53 @@ async function getAll(firstPath) {
 
 if (cmd === 'listing') {
   const repo = JSON.parse(readFileSync('store/ios/listing-final.json', 'utf8'));
+  let allOk = true;
 
-  // 1. appInfo id
+  function logStep(label, res, safePath) {
+    console.log(`HTTP ${res.status}  [${label}]  path=${safePath}`);
+    if (res.status >= 400) {
+      allOk = false;
+      if (res.body?.errors) {
+        for (const e of res.body.errors) console.log(`  ERROR ${e.status} ${e.code}: ${scrub(e.title)} - ${scrub(e.detail)}`);
+      }
+    }
+    return res.status < 400;
+  }
+
+  // 1. appInfo id — no sort parameter (not supported by this endpoint)
   const aiListRes = await get(`/v1/apps/${appId}/appInfos?limit=1`);
-  if (aiListRes.status >= 400) { show(aiListRes); process.exit(1); }
+  logStep('appInfos', aiListRes, `/v1/apps/<id>/appInfos`);
   const appInfoId = aiListRes.body.data?.[0]?.id;
-  if (!appInfoId) { console.error('No appInfo found for this app.'); process.exit(1); }
 
   // 2. en-US appInfoLocalization (name, subtitle, privacyPolicyUrl)
-  const aiLocRes = await get(
-    `/v1/appInfos/${appInfoId}/appInfoLocalizations` +
-    '?filter[locale]=en-US&fields[appInfoLocalizations]=name,subtitle,privacyPolicyUrl',
-  );
-  if (aiLocRes.status >= 400) { show(aiLocRes); process.exit(1); }
+  let aiLocRes = { status: 200, body: { data: [] } };
+  if (appInfoId) {
+    aiLocRes = await get(
+      `/v1/appInfos/${appInfoId}/appInfoLocalizations` +
+      '?filter[locale]=en-US&fields[appInfoLocalizations]=name,subtitle,privacyPolicyUrl',
+    );
+    logStep('appInfoLocalizations', aiLocRes, `/v1/appInfos/<id>/appInfoLocalizations`);
+  }
 
-  // 3. Most recent version + copyright
+  // 3. iOS version + copyright — sort is not supported by appStoreVersions; filter to iOS platform
   const verRes = await get(
     `/v1/apps/${appId}/appStoreVersions` +
-    '?limit=1&sort=-createdDate&fields[appStoreVersions]=versionString,copyright',
+    '?limit=1&filter[platform]=IOS&fields[appStoreVersions]=versionString,copyright',
   );
-  if (verRes.status >= 400) { show(verRes); process.exit(1); }
+  logStep('appStoreVersions', verRes, `/v1/apps/<id>/appStoreVersions`);
   const verData = verRes.body.data?.[0];
   const versionId = verData?.id;
   const copyright = verData?.attributes?.copyright ?? '';
 
   // 4. en-US appStoreVersionLocalization (description, keywords, etc.)
-  const verLocRes = versionId
-    ? await get(
-        `/v1/appStoreVersions/${versionId}/appStoreVersionLocalizations` +
-        '?filter[locale]=en-US&fields[appStoreVersionLocalizations]=description,keywords,promotionalText,supportUrl,marketingUrl,whatsNew',
-      )
-    : { status: 200, body: { data: [] } };
-  if (verLocRes.status >= 400) { show(verLocRes); process.exit(1); }
+  let verLocRes = { status: 200, body: { data: [] } };
+  if (versionId) {
+    verLocRes = await get(
+      `/v1/appStoreVersions/${versionId}/appStoreVersionLocalizations` +
+      '?filter[locale]=en-US&fields[appStoreVersionLocalizations]=description,keywords,promotionalText,supportUrl,marketingUrl,whatsNew',
+    );
+    logStep('appStoreVersionLocalizations', verLocRes, `/v1/appStoreVersions/<id>/appStoreVersionLocalizations`);
+  }
 
   const aiLoc = aiLocRes.body.data?.[0]?.attributes ?? {};
   const verLoc = verLocRes.body.data?.[0]?.attributes ?? {};
@@ -166,9 +181,9 @@ if (cmd === 'listing') {
     version: { copyright, ...verLoc },
   };
 
-  console.log(`version: ${verData?.attributes?.versionString ?? '?'}  appInfoId: ${appInfoId}`);
+  console.log(`version: ${verData?.attributes?.versionString ?? '?'}  appInfoId: ${appInfoId ?? '?'}`);
   console.log(printDiff(diffListing(live, repo)));
-  process.exit(0);
+  process.exit(allOk ? 0 : 1);
 }
 
 if (perIap[cmd]) {

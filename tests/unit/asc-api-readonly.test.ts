@@ -100,3 +100,20 @@ test('asc-api versions prints the build each version selected', () => {
   assert.match(r.stdout, /"buildId": "b1"/);
   assert.match(r.stdout, /"appStoreState": "PREPARE_FOR_SUBMISSION"/);
 });
+
+test('listing: none of the 4 request paths contains a sort parameter', () => {
+  const src = readFileSync('scripts/asc-api.mjs', 'utf8');
+  const start = src.indexOf("if (cmd === 'listing')");
+  const end = src.indexOf("\nif (perIap[cmd])", start);
+  assert.ok(start > 0, 'listing block not found');
+  const block = src.slice(start, end);
+  assert.doesNotMatch(block, /[?&]sort=/, 'sort= found in a listing GET path');
+});
+
+test('listing: prints HTTP status for each step and exits 0 on success', () => {
+  const { r, calls } = run('listing');
+  assert.equal(r.status, 0, r.stderr + r.stdout);
+  assert.match(r.stdout, /HTTP 200.*\[appInfos\]/);
+  assert.match(r.stdout, /HTTP 200.*\[appStoreVersions\]/);
+  assert.ok(calls.every((c) => c.method === 'GET'), 'non-GET call found in listing');
+});
