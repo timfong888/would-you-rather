@@ -12,6 +12,14 @@
  * With no stored RevenueCat user the web SDK is never configured, so nothing
  * goes over the network and the paywall shows the approved $1.99 / $4.99.
  *
+ * The 9 kids and teen paywalls sit behind the grown-ups gate and show "MORE AVAILABLE SOON" while the committed
+ * SELLABLE_YOUNG_TRANCHES is false (constants/questions.ts). To shoot them, pass --young-sellable: the script
+ * builds the web app itself with that constant patched to true, then restores the file byte for byte (also on
+ * error or Ctrl-C) and runs `git checkout -- public/`. The patch is never committed. The gate is answered by
+ * reading its sum from the screen and typing it, as a person would; no gate code is touched.
+ *   node scripts/render-iap-review-screenshots.mjs --young-sellable
+ * Without the flag it renders from the existing dist/ as before.
+ *
  * Each shot is checked before it is written: it must show the product's price
  * and name, and never "FREE FOR NOW" or "TEST MODE".
  */
@@ -19,6 +27,7 @@ import { createRequire } from 'node:module';
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
+import { execSync } from 'node:child_process';
 
 const require = createRequire(import.meta.url);
 // playwright is loaded in main(), so importing the pure helpers (shotPlan, FORBIDDEN) in unit tests needs no browser package.
@@ -35,9 +44,8 @@ export function shotPlan(products) {
       // The pack is sold on every category paywall ("Or unlock every category").
       return { ...p, route: '/unlock/high-life', mustShow: [`$${p.priceUsd}`, 'unlock every category'], renderable: true };
     }
-    // Products marked reviewShot "device" (part 2 and later, kids and teen) are shot on a device after F5b (#252).
-    const category = p.productId.replace(/^wyr_unlock_/, '').replace(/_/g, '-');
-    return { ...p, route: `/unlock/${category}`, mustShow: [`$${p.priceUsd}`, p.displayName], renderable: p.reviewShot !== 'device' };
+        const category = p.productId.replace(/^wyr_unlock_/, '').replace(/_/g, '-');
+    return { ...p, route: `/unlock/${category}`, mustShow: [`$${p.priceUsd}`, p.displayName], renderable: true };
   });
 }
 
@@ -65,7 +73,40 @@ const inDist = (f) => {
   }
 };
 
+const CONSTANTS = path.join(ROOT, 'constants/questions.ts');
+
+/** Build the web app with SELLABLE_YOUNG_TRANCHES = true, then put the file back exactly as it was. */
+export function buildYoungSellable() {
+  const original = fs.readFileSync(CONSTANTS, 'utf8');
+  const patched = original.replace(/SELLABLE_YOUNG_TRANCHES = false/, 'SELLABLE_YOUNG_TRANCHES = true');
+  if (patched === original) throw new Error('SELLABLE_YOUNG_TRANCHES = false not found in constants/questions.ts');
+  const restore = () => fs.writeFileSync(CONSTANTS, original);
+  process.once('SIGINT', () => { restore(); process.exit(130); });
+  try {
+    fs.writeFileSync(CONSTANTS, patched);
+    execSync('npm run build:web', {
+      cwd: ROOT,
+      stdio: 'inherit',
+      env: { ...process.env, EXPO_PUBLIC_DEPLOY_ENV: 'development', EXPO_PUBLIC_RC_WEB_KEY: 'rcb_sb_screenshot' },
+    });
+  } finally {
+    restore();
+    execSync('git checkout -- public/', { cwd: ROOT });
+  }
+}
+
+/** Answer the "Grown-ups only" sum the way a person would. */
+async function passGate(page) {
+  if (!(await page.getByText('Grown-ups only').count())) return;
+  const prompt = await page.getByText(/^\d+ \+ \d+ \+ \d+ = \?$/).first().innerText();
+  const sum = prompt.match(/\d+/g).slice(0, 3).reduce((a, b) => a + Number(b), 0);
+  await page.getByPlaceholder('Answer').fill(String(sum));
+  await page.getByRole('button', { name: 'CONTINUE' }).click();
+  await page.waitForTimeout(1500);
+}
+
 async function main() {
+  if (process.argv.includes('--young-sellable')) buildYoungSellable();
   DIST = fs.realpathSync(path.resolve(process.env.DIST || path.join(ROOT, 'dist')));
   const server = http.createServer((req, res) => {
     let u;
@@ -92,6 +133,7 @@ async function main() {
     await page.route('**/*', (route) => (route.request().url().startsWith(host) ? route.continue() : route.abort()));
     await page.goto(host + shot.route, { waitUntil: 'networkidle' });
     await page.waitForTimeout(1500);
+    await passGate(page);
     if (shot.productId === 'wyr_premium_all') {
       // The pack button, with the category price and buy button above it.
       await page.getByText(/unlock every category/i).first().evaluate((el) => el.scrollIntoView({ block: 'center' }));
