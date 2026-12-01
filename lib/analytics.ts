@@ -14,6 +14,7 @@ import {
 } from '@/lib/activation';
 import { buildShareLink } from '@/lib/shareQuestion';
 import { purgeStoredVisitorId, VISITOR_KEY } from '@/lib/visitorId';
+import { analyticsOnFor, createTracker, POSTHOG_PRIVACY_OPTIONS, type Props } from '@/lib/analyticsCore';
 
 export const DEBUG = process.env.EXPO_PUBLIC_ANALYTICS_DEBUG === 'true';
 
@@ -45,6 +46,8 @@ function getClient(): PostHog | null {
   _client = new PostHog(key, {
     host: 'https://us.i.posthog.com',
     captureAppLifecycleEvents: false,
+    // No client IP property, no GeoIP lookup from the request IP (web and native share this client).
+    ...POSTHOG_PRIVACY_OPTIONS,
     // On web posthog-react-native finds no async-storage/expo-file-system and throws "No storage
     // available", so nothing was ever sent. Memory persistence needs no storage and keeps PostHog
     // from writing its own ids anywhere (kids routes: nothing of PostHog's to purge). Identity
@@ -59,25 +62,40 @@ function getClient(): PostHog | null {
   return _client;
 }
 
-type Props = Record<string, string | number | boolean | null | undefined>;
-
 // Kids pages (COPPA, #65: anonymous votes only): nothing is sent to PostHog while the
 // visitor is on a kids-bank page (lib/kidsPaths.ts). Console debug still logs.
 //
-// The router's pathname is the single source of truth: window.location lags an in-app navigation
-// (a click on /categories still reads /categories while /categories/kids-family is rendering), so
-// the layout hands the router path in synchronously during render (setRouterPath) and every gate
-// below prefers it. Before the router has reported (first render, tests) window.location is used.
+// The router's pathname is the single source of truth, on web and native: window.location lags an
+// in-app navigation (a click on /categories still reads /categories while /categories/kids-family is
+// rendering) and native has no window.location at all. The providers hand the router path in
+// synchronously during render (setRouterPath / setCurrentRoute) and every gate below prefers it.
+// Before the router has reported (first web render, tests) window.location is used; native stays
+// CLOSED until the route is known, so nothing is sent before we can tell whether it is kids content.
 let _routerPath: string | null = null;
 
-/** Called by the root layout while rendering, before any screen effect can emit an event. */
+/** Called while rendering, before any screen effect can emit an event. */
 export function setRouterPath(pathname: string | null | undefined): void {
   _routerPath = pathname || null;
 }
+/** Same function under the name the native analytics gate uses. */
+export const setCurrentRoute = setRouterPath;
 
+function currentPath(): string | null | undefined {
+  if (_routerPath !== null) return _routerPath;
+  if (Platform.OS === 'web') return typeof window !== 'undefined' ? window.location.pathname : undefined;
+  return undefined;
+}
+
+/** True when the route is known and is a kids route. */
 function onKidsPage(): boolean {
-  if (_routerPath !== null) return isKidsPath(_routerPath);
-  return typeof window !== 'undefined' && isKidsPath(window.location.pathname);
+  const p = currentPath();
+  return !!p && isKidsPath(p);
+}
+
+/** True when analytics may run on the current screen (web: route judged; native: closed until known). */
+function analyticsOn(): boolean {
+  if (Platform.OS === 'web' && typeof window === 'undefined') return true; // SSR: no client anyway
+  return analyticsOnFor({ platform: Platform.OS, pathname: currentPath(), isKids: isKidsPath });
 }
 
 // ── owner access flag ───────────────────────────────────────────────────────
@@ -103,29 +121,26 @@ function withGlobalProps(props?: Props): Props {
   return merged;
 }
 
-export function identify(distinctId: string, properties?: Props): void {
-  if (onKidsPage()) return;
-  try {
-    getClient()?.identify(distinctId, properties as any);
-  } catch (e) {
-    if (DEBUG) console.warn('[analytics] identify error', e);
-  }
-}
+const tracker = createTracker({
+  getClient: () => getClient() as any,
+  allowed: analyticsOn,
+  decorate: withGlobalProps,
+  onEvent: (event, props) => {
+    if (DEBUG) console.log('[analytics]', event, props);
+  },
+  onError: (where, e) => {
+    if (DEBUG) console.warn(`[analytics] ${where} error`, e);
+  },
+});
+
+export const identify = tracker.identify;
 
 export function track(event: string, props?: Props): void {
-  const kids = onKidsPage();
+  const allowed = analyticsOn();
   // Late init for visits that began on a kids page (no-op once initialised, and never on kids pages).
-  if (!kids && !_session) ensureSessionInit();
-  const finalProps = withGlobalProps(props);
-  if (DEBUG) {
-    console.log('[analytics]', kids ? '(not sent: kids page)' : '', event, finalProps);
-  }
-  if (kids) return;
-  try {
-    getClient()?.capture(event, finalProps as any);
-  } catch (e) {
-    if (DEBUG) console.warn('[analytics] capture error', e);
-  }
+  if (allowed && !_session) ensureSessionInit();
+  if (!allowed && DEBUG) console.log('[analytics] (not sent: kids page)', event, withGlobalProps(props));
+  tracker.track(event, props);
 }
 
 // ── activation ──────────────────────────────────────────────────────────────
@@ -228,12 +243,10 @@ export function buildShareUrl(
   const linkId = kids ? '' : generateLinkId();
   const gen = incomingGeneration + 1;
 
-  const origin =
-    Platform.OS === 'web' && typeof window !== 'undefined'
-      ? window.location.origin
-      : SITE_URL;
-
-  const url = buildShareLink({ origin, questionId, linkId, generation: gen, kids, friendPick });
+  // SITE_URL is the canonical origin unless a non-production build sets EXPO_PUBLIC_SITE_URL
+  // (local browserless runs, previews). Native builds set nothing, so they share real-domain links,
+  // and the share pages (generate-sharing-pages.mjs) use the same value, so links and pages agree.
+  const url = buildShareLink({ origin: SITE_URL, questionId, linkId, generation: gen, kids, friendPick });
   return { url, linkId };
 }
 
@@ -269,6 +282,21 @@ function notifySession(): void {
 let _skippedForKids = false;
 
 /**
+ * The page the visitor is on, as the router sees it. When the browser URL has not caught up with the
+ * router (in-app navigation: window.location lags), use the router's path with no query string, never
+ * the stale URL's parameters.
+ */
+function currentRoute(): { href: string; search: string; inSync: boolean } {
+  const loc = window.location;
+  if (_routerPath !== null && _routerPath !== loc.pathname) {
+    let origin = '';
+    try { origin = new URL(loc.href).origin; } catch { origin = ''; }
+    return { href: `${origin}${_routerPath}`, search: '', inSync: false };
+  }
+  return { href: loc.href, search: loc.search, inSync: true };
+}
+
+/**
  * Initialises the visitor, first-session flag, identity and first-touch super
  * properties exactly once per page load. AnalyticsProvider calls it while rendering,
  * i.e. before any child effect (route page_view, vote-retry flush) can create the
@@ -280,8 +308,9 @@ export function ensureSessionInit(): SessionInfo | null {
   const isWeb = Platform.OS === 'web';
   if (isWeb && typeof window === 'undefined') return null;
   // Kids pages: no visitor id, identify, attribution or first touch (and nothing memoised).
-  if (onKidsPage()) {
-    _skippedForKids = true;
+  // Native before the route is known is closed too, but not "skipped for kids": it retries later.
+  if (!analyticsOn()) {
+    if (onKidsPage()) _skippedForKids = true;
     return null;
   }
 
@@ -293,21 +322,24 @@ export function ensureSessionInit(): SessionInfo | null {
   let linkId: string | null = null;
   let generation = 0;
   if (isWeb) {
-    const browserUrl = new URL(window.location.href);
-    // Use the same path as the privacy gate. During in-app navigation the browser may still
-    // describe the previous (kids) page; its query/hash cannot be attributed to the new route.
-    const sessionUrl = _routerPath !== null && _routerPath !== browserUrl.pathname
-      ? new URL(_routerPath, browserUrl.origin)
-      : browserUrl;
+    // One URL for both the privacy gate and attribution: the router's. window.location lags an in-app
+    // navigation, so right after leaving a kids route it still holds the kids URL (path, utm_*, link_id).
+    const route = currentRoute();
     attribution = classifyAttribution({
-      referrer: !_skippedForKids && typeof document !== 'undefined' ? document.referrer : null,
-      url: sessionUrl.href,
-      siteHost: sessionUrl.host,
+      referrer: !_skippedForKids && route.inSync && typeof document !== 'undefined' ? document.referrer : null,
+      url: route.href,
+      siteHost: window.location.host,
     });
-    // Defence in depth: kids URLs must never supply share-link identity or generation either.
-    const params = isKidsPath(sessionUrl.pathname) ? new URLSearchParams() : sessionUrl.searchParams;
+    const params = new URLSearchParams(route.search);
     linkId = params.get('link_id');
     generation = parseInt(params.get('gen') ?? '0', 10) || 0;
+    // Independently of the above: never emit a session that landed on a kids path, with its
+    // campaign or link parameters.
+    if (attribution.landing_path && isKidsPath(attribution.landing_path)) {
+      attribution = classifyAttribution({});
+      linkId = null;
+      generation = 0;
+    }
     if (!_skippedForKids) {
       let storage: Storage | null = null;
       try { storage = window.localStorage; } catch { storage = null; }

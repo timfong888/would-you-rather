@@ -264,3 +264,47 @@ test('matching adult router/browser paths retain their own campaign and share pa
   assert.equal(s.linkId, 'adult-link');
   assert.equal(s.generation, 2);
 });
+
+test('reverse navigation: the router has left a kids route but window.location still shows the kids URL (Vercel Security Review on #85, a776c7d)', async () => {
+  // A kids landing with a campaign, a referrer and a share link in the URL.
+  go('/game/kf-1', '?utm_campaign=kidscampaign&utm_source=kidsnews&link_id=kidslink&gen=3', 'https://www.google.com/');
+  const a = await load();
+  assert.equal(a.ensureSessionInit(), null);
+  a.syncKidsMode('/game/kf-1');
+  // AnalyticsProvider's subscriber, as in contexts/AnalyticsContext.tsx.
+  a.subscribeSession((s) => {
+    if (!s) return;
+    a.track('session_start', {
+      ...s.attribution,
+      source: s.linkId ? 'shared_link' : s.attribution.channel,
+      link_id: s.linkId ?? undefined,
+      visitor_id: s.visitorId,
+    });
+  });
+
+  // Kids -> Settings in-app: the router path advances, the browser URL has not caught up.
+  a.syncKidsMode('/settings');
+  a.track('page_view', { path: '/settings' });
+  const s = a.getSession();
+  assert.ok(s, 'an allowed route gets a session');
+
+  const sent = JSON.stringify([s!.attribution, s!.linkId, ...calls.map((c) => c.args)]);
+  for (const bad of ['kf-', 'kids', 'kidscampaign', 'kidsnews', 'kidslink']) {
+    assert.ok(!sent.includes(bad), `"${bad}" must not reach PostHog or the session: ${sent}`);
+  }
+  assert.equal(s!.linkId, null, 'no kids link id');
+  assert.ok(!('utm_campaign' in s!.attribution) && !('utm_source' in s!.attribution) && !('referrer' in s!.attribution));
+  assert.ok(!local.has('wyr_first_touch') || !local.get('wyr_first_touch')!.includes('kids'), 'no kids first touch persisted');
+});
+
+test('the PostHog client is created with GeoIP disabled and an $ip strip (the policy says we store no IP)', async () => {
+  go('/categories');
+  const a = await load();
+  a.ensureSessionInit();
+  a.track('page_view', { path: '/categories' });
+  const opts = calls.find((c) => c.op === 'init')!.args[1] as any;
+  assert.equal(opts.disableGeoip, true);
+  assert.equal(typeof opts.before_send, 'function');
+  const out = opts.before_send({ event: 'page_view', properties: { $ip: '198.51.100.7', path: '/categories' } });
+  assert.ok(!('$ip' in out.properties), 'no $ip survives before_send');
+});
