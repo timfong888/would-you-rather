@@ -123,6 +123,35 @@ export async function syncListing({ api, appId, listing, apply }) {
   }
 
   // Phase 2: writes, only after every check above passed.
-  if (apply) for (const [method, path, body] of writes) await call(method, path, body);
+  if (apply) {
+    for (const [method, path, body] of writes) {
+      try {
+        await call(method, path, body);
+      } catch (e) {
+        // whatsNew cannot be edited on a first (never-released) version.
+        // Apple returns 409 STATE_ERROR. Drop it and retry so all other fields still land.
+        if (isVersionLocWhatsNew409(e, method, path, body)) {
+          console.log('whatsNew skipped: Apple returned 409 STATE_ERROR (attribute not editable on first version)');
+          const { whatsNew: _dropped, ...otherAttrs } = body.data.attributes;
+          if (Object.keys(otherAttrs).length > 0) {
+            await call(method, path, { ...body, data: { ...body.data, attributes: otherAttrs } });
+          }
+        } else {
+          throw e;
+        }
+      }
+    }
+  }
   return log;
+}
+
+function isVersionLocWhatsNew409(e, method, path, body) {
+  const msg = String(e?.message ?? e);
+  return (
+    msg.includes('409') &&
+    /whats.?new/i.test(msg) &&
+    method === 'PATCH' &&
+    /^\/v1\/appStoreVersionLocalizations\//.test(path) &&
+    body?.data?.attributes?.whatsNew !== undefined
+  );
 }
