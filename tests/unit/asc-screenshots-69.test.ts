@@ -157,7 +157,7 @@ test('sourceFileChecksum: script passes hex md5 as sourceFileChecksum', () => {
   const { readFileSync } = require('node:fs');
   const src = readFileSync('scripts/asc-screenshots-69.mjs', 'utf8');
   // The whole-file MD5 line must use 'hex'. Find the line that sets `const md5`.
-  const md5Line = src.split('\n').find(l => l.includes('const md5 =') && l.includes('digest('));
+  const md5Line = src.split('\n').find((l: string) => l.includes('const md5 =') && l.includes('digest('));
   assert.ok(md5Line, 'script must have a const md5 = ... line');
   assert.ok(md5Line.includes("digest('hex')"), `sourceFileChecksum must use hex; found: ${md5Line}`);
   assert.ok(!md5Line.includes("digest('base64')"), `sourceFileChecksum must not use base64; found: ${md5Line}`);
@@ -177,7 +177,7 @@ test('PUT error message: format does not contain the upload URL', () => {
   // never the presigned URL (which carries temporary credentials).
   const { readFileSync } = require('node:fs');
   const src = readFileSync('scripts/asc-screenshots-69.mjs', 'utf8');
-  const errorLine = src.split('\n').find(l => l.includes('upRes.ok') && l.includes('throw'));
+  const errorLine = src.split('\n').find((l: string) => l.includes('upRes.ok') && l.includes('throw'));
   assert.ok(errorLine, 'upload error throw line must exist');
   assert.ok(!errorLine.includes('op.url'), 'error message must not include op.url (presigned URL)');
   assert.ok(errorLine.includes('indexOf(op)') || errorLine.includes('part '), 'error message must include operation index');
