@@ -10,7 +10,7 @@ const keyHolders = readdirSync(dir)
   .filter((f) => f.endsWith('.yml'))
   .filter((f) => /secrets\.ASC_PRIVATE_KEY/.test(readFileSync(`${dir}/${f}`, 'utf8')));
 
-test('the eleven known key-holding workflows are found', () => {
+test('the twelve known key-holding workflows are found', () => {
   assert.deepEqual(keyHolders, [
     'apple-apps-list.yml',
     'apple-iap-create.yml',
@@ -18,6 +18,7 @@ test('the eleven known key-holding workflows are found', () => {
     'apple-iap-update.yml',
     'apple-metadata.yml',
     'apple-ops.yml',
+    'apple-screenshots-69.yml',
     'apple-testflight-group.yml',
     'apple-upload.yml',
     'highersignal-ios-testflight.yml',
