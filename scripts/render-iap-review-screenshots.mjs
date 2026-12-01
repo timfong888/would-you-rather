@@ -14,11 +14,13 @@
  *
  * The 9 kids and teen paywalls sit behind the grown-ups gate and show "MORE AVAILABLE SOON" while the committed
  * SELLABLE_YOUNG_TRANCHES is false (constants/questions.ts). To shoot them, pass --young-sellable: the script
- * builds the web app itself with that constant patched to true, then restores the file byte for byte (also on
- * error or Ctrl-C) and runs `git checkout -- public/`. The patch is never committed. The gate is answered by
+ * adds a temporary git worktree of HEAD, patches the constant to true there, links node_modules, builds there and
+ * renders from that dist, then removes the worktree (also on error, Ctrl-C, SIGTERM and SIGHUP). Your working
+ * tree is never modified, so nothing needs restoring, and the patch is never committed. The gate is answered by
  * reading its sum from the screen and typing it, as a person would; no gate code is touched.
  *   node scripts/render-iap-review-screenshots.mjs --young-sellable
- * Without the flag it renders from the existing dist/ as before.
+ * Without the flag it renders the 8 grown-up products from the existing dist/ and skips the 9 kids and teen
+ * shots with "needs --young-sellable" (exit 0 when only those are skipped).
  *
  * Each shot is checked before it is written: it must show the product's price
  * and name, and never "FREE FOR NOW" or "TEST MODE".
@@ -27,6 +29,7 @@ import { createRequire } from 'node:module';
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
+import os from 'node:os';
 import { execSync } from 'node:child_process';
 
 const require = createRequire(import.meta.url);
@@ -38,14 +41,16 @@ const OUT = path.join(ROOT, 'store/ios/iap-review');
 const spec = JSON.parse(fs.readFileSync(path.join(ROOT, 'store/ios/iap-products.json'), 'utf8'));
 
 /** Which paywall sells each product, and the text the shot must show. */
-export function shotPlan(products) {
+export const YOUNG_PRODUCTS = /^wyr_unlock_(tiny_choices|make_believe|giggle_factory|road_trip_rally|dinner_table|heart_to_heart|future_me|real_talk|holiday_table)$/;
+
+export function shotPlan(products, { youngSellable = false } = {}) {
   return products.map((p) => {
     if (p.productId === 'wyr_premium_all') {
       // The pack is sold on every category paywall ("Or unlock every category").
-      return { ...p, route: '/unlock/high-life', mustShow: [`$${p.priceUsd}`, 'unlock every category'], renderable: true };
+      return { ...p, route: '/unlock/high-life', mustShow: [`$${p.priceUsd}`, 'unlock every category'], renderable: youngSellable || !YOUNG_PRODUCTS.test(p.productId) };
     }
         const category = p.productId.replace(/^wyr_unlock_/, '').replace(/_/g, '-');
-    return { ...p, route: `/unlock/${category}`, mustShow: [`$${p.priceUsd}`, p.displayName], renderable: true };
+    return { ...p, route: `/unlock/${category}`, mustShow: [`$${p.priceUsd}`, p.displayName], renderable: youngSellable || !YOUNG_PRODUCTS.test(p.productId) };
   });
 }
 
@@ -73,26 +78,41 @@ const inDist = (f) => {
   }
 };
 
-const CONSTANTS = path.join(ROOT, 'constants/questions.ts');
-
-/** Build the web app with SELLABLE_YOUNG_TRANCHES = true, then put the file back exactly as it was. */
+/**
+ * Build the web app in a temporary git worktree of HEAD with SELLABLE_YOUNG_TRANCHES = true.
+ * Returns { dist, cleanup }. The caller's working tree is not touched.
+ */
 export function buildYoungSellable() {
-  const original = fs.readFileSync(CONSTANTS, 'utf8');
-  const patched = original.replace(/SELLABLE_YOUNG_TRANCHES = false/, 'SELLABLE_YOUNG_TRANCHES = true');
-  if (patched === original) throw new Error('SELLABLE_YOUNG_TRANCHES = false not found in constants/questions.ts');
-  const restore = () => fs.writeFileSync(CONSTANTS, original);
-  process.once('SIGINT', () => { restore(); process.exit(130); });
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wyr-young-'));
+  const wt = path.join(dir, 'wt');
+  let done = false;
+  const cleanup = () => {
+    if (done) return;
+    done = true;
+    try { fs.unlinkSync(path.join(wt, 'node_modules')); } catch {}
+    try { execSync(`git worktree remove --force ${JSON.stringify(wt)}`, { cwd: ROOT, stdio: 'ignore' }); } catch {}
+    try { execSync('git worktree prune', { cwd: ROOT, stdio: 'ignore' }); } catch {}
+    fs.rmSync(dir, { recursive: true, force: true });
+  };
+  for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.once(sig, () => { cleanup(); process.exit(128); });
   try {
-    fs.writeFileSync(CONSTANTS, patched);
+    execSync(`git worktree add --detach ${JSON.stringify(wt)} HEAD`, { cwd: ROOT, stdio: 'ignore' });
+    const file = path.join(wt, 'constants/questions.ts');
+    const original = fs.readFileSync(file, 'utf8');
+    const patched = original.replace(/SELLABLE_YOUNG_TRANCHES = false/, 'SELLABLE_YOUNG_TRANCHES = true');
+    if (patched === original) throw new Error('SELLABLE_YOUNG_TRANCHES = false not found in constants/questions.ts');
+    fs.writeFileSync(file, patched);
+    fs.symlinkSync(path.join(ROOT, 'node_modules'), path.join(wt, 'node_modules'));
     execSync('npm run build:web', {
-      cwd: ROOT,
+      cwd: wt,
       stdio: 'inherit',
       env: { ...process.env, EXPO_PUBLIC_DEPLOY_ENV: 'development', EXPO_PUBLIC_RC_WEB_KEY: 'rcb_sb_screenshot' },
     });
-  } finally {
-    restore();
-    execSync('git checkout -- public/', { cwd: ROOT });
+  } catch (e) {
+    cleanup();
+    throw e;
   }
+  return { dist: path.join(wt, 'dist'), cleanup };
 }
 
 /** Answer the "Grown-ups only" sum the way a person would. */
@@ -106,8 +126,17 @@ async function passGate(page) {
 }
 
 async function main() {
-  if (process.argv.includes('--young-sellable')) buildYoungSellable();
-  DIST = fs.realpathSync(path.resolve(process.env.DIST || path.join(ROOT, 'dist')));
+  const youngSellable = process.argv.includes('--young-sellable');
+  const build = youngSellable ? buildYoungSellable() : null;
+  try {
+    await render(build ? build.dist : process.env.DIST || path.join(ROOT, 'dist'), youngSellable);
+  } finally {
+    if (build) build.cleanup();
+  }
+}
+
+async function render(distDir, youngSellable) {
+  DIST = fs.realpathSync(path.resolve(distDir));
   const server = http.createServer((req, res) => {
     let u;
     try { u = decodeURIComponent(req.url.split('?')[0]); } catch { res.writeHead(400); return res.end(); }
@@ -124,8 +153,8 @@ async function main() {
   const { chromium } = require('playwright');
   const browser = await chromium.launch();
   let failed = 0;
-  for (const shot of shotPlan(spec.products)) {
-    if (!shot.renderable) { console.log(`SKIP (no paywall to shoot yet) ${shot.productId}`); continue; }
+  for (const shot of shotPlan(spec.products, { youngSellable })) {
+    if (!shot.renderable) { console.log(`SKIP ${shot.productId}: needs --young-sellable`); continue; }
     // 430x932 CSS px at 3x = 1290x2796, the iPhone 6.7" screenshot size.
     const ctx = await browser.newContext({ viewport: { width: 430, height: 932 }, deviceScaleFactor: 3, colorScheme: 'light' });
     const page = await ctx.newPage();
