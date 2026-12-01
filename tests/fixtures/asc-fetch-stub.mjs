@@ -17,9 +17,15 @@ globalThis.fetch = async (url, init = {}) => {
         links: { next: 'https://api.appstoreconnect.apple.com/v1/apps/6836653723/inAppPurchasesV2?limit=50&cursor=2' },
       };
     }
+  } else if (u.includes('/appInfoLocalizations')) {
+    body = { data: [{ id: 'il1', type: 'appInfoLocalizations', attributes: { locale: 'en-US', name: 'Stub App', subtitle: 'Stub subtitle', privacyPolicyUrl: 'https://stub.example.com/privacy' } }] };
+  } else if (u.includes('/appInfos')) {
+    body = { data: [{ id: 'ai1', type: 'appInfos', attributes: { appStoreState: 'PREPARE_FOR_SUBMISSION' } }] };
+  } else if (u.includes('/appStoreVersionLocalizations')) {
+    body = { data: [{ id: 'vl1', type: 'appStoreVersionLocalizations', attributes: { locale: 'en-US', description: 'Stub desc', keywords: 'stub,test', promotionalText: 'Stub promo', supportUrl: 'https://stub.example.com/support', marketingUrl: 'https://stub.example.com', whatsNew: 'Stub new' } }] };
   } else if (u.includes('/appStoreVersions')) {
     body = {
-      data: [{ id: 'v1', type: 'appStoreVersions', attributes: { versionString: '1.0', appStoreState: 'PREPARE_FOR_SUBMISSION' }, relationships: { build: { data: { id: 'b1', type: 'builds' } } } }],
+      data: [{ id: 'v1', type: 'appStoreVersions', attributes: { versionString: '1.0', appStoreState: 'PREPARE_FOR_SUBMISSION', copyright: '2026 Stub' }, relationships: { build: { data: { id: 'b1', type: 'builds' } } } }],
       included: [{ id: 'b1', type: 'builds', attributes: { version: '23' } }],
     };
   } else if (u.includes('/v1/builds')) {

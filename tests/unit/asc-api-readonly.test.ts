@@ -8,7 +8,7 @@ import { join } from 'node:path';
 
 const { privateKey } = generateKeyPairSync('ec', { namedCurve: 'P-256' });
 const pem = privateKey.export({ type: 'pkcs8', format: 'pem' }).toString();
-const ACTIONS = ['app', 'builds', 'prerelease', 'uploads', 'bundle-ids', 'iap', 'build-icon', 'versions', 'iap-images', 'iap-screenshots'];
+const ACTIONS = ['app', 'builds', 'prerelease', 'uploads', 'bundle-ids', 'iap', 'build-icon', 'versions', 'iap-images', 'iap-screenshots', 'listing'];
 
 function run(action: string, extraEnv: Record<string, string> = {}) {
   const log = join(mkdtempSync(join(tmpdir(), 'asc-')), 'req.log');
@@ -61,7 +61,7 @@ test('asc-api iap-screenshots queries each IAP review screenshot', () => {
 
 test('apple-ops workflow lists every new action', () => {
   const wf = readFileSync('.github/workflows/apple-ops.yml', 'utf8');
-  for (const a of ['build-icon', 'versions', 'iap-images', 'iap-screenshots']) assert.match(wf, new RegExp(`- ${a}\\n`));
+  for (const a of ['build-icon', 'versions', 'iap-images', 'iap-screenshots', 'listing']) assert.match(wf, new RegExp(`- ${a}\\n`));
 });
 
 test('asc-api imports no network or process modules besides fetch and crypto', () => {
@@ -70,7 +70,7 @@ test('asc-api imports no network or process modules besides fetch and crypto', (
   assert.doesNotMatch(src, banned);
   assert.doesNotMatch(src, /\bprocess\.binding\b|\bchild_process\b|\beval\s*\(|new Function\s*\(/);
   const imports = [...src.matchAll(/^import .* from '([^']+)'/gm)].map((m) => m[1]);
-  assert.deepEqual(imports, ['node:crypto']);
+  assert.deepEqual(imports, ['node:crypto', 'node:fs', './lib/ascListing.mjs']);
 });
 
 test('apple-ops workflow pins actions by sha and does not persist credentials', () => {

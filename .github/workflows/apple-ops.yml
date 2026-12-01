@@ -20,6 +20,7 @@ on:
           - versions
           - iap-images
           - iap-screenshots
+          - listing
       app_id:
         description: ASC app id (Apple ID of the app)
         type: string
