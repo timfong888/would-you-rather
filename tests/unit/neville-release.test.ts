@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 // @ts-ignore plain .mjs module
-import { validateSha, versionAtLeast, parseEasBuild, preflightApp, pollBuild, summaryMarkdown, tailErrors, tailLines, finalOutcome, withRetry, validateNevilleDir, resolveNevilleDir, checkSelfContained, NEVILLE_DIRS, isParentDep, getHighestPreReleaseVersion, assertVersionNotHidden } from '../../scripts/lib/nevilleRelease.mjs';
+import { validateSha, versionAtLeast, parseEasBuild, preflightApp, pollBuild, summaryMarkdown, tailErrors, tailLines, finalOutcome, withRetry, validateNevilleDir, resolveNevilleDir, checkSelfContained, NEVILLE_DIRS, isParentDep, getHighestPreReleaseVersion, assertVersionNotHidden, MAX_PREFLIGHT_PAGES } from '../../scripts/lib/nevilleRelease.mjs';
 // @ts-ignore plain .mjs module
 import { makeRedactor } from '../../scripts/lib/ascAppsList.mjs';
 
@@ -528,6 +528,44 @@ test('preflightVersion: refuses a lower version, accepts same or higher version'
   assert.doesNotThrow(() => assertVersionNotHidden('1.0.0', null));
   // HTTP error throws
   await assert.rejects(getHighestPreReleaseVersion(async () => ({ status: 401, body: {} })), /HTTP 401/);
+});
+
+test('getHighestPreReleaseVersion: follows links.next pagination and finds the max across all pages', async () => {
+  // Page 1 has 1.1.0; page 2 has 2.0.0 (the highest). Without pagination we'd return 1.1.0 and approve a 1.1.0 build.
+  const page1Body = {
+    data: [{ attributes: { version: '1.1.0' } }],
+    links: { next: 'https://api.appstoreconnect.apple.com/v1/preReleaseVersions?cursor=page2' },
+  };
+  const page2Body = {
+    data: [{ attributes: { version: '2.0.0' } }],
+    links: {},
+  };
+  const calls: string[] = [];
+  const get = async (path: string) => {
+    calls.push(path);
+    if (path.includes('cursor=page2')) return { status: 200, body: page2Body };
+    return { status: 200, body: page1Body };
+  };
+  const highest = await getHighestPreReleaseVersion(get as any);
+  assert.equal(highest, '2.0.0', 'must find 2.0.0 on page 2, not stop at 1.1.0 from page 1');
+  assert.equal(calls.length, 2, 'must follow the next link');
+  // A build at 1.1.0 is now correctly rejected
+  assert.throws(() => assertVersionNotHidden('1.1.0', highest), /this build would be hidden/);
+  assert.doesNotThrow(() => assertVersionNotHidden('2.0.0', highest));
+});
+
+test('getHighestPreReleaseVersion: errors past the page cap and on a foreign-host next link', async () => {
+  let page = 0;
+  const infinite = async () => ({
+    status: 200,
+    body: { data: [{ attributes: { version: '1.0.0' } }], links: { next: `https://api.appstoreconnect.apple.com/v1/preReleaseVersions?cursor=p${++page}` } },
+  });
+  await assert.rejects(getHighestPreReleaseVersion(infinite as any), new RegExp(`stopped after ${MAX_PREFLIGHT_PAGES} pages`));
+  const foreignHost = async () => ({
+    status: 200,
+    body: { data: [{ attributes: { version: '1.0.0' } }], links: { next: 'https://evil.example/steal' } },
+  });
+  await assert.rejects(getHighestPreReleaseVersion(foreignHost as any), /unexpected host/);
 });
 
 test('check: local-file or path plugins in app.json fail in both dirs; package-name plugins pass', () => {

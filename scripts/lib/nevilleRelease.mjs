@@ -149,18 +149,31 @@ export function summaryMarkdown(build, state, version, dir, sha) {
 }
 
 // Read the highest existing iOS pre-release version from App Store Connect (GET only).
-// Returns the highest version string, or null if no pre-release versions exist.
+// Follows links.next pagination with a hard cap of MAX_PREFLIGHT_PAGES pages.
+// Returns the highest version string across all pages, or null if no pre-release versions exist.
+export const MAX_PREFLIGHT_PAGES = 20;
 export async function getHighestPreReleaseVersion(get, { appId = NEVILLE_APP_ID } = {}) {
-  const r = await get(
-    `/v1/preReleaseVersions?filter[app]=${appId}&filter[platform]=IOS&limit=50` +
-    '&fields[preReleaseVersions]=version',
-  );
-  if (r.status !== 200) throw new Error(`Failed to read pre-release versions from App Store Connect (HTTP ${r.status}).`);
-  const versions = (r.body?.data || [])
-    .map((d) => d.attributes?.version)
-    .filter((v) => v && /^\d+(\.\d+)*$/.test(v));
-  if (!versions.length) return null;
-  return versions.reduce((best, v) => (versionAtLeast(v, versionParts(best)) ? v : best), versions[0]);
+  let path = `/v1/preReleaseVersions?filter[app]=${appId}&filter[platform]=IOS&limit=50` +
+    '&fields[preReleaseVersions]=version';
+  let best = null;
+  for (let page = 1; ; page++) {
+    const r = await get(path);
+    if (r.status !== 200) throw new Error(`Failed to read pre-release versions from App Store Connect (HTTP ${r.status}).`);
+    const versions = (r.body?.data || [])
+      .map((d) => d.attributes?.version)
+      .filter((v) => v && /^\d+(\.\d+)*$/.test(v));
+    for (const v of versions) {
+      if (best === null || versionAtLeast(v, versionParts(best))) best = v;
+    }
+    const next = r.body?.links?.next;
+    if (!next) break;
+    if (page >= MAX_PREFLIGHT_PAGES) throw new Error(`getHighestPreReleaseVersion: stopped after ${MAX_PREFLIGHT_PAGES} pages; too many pre-release versions to scan safely.`);
+    // Only follow same-host links (never a redirect to another origin).
+    const u = new URL(next);
+    if (u.origin !== 'https://api.appstoreconnect.apple.com') throw new Error('getHighestPreReleaseVersion: links.next points to an unexpected host; aborting.');
+    path = u.pathname + u.search;
+  }
+  return best;
 }
 
 // Fail if buildVersion is lower than highestVersion (would be hidden in TestFlight).
