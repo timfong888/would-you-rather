@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <!-- Right choice bubble: blue -->
+  <circle cx="644" cy="490" r="256" fill="#2196F3"/>
+  <!-- Small tail pointing down-right for speech bubble feel -->
+  <polygon points="644,730 564,760 724,870" fill="#2196F3"/>
+</svg>
