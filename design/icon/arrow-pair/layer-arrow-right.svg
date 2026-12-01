@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <!-- Right-pointing chevron arrow: thick, pointing upper-right, mirrored -->
+  <polygon points="
+    512,580
+    512,460
+    744,230
+    834,320
+    634,520
+    834,520
+    834,640
+    634,640
+    744,738
+    654,830
+    512,700
+    512,580
+  " fill="#7B1FA2"/>
+</svg>
