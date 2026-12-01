@@ -2,8 +2,8 @@
  * Product catalog and access rule, shared by the app, the tests and
  * scripts/revenuecat/sync-catalog.ts. Pure: no React Native imports.
  *
- * Tim's decision (2026-11-18, issue #54): one all-categories pack plus an
- * unlock per category. Prices: pack $4.99, single category $1.99.
+ * Tim's decisions: one all-categories pack plus an unlock per category (2026-11-18, issue #54); one product per
+ * category with no tranches (2026-11-25, D22, #255). Prices: pack $4.99, single category $1.99.
  *
  * Identifiers are identical in RevenueCat (Test Store), App Store Connect and
  * Google Play, so changing one is a catalog migration, not a code tweak.
@@ -63,14 +63,18 @@ export interface CatalogProduct {
   categoryId: CategoryId | null;
 }
 
-/** Every product to create, derived from the question bank so it cannot drift. */
+/**
+ * Every product to create, derived from the question bank so it cannot drift: the pack plus one product per paid
+ * category (D22, #255). A category product opens every question after the free ones. Grown-up, kids and teen share
+ * the rule; the pack opens grown-up categories only.
+ */
 export function buildCatalog(categories: CategoryDef[] = CATEGORIES): CatalogProduct[] {
   const products: CatalogProduct[] = [
     {
       productId: PRODUCT_ALL,
       entitlementId: ENTITLEMENT_ALL,
-      title: 'All Categories',
-      description: 'Every category, including questions added later.',
+      title: 'All Grown-up Categories',
+      description: 'All grown-up categories, plus future ones',
       priceMicros: PRICE_ALL_MICROS,
       categoryId: null,
     },
@@ -80,7 +84,7 @@ export function buildCatalog(categories: CategoryDef[] = CATEGORIES): CatalogPro
       productId: productForCategory(c.id),
       entitlementId: entitlementForCategory(c.id),
       title: c.label,
-      description: `Every question in ${c.label}, including questions added later.`,
+      description: `Unlock all of ${c.label}`,
       priceMicros: PRICE_CATEGORY_MICROS,
       categoryId: c.id,
     });

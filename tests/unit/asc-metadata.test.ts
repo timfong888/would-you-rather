@@ -19,9 +19,9 @@ function fakeApi(opts: { infoState?: string; verState?: string; withLocs?: boole
   return { api, calls };
 }
 
-test('the committed listing is valid and not yet approved', () => {
+test('the committed listing is valid and approved for ASC write (Tim authorized 2026-11-30, issue #265)', () => {
   assert.deepEqual(validateListing(listing), []);
-  assert.equal(listing.approved, false);
+  assert.equal(listing.approved, true);
 });
 
 test('limits and kids wording are enforced', () => {

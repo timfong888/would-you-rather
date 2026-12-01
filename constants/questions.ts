@@ -49,7 +49,11 @@ export function audienceForAges(ages: AgeRange): Audience {
   return 'adult';
 }
 
-export const FREE_TRIAL_COUNT = 3; // First N questions of premium categories are free
+/** Free questions at the start of every grown-up category (Tim, 2026-11-25, issue #238). */
+export const FREE_QUESTION_COUNT = 5;
+/** @deprecated use FREE_QUESTION_COUNT. Kept so older imports compile. */
+export const FREE_TRIAL_COUNT = FREE_QUESTION_COUNT;
+/** The free count grown-up premium categories had before #238. Only the frozen public (SEO) rule still uses it. */
 
 export interface CategoryDef {
   id: CategoryId;
@@ -1534,10 +1538,10 @@ export function getCategoryQuestions(categoryId: CategoryId): Question[] {
 // Access / gating helpers
 //
 // Every screen must decide "is this question playable?" the same way, so the
-// rule lives here and nowhere else:
-//   - premium category: first FREE_TRIAL_COUNT questions are free
-//   - free category:    all of volume 1 is free; expansion volumes are paid
-//   - unlocking a category (purchase or owner access) opens everything in it
+// rule lives here and nowhere else (issue #238, docs/specs/plan.md):
+//   - every category (grown-up, kids and teen): the first FREE_QUESTION_COUNT (5)
+//     questions are free; one purchase opens all the rest (D22, #255)
+//   - owner access, premium_all and test unlocks open everything
 // ---------------------------------------------------------------------------
 
 export function getQuestionVolume(q: Question): number {
@@ -1547,18 +1551,15 @@ export function getQuestionVolume(q: Question): number {
 /** Number of questions at the start of the category that are free to play. */
 export function getFreeQuestionCount(category: CategoryDef): number {
   const questions = getCategoryQuestions(category.id);
-  if (category.tier === 'premium') {
-    return Math.min(FREE_TRIAL_COUNT, questions.length);
-  }
-  return questions.filter((q) => getQuestionVolume(q) === 1).length;
+  return Math.min(FREE_QUESTION_COUNT, questions.length);
 }
 
-/** Number of questions in the category that sit behind the unlock. */
+/** Number of questions in the category that sit behind an unlock. */
 export function getLockedQuestionCount(category: CategoryDef): number {
   return getCategoryQuestions(category.id).length - getFreeQuestionCount(category);
 }
 
-/** True when the category has anything to sell (premium, or has an expansion pack). */
+/** True when the category has anything to sell. */
 export function hasPaidContent(category: CategoryDef): boolean {
   return getLockedQuestionCount(category) > 0;
 }
@@ -1568,24 +1569,156 @@ export function getExpansionQuestions(categoryId: CategoryId): Question[] {
   return getCategoryQuestions(categoryId).filter((q) => getQuestionVolume(q) >= 2);
 }
 
+/** One paid slice of a category: positions are 1-based, inclusive. */
+export interface Tranche {
+  k: number;
+  first: number;
+  last: number;
+}
+
 /**
- * Whether the question at `questionIndex` (position within the category's
- * ordered question list) is locked for a user who has / has not unlocked it.
+ * A category sells as one product (D22, #255): after the free questions, one purchase opens every remaining
+ * question. So there is exactly one paid part, `k` 1, from the first locked position to the last question.
+ * It is still called a tranche in the access helpers below, which keeps the screens unchanged.
  */
-export function isQuestionLocked(
-  category: CategoryDef,
-  questionIndex: number,
-  categoryUnlocked: boolean,
-): boolean {
-  if (categoryUnlocked) return false;
-  return questionIndex >= getFreeQuestionCount(category);
+export function getTranches(category: CategoryDef): Tranche[] {
+  const n = getCategoryQuestions(category.id).length;
+  const first = getFreeQuestionCount(category) + 1;
+  return first <= n ? [{ k: 1, first, last: n }] : [];
+}
+
+/**
+ * What a player may open: `true` = everything (owner access, premium_all, a test
+ * unlock), `false` = only the free questions, or the set of owned tranche numbers.
+ */
+export type Access = boolean | ReadonlySet<number>;
+
+/**
+ * Whether the question at `questionIndex` (0-based position within the category's
+ * ordered list) is locked. Access is decided per tranche from the set of owned
+ * tranche numbers, never from a prefix or a count.
+ */
+export function isQuestionLocked(category: CategoryDef, questionIndex: number, access: Access): boolean {
+  if (access === true) return false;
+  if (questionIndex < getFreeQuestionCount(category)) return false;
+  if (access === false) return true;
+  const position = questionIndex + 1;
+  const tranche = getTranches(category).find((t) => position >= t.first && position <= t.last);
+  return !tranche || !access.has(tranche.k);
 }
 
 /** Questions the user can play right now, in category order. */
-export function getAccessibleQuestions(category: CategoryDef, categoryUnlocked: boolean): Question[] {
-  const questions = getCategoryQuestions(category.id);
-  if (categoryUnlocked) return questions;
-  return questions.slice(0, getFreeQuestionCount(category));
+export function getAccessibleQuestions(category: CategoryDef, access: Access): Question[] {
+  return getCategoryQuestions(category.id).filter((_, i) => !isQuestionLocked(category, i, access));
+}
+
+/**
+ * Kids and teen categories have no store product until step F5 creates them, so a kids or teen paywall sells nothing
+ * (and the web free unlock never opens them). F5 flips this on together with the products.
+ */
+export const SELLABLE_YOUNG_TRANCHES = false;
+
+/** True when the player can actually buy `category` today. Grown-up categories sell (and the web free unlock opens them); kids and teen wait for F5. */
+export function isTrancheSellable(category: CategoryDef): boolean {
+  return category.audience === 'adult' || SELLABLE_YOUNG_TRANCHES;
+}
+
+/** The all-categories pack (`premium_all`) opens grown-up categories only, so only grown-up paywalls may offer it. */
+export function offersAllCategoriesPack(category: CategoryDef): boolean {
+  return category.audience === 'adult';
+}
+
+/** The first paid tranche the player does not own yet, or undefined when nothing locked remains. */
+export function getNextTranche(category: CategoryDef, access: Access): Tranche | undefined {
+  if (access === true) return undefined;
+  return getTranches(category).find((t) => access === false || !access.has(t.k));
+}
+
+/** True when `questionIndex` (0-based) is the first question of a paid tranche. */
+export function isTrancheStart(category: CategoryDef, questionIndex: number): boolean {
+  return getTranches(category).some((t) => t.first - 1 === questionIndex);
+}
+
+/**
+ * How many questions from the start are open without a gap: the free set plus consecutive owned
+ * tranches. This is what "completed" means on the complete screen. A tranche owned after a gap
+ * (a refunded tranche 1 with tranche 2 kept) is not counted: those questions were not played.
+ */
+export function openPrefixCount(category: CategoryDef, access: Access): number {
+  const n = getCategoryQuestions(category.id).length;
+  let i = 0;
+  while (i < n && !isQuestionLocked(category, i, access)) i++;
+  return i;
+}
+
+/** True when the player owns at least one paid tranche (or everything). */
+export function hasAnyTranche(access: Access): boolean {
+  return access === true || (access instanceof Set && access.size > 0);
+}
+
+/**
+ * True only for the exact last-open to first-locked step: the current question is open
+ * and the next one starts a paid tranche. A share recipient on a locked question is not
+ * "finishing" anything, so they go to the paywall instead of the complete screen.
+ */
+export function endsOpenSet(category: CategoryDef, currentIdx: number, access: Access): boolean {
+  return (
+    !isQuestionLocked(category, currentIdx, access) &&
+    isQuestionLocked(category, currentIdx + 1, access) &&
+    isTrancheStart(category, currentIdx + 1)
+  );
+}
+
+/** Size of a tranche in questions. */
+export function trancheSize(t: Tranche): number {
+  return t.last - t.first + 1;
+}
+
+/** True while at least one question in the category is still locked for this player. */
+export function hasLockedRemaining(category: CategoryDef, access: Access): boolean {
+  return getNextTranche(category, access) !== undefined;
+}
+
+/**
+ * How many questions each category publishes to search engines and in category JSON-LD.
+ * Pinned per category id on purpose: it must not move when a category is retagged or the
+ * free count changes (Tim, 2026-11-25: questions 6 to 20 of Moral Compass, Social Blunders,
+ * Career Climber and Tech Dystopia stay public). Premium grown-up categories publish 3,
+ * those four publish their 20 volume-1 questions, kids and teen publish 8. A category
+ * not listed here falls back to its free count.
+ */
+export const PUBLIC_QUESTION_COUNTS: Readonly<Partial<Record<CategoryId, number>>> = {
+  'high-life': 3,
+  'midnight-secrets': 3,
+  'time-traveler': 3,
+  'deep-desires': 3,
+  'wildest-dreams': 3,
+  'moral-compass': 20,
+  'social-blunders': 20,
+  'career-climber': 20,
+  'tech-dystopia': 20,
+  'tiny-choices': 8,
+  'make-believe': 8,
+  'giggle-factory': 8,
+  'road-trip-rally': 8,
+  'dinner-table': 8,
+  'heart-to-heart': 8,
+  'future-me': 8,
+  'real-talk': 8,
+  'holiday-table': 8,
+};
+
+export function getPublicQuestionCount(category: CategoryDef): number {
+  const n = getCategoryQuestions(category.id).length;
+  return Math.min(PUBLIC_QUESTION_COUNTS[category.id] ?? getFreeQuestionCount(category), n);
+}
+
+export function isQuestionPublic(category: CategoryDef, questionIndex: number): boolean {
+  return questionIndex < getPublicQuestionCount(category);
+}
+
+export function getPublicQuestions(category: CategoryDef): Question[] {
+  return getCategoryQuestions(category.id).slice(0, getPublicQuestionCount(category));
 }
 
 /** @deprecated use isQuestionLocked — kept for callers on older branches. */
