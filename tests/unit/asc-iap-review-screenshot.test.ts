@@ -8,7 +8,7 @@ import { shotPlan, FORBIDDEN, YOUNG_PRODUCTS } from '../../scripts/render-iap-re
 
 const spec = JSON.parse(readFileSync('store/ios/iap-products.json', 'utf8'));
 
-// All 17 products have shots. The 9 kids and teen products (D22, #255) were shot from the web paywall once their gate was passed, so no product is marked reviewShot "device" any more.
+// All 17 products have shots. The 9 kids and teen products (D22, #255) were shot from the web paywall once their gate was passed, so no product is marked reviewShot "device" any more (the marker is still supported by the upload script for a future product).
 const NO_SHOT_YET = (productId: string) => spec.products.find((p: any) => p.productId === productId).reviewShot === 'device';
 
 test('every IAP with a paywall to shoot has a committed 1290x2796 PNG review screenshot; none are pending', () => {

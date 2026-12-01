@@ -30,7 +30,7 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
-import { execSync } from 'node:child_process';
+import { execFileSync } from 'node:child_process';
 
 const require = createRequire(import.meta.url);
 // playwright is loaded in main(), so importing the pure helpers (shotPlan, FORBIDDEN) in unit tests needs no browser package.
@@ -90,20 +90,20 @@ export function buildYoungSellable() {
     if (done) return;
     done = true;
     try { fs.unlinkSync(path.join(wt, 'node_modules')); } catch {}
-    try { execSync(`git worktree remove --force ${JSON.stringify(wt)}`, { cwd: ROOT, stdio: 'ignore' }); } catch {}
-    try { execSync('git worktree prune', { cwd: ROOT, stdio: 'ignore' }); } catch {}
+    try { execFileSync('git', ['worktree', 'remove', '--force', wt], { cwd: ROOT, stdio: 'ignore' }); } catch {}
+    try { execFileSync('git', ['worktree', 'prune'], { cwd: ROOT, stdio: 'ignore' }); } catch {}
     fs.rmSync(dir, { recursive: true, force: true });
   };
-  for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.once(sig, () => { cleanup(); process.exit(128); });
+  for (const [sig, code] of [['SIGINT', 130], ['SIGTERM', 143], ['SIGHUP', 129]]) process.once(sig, () => { cleanup(); process.exit(code); });
   try {
-    execSync(`git worktree add --detach ${JSON.stringify(wt)} HEAD`, { cwd: ROOT, stdio: 'ignore' });
+    execFileSync('git', ['worktree', 'add', '--detach', wt, 'HEAD'], { cwd: ROOT, stdio: 'ignore' });
     const file = path.join(wt, 'constants/questions.ts');
     const original = fs.readFileSync(file, 'utf8');
     const patched = original.replace(/SELLABLE_YOUNG_TRANCHES = false/, 'SELLABLE_YOUNG_TRANCHES = true');
     if (patched === original) throw new Error('SELLABLE_YOUNG_TRANCHES = false not found in constants/questions.ts');
     fs.writeFileSync(file, patched);
     fs.symlinkSync(path.join(ROOT, 'node_modules'), path.join(wt, 'node_modules'));
-    execSync('npm run build:web', {
+    execFileSync('npm', ['run', 'build:web'], {
       cwd: wt,
       stdio: 'inherit',
       env: { ...process.env, EXPO_PUBLIC_DEPLOY_ENV: 'development', EXPO_PUBLIC_RC_WEB_KEY: 'rcb_sb_screenshot' },
@@ -129,7 +129,8 @@ async function main() {
   const youngSellable = process.argv.includes('--young-sellable');
   const build = youngSellable ? buildYoungSellable() : null;
   try {
-    await render(build ? build.dist : process.env.DIST || path.join(ROOT, 'dist'), youngSellable);
+    const failed = await render(build ? build.dist : process.env.DIST || path.join(ROOT, 'dist'), youngSellable);
+    if (failed) process.exitCode = 1; // set after cleanup below, so the worktree is always removed
   } finally {
     if (build) build.cleanup();
   }
@@ -192,7 +193,7 @@ async function render(distDir, youngSellable) {
   }
   await browser.close();
   server.close();
-  if (failed) process.exit(1);
+  return failed;
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) main();
