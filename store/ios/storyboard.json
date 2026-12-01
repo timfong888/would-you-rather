@@ -35,10 +35,11 @@
     },
     {
       "id": "06-paywall",
-      "lines": ["Free to start.", "Unlock what you like."],
+      "lines": ["Unlock what you love."],
+      "cropRatio": 0.72,
       "maestroFlow": "06-paywall",
       "screen": "Native paywall — /unlock/high-life",
-      "note": "Price requires Xcode StoreKit Testing or a device; in a plain CI simulator run RevenueCat cannot reach the App Store and the price shows as loading. Substitute a device screenshot for the production set."
+      "note": "cropRatio: 0.72 crops the simulator screenshot to 72% of its height, removing the price-button area so no price is shown in the composed image (Apple asset rules: no specific pricing). Caption changed from 'Free to start.' to avoid pricing language. Price requires Xcode StoreKit Testing or a device; in a plain CI simulator run RevenueCat cannot reach the App Store and the price shows as loading."
     }
   ]
 }
