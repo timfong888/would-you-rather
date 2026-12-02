@@ -23,7 +23,7 @@ name: Screenshot 06 — paywall
 # Prime: navigate to any game screen so expo-router's navigator is fully initialised
 - tapOn: '.*START PLAYING.*'
 - extendedWaitUntil:
-    visible: '.*WOULD YOU RATHER.*'
+    visible: '.*WOULD YOU RATHER\.\.\..*'
     timeout: 30000
 - openLink: "would-you-rather:///unlock/high-life"
 - waitForAnimationToEnd

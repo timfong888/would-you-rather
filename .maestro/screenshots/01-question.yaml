@@ -22,7 +22,7 @@ name: Screenshot 01 — question screen
 # Prime: navigate to any game screen so expo-router's navigator is fully initialised
 - tapOn: '.*START PLAYING.*'
 - extendedWaitUntil:
-    visible: '.*WOULD YOU RATHER.*'
+    visible: '.*WOULD YOU RATHER\.\.\..*'
     timeout: 30000
 # Deep-link to the specific question for the marketing screenshot
 - openLink: "would-you-rather:///game/hl-1?cat=high-life&idx=0"

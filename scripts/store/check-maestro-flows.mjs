@@ -96,7 +96,7 @@ const idSets = buildIdSets();
  * Handles:
  *   pipe alternatives      "THE HIGH LIFE|High Life"       → split on | and check each
  *   leading+trailing .*    ".*Have a private yacht.*"      → substring search in corpus
- *   trailing .* only       "Have a private yacht.*"        → substring search in corpus
+ *   trailing .* only       "Have a private yacht.*"        → prefix match in corpus
  *   exact selector         "Have a private yacht, available…" → must NOT be a truncated
  *                                                              prefix; must appear in corpus
  *

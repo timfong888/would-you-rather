@@ -22,7 +22,7 @@ name: Screenshot 03 — match result
 # Prime: navigate to any game screen so expo-router's navigator is fully initialised
 - tapOn: '.*START PLAYING.*'
 - extendedWaitUntil:
-    visible: '.*WOULD YOU RATHER.*'
+    visible: '.*WOULD YOU RATHER\.\.\..*'
     timeout: 30000
 # Open as a recipient: friend chose A, we also choose A → matched
 - openLink: "would-you-rather:///game/hl-1?cat=high-life&idx=0&f=2a3"

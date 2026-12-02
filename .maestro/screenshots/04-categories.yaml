@@ -16,7 +16,7 @@ name: Screenshot 04 — categories grid
 # Prime: navigate to any game screen so expo-router's navigator is fully initialised
 - tapOn: '.*START PLAYING.*'
 - extendedWaitUntil:
-    visible: '.*WOULD YOU RATHER.*'
+    visible: '.*WOULD YOU RATHER\.\.\..*'
     timeout: 30000
 - openLink: "would-you-rather:///categories"
 - waitForAnimationToEnd
