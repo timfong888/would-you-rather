@@ -21,7 +21,13 @@ type FakeOpts = {
   reviewContactComplete?: boolean;
   iapCount?: number;
   iapScreenshotState?: string;
+  versionStates?: string[];
 };
+
+const EDITABLE = [
+  'PREPARE_FOR_SUBMISSION', 'WAITING_FOR_REVIEW', 'DEVELOPER_REJECTED',
+  'REJECTED', 'METADATA_REJECTED', 'DEVELOPER_REMOVED_FROM_SALE',
+];
 
 function fakeApi(opts: FakeOpts = {}) {
   const {
@@ -34,7 +40,10 @@ function fakeApi(opts: FakeOpts = {}) {
     reviewContactComplete = true,
     iapCount = 1,
     iapScreenshotState = 'COMPLETE',
+    versionStates = ['PREPARE_FOR_SUBMISSION'],
   } = opts;
+
+  const editableIdx = versionStates.findIndex((s) => EDITABLE.includes(s));
 
   const calls: string[] = [];
   return {
@@ -43,16 +52,16 @@ function fakeApi(opts: FakeOpts = {}) {
       calls.push(`${method} ${path.split('?')[0]}`);
 
       if (/\/appStoreVersions\?/.test(path) || /\/appStoreVersions$/.test(path)) {
-        const verData: any = {
-          id: 'ver1',
-          attributes: { versionString: '1.0', appStoreState: 'PREPARE_FOR_SUBMISSION', copyright: listingComplete ? '© 2025' : '' },
-          relationships: buildId ? { build: { data: { id: buildId } } } : { build: { data: null } },
-        };
-        const inc = buildId ? [{
+        const data = versionStates.map((state, i) => ({
+          id: `ver${i + 1}`,
+          attributes: { versionString: '1.0', appStoreState: state, copyright: listingComplete ? '© 2025' : '' },
+          relationships: (i === editableIdx && buildId) ? { build: { data: { id: buildId } } } : { build: { data: null } },
+        }));
+        const inc = buildId && editableIdx >= 0 ? [{
           id: buildId, type: 'builds',
           attributes: { version: buildVersion, iconAssetToken: iconPresent ? { width: 1024, height: 1024 } : null },
         }] : [];
-        return { data: [verData], included: inc };
+        return { data, included: inc };
       }
 
       if (/\/appScreenshotSets\?/.test(path)) {
@@ -146,6 +155,21 @@ test('runReadyCheck: build selected → Build item ok', async () => {
   const buildItem = items.find((i: any) => i.label === 'Build')!;
   assert.ok(buildItem.ok, `Build should be ok; detail: ${buildItem.detail}`);
   assert.ok(buildItem.detail.includes('24'), `detail must mention build version: ${buildItem.detail}`);
+});
+
+test('runReadyCheck: build selected without icon → Build not ok', async () => {
+  const { api } = fakeApi({ iconPresent: false });
+  const { items } = await runReadyCheck(api, '123');
+  const buildItem = items.find((i: any) => i.label === 'Build');
+  assert.ok(!buildItem.ok, `Build must not be ok when icon is missing; detail: ${buildItem.detail}`);
+  assert.ok(buildItem.detail.toLowerCase().includes('icon'), `detail must mention icon: ${buildItem.detail}`);
+});
+
+test('runReadyCheck: picks editable version when non-editable is first', async () => {
+  const { api } = fakeApi({ versionStates: ['READY_FOR_SALE', 'PREPARE_FOR_SUBMISSION'] });
+  const { version } = await runReadyCheck(api, '123');
+  assert.equal(version.appStoreState, 'PREPARE_FOR_SUBMISSION',
+    'must inspect the editable version, not the first version');
 });
 
 // --- Screenshots check ---

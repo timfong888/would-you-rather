@@ -11,6 +11,14 @@ import { fileURLToPath } from 'node:url';
 const DISPLAY_TYPE = 'APP_IPHONE_69';
 const REQUIRED_SCREENSHOT_COUNT = 6;
 const LOCALE = 'en-US';
+const EDITABLE_STATES = [
+  'PREPARE_FOR_SUBMISSION',
+  'WAITING_FOR_REVIEW',
+  'DEVELOPER_REJECTED',
+  'REJECTED',
+  'METADATA_REJECTED',
+  'DEVELOPER_REMOVED_FROM_SALE',
+];
 
 export function buildJwt({ keyId, issuerId, privateKeyPem }) {
   const b64u = (b) => Buffer.from(b).toString('base64url');
@@ -52,10 +60,10 @@ export async function runReadyCheck(ascApi, appId) {
 
   // --- 1. Build selected ---
   const verRes = await ascApi('GET',
-    `/v1/apps/${appId}/appStoreVersions?limit=1&filter[platform]=IOS` +
+    `/v1/apps/${appId}/appStoreVersions?limit=10&filter[platform]=IOS` +
     '&include=build&fields[appStoreVersions]=versionString,appStoreState,copyright' +
     '&fields[builds]=version,iconAssetToken');
-  const verData = verRes.data?.[0];
+  const verData = (verRes.data ?? []).find((v) => EDITABLE_STATES.includes(v.attributes?.appStoreState));
   const versionId = verData?.id;
   const versionString = verData?.attributes?.versionString ?? '?';
   const appStoreState = verData?.attributes?.appStoreState ?? '?';
@@ -65,9 +73,9 @@ export async function runReadyCheck(ascApi, appId) {
   const build = buildRef ? included.find((x) => x.id === buildRef.id) : null;
   const iconPresent = build?.attributes?.iconAssetToken ? true : false;
   if (buildRef && build) {
-    items.push(item('Build', true, `build ${build.attributes?.version ?? buildRef.id} selected, icon ${iconPresent ? 'present' : 'MISSING'}`));
+    items.push(item('Build', iconPresent, `build ${build.attributes?.version ?? buildRef.id} selected, icon ${iconPresent ? 'present' : 'MISSING'}`));
   } else if (buildRef) {
-    items.push(item('Build', true, `build id ${buildRef.id} selected (details not in include)`));
+    items.push(item('Build', false, `build id ${buildRef.id} selected (icon status unknown — not in include)`));
   } else {
     items.push(item('Build', false, 'no build selected on this version'));
   }
