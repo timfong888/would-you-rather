@@ -149,11 +149,17 @@ jobs:
             local out="$RAW_DIR/${name}.png"
 
             echo "── $name ──────────────────────────────────"
-            # Navigate to the target screen; failure stops the job
-            maestro --device "$UDID" test "$flow" 2>&1 | tee "maestro-${name}.log"
-            # Screenshot at physical resolution (1206×2622 on iPhone 16 Pro)
-            xcrun simctl io "$UDID" screenshot --type=png "$out"
-            echo "saved $out ($(wc -c < "$out") bytes)"
+            local debug_dir="maestro-debug-${name}"
+            # Navigate to the target screen; on failure take a debug screenshot
+            if maestro --device "$UDID" test --debug-output "$debug_dir" "$flow" 2>&1 | tee "maestro-${name}.log"; then
+              # Success: capture the target screenshot
+              xcrun simctl io "$UDID" screenshot --type=png "$out"
+              echo "saved $out ($(wc -c < "$out") bytes)"
+            else
+              echo "MAESTRO FAILED for $name — capturing failure state"
+              xcrun simctl io "$UDID" screenshot --type=png "failure-${name}.png" 2>/dev/null || true
+              return 1
+            fi
           }
 
           capture_shot .maestro/screenshots/01-question.yaml  01-question
@@ -203,6 +209,24 @@ jobs:
           path: |
             xcodebuild-tail.log
             maestro-*.log
+          if-no-files-found: ignore
+          retention-days: 7
+
+      - name: Upload Maestro debug output (per-step screenshots + UI hierarchy)
+        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5.0.0
+        if: always()
+        with:
+          name: maestro-debug
+          path: maestro-debug-*/
+          if-no-files-found: ignore
+          retention-days: 7
+
+      - name: Upload failure screenshots (simctl snapshot at point of Maestro failure)
+        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5.0.0
+        if: always()
+        with:
+          name: failure-screenshots
+          path: failure-*.png
           if-no-files-found: ignore
           retention-days: 7
 

@@ -488,6 +488,133 @@ test('preflight passes for double-slash form of a valid game link', () => {
   }
 });
 
+// ---------------------------------------------------------------------------
+// iOS merged-label regex: .*TEXT.* form (leading + trailing wildcard)
+// ---------------------------------------------------------------------------
+
+test('preflight passes .*TEXT.* selector matching a corpus substring', () => {
+  // iOS accessibility merges sibling Text nodes inside a Pressable, e.g.
+  // OptionButton renders "A" + "Have a private yacht..." → merged as one element.
+  // Flows use ".*Have a private yacht.*" so Maestro substring-matches the merged label.
+  // The preflight must accept the .*...* form without false-failing.
+  const tmpDir = mkdtempSync(join(process.cwd(), 'store', 'ios', 'screenshots', 'preflight-test-'));
+  try {
+    writeFileSync(
+      join(tmpDir, 'merged-label.yaml'),
+      [
+        'appId: com.timfong888.wouldyourather',
+        'name: Merged label test',
+        '---',
+        '- extendedWaitUntil:',
+        '    visible: ".*Have a private yacht with a full crew, available to you for life.*"',
+        '    timeout: 60000',
+        '- tapOn: ".*Have a private yacht with a full crew, available to you for life.*"',
+      ].join('\n'),
+    );
+    const r = spawnSync(process.execPath, [SCRIPT], {
+      env: { ...process.env, MAESTRO_SCREENSHOTS_DIR: tmpDir },
+      encoding: 'utf8',
+    });
+    assert.strictEqual(
+      r.status,
+      0,
+      `preflight should pass .*TEXT.* substring selector — stdout:\n${r.stdout}\nstderr:\n${r.stderr}`,
+    );
+  } finally {
+    rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('preflight passes .*TEXT.* with escaped regex metacharacter (\\?)', () => {
+  // "Would You Rather?" contains "?" which is a Java regex quantifier.
+  // Flows escape it as \? so Maestro treats it as a literal question mark.
+  // The preflight must unescape \? back to ? before the corpus lookup.
+  const tmpDir = mkdtempSync(join(process.cwd(), 'store', 'ios', 'screenshots', 'preflight-test-'));
+  try {
+    writeFileSync(
+      join(tmpDir, 'escaped-metachar.yaml'),
+      [
+        'appId: com.timfong888.wouldyourather',
+        'name: Escaped metachar test',
+        '---',
+        '- extendedWaitUntil:',
+        '    visible: ".*Would You Rather\\?.*"',
+        '    timeout: 90000',
+      ].join('\n'),
+    );
+    const r = spawnSync(process.execPath, [SCRIPT], {
+      env: { ...process.env, MAESTRO_SCREENSHOTS_DIR: tmpDir },
+      encoding: 'utf8',
+    });
+    assert.strictEqual(
+      r.status,
+      0,
+      `preflight should pass .*Would You Rather\\?.* — stdout:\n${r.stdout}\nstderr:\n${r.stderr}`,
+    );
+  } finally {
+    rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('preflight passes tapOn with trailing .* (regex tap matches iOS merged text nodes)', () => {
+  // iOS accessibility merges sibling Text nodes: "START PLAYING" + "🎲" → "START PLAYING 🎲".
+  // Maestro full-match regex requires a trailing .* to match the combined element.
+  // The preflight must accept tapOn: ".*START PLAYING.*" without false-failing.
+  const tmpDir = mkdtempSync(join(process.cwd(), 'store', 'ios', 'screenshots', 'preflight-test-'));
+  try {
+    writeFileSync(
+      join(tmpDir, 'regex-tap.yaml'),
+      [
+        'appId: com.timfong888.wouldyourather',
+        'name: Regex tap test',
+        '---',
+        '- extendedWaitUntil:',
+        '    visible: ".*Would You Rather\\?.*"',
+        '    timeout: 90000',
+        '- tapOn: ".*START PLAYING.*"',
+      ].join('\n'),
+    );
+    const r = spawnSync(process.execPath, [SCRIPT], {
+      env: { ...process.env, MAESTRO_SCREENSHOTS_DIR: tmpDir },
+      encoding: 'utf8',
+    });
+    assert.strictEqual(
+      r.status,
+      0,
+      `preflight should pass tapOn ".*START PLAYING.*" — stdout:\n${r.stdout}\nstderr:\n${r.stderr}`,
+    );
+  } finally {
+    rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('preflight validates and passes a valid unquoted openLink', () => {
+  // openLink: would-you-rather:///game/hl-1 (no quotes) must be extracted and validated,
+  // not silently skipped. A valid ID must pass, not trigger a false failure.
+  const dir = mkdtempSync(join(process.cwd(), 'store', 'ios', 'screenshots', 'route-test-'));
+  try {
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(
+      join(dir, 'unquoted-valid.yaml'),
+      [
+        'appId: com.timfong888.wouldyourather',
+        'name: Unquoted valid openLink test',
+        '---',
+        '- launchApp:',
+        '    clearState: true',
+        '- openLink: would-you-rather:///game/hl-1',
+      ].join('\n'),
+    );
+    const r = spawnSync(process.execPath, [SCRIPT], {
+      env: { ...process.env, MAESTRO_SCREENSHOTS_DIR: dir },
+      encoding: 'utf8',
+    });
+    assert.strictEqual(r.status, 0, `preflight should pass for unquoted valid openLink — output:\n${r.stdout}${r.stderr}`);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test('preflight fails for unlock route with extra path segments', () => {
   // unlock/high-life/typo has an unexpected third segment — no such route in the app
   const { dir } = makeOpenLinkFlow('would-you-rather:///unlock/high-life/typo');

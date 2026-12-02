@@ -1,24 +1,26 @@
 # Shot 05: kids section — "Dinner table. Car ride."
 # Shows the With Kids index after switching modes. The age-chip selector and the
 # family-friendly category list (Dinner Table, Road Trip Rally, etc.) are visible.
+#
+# Regex note: all tapOn/visible selectors use .*TEXT.* (iOS merges sibling Text nodes).
 appId: com.timfong888.wouldyourather
 name: Screenshot 05 — kids section
 ---
 - launchApp:
     clearState: true
 - extendedWaitUntil:
-    visible: "Would You Rather?"
+    visible: ".*Would You Rather\?.*"
     timeout: 90000
 - waitForAnimationToEnd
-- tapOn: "With kids"
+- tapOn: ".*With kids.*"
 # Retry once for first-launch settling
 - runFlow:
     when:
-      notVisible: "Pick a topic for the age you are playing with."
+      notVisible: ".*Pick a topic for the age you are playing with\..*"
     commands:
       - waitForAnimationToEnd
-      - tapOn: "With kids"
+      - tapOn: ".*With kids.*"
 - extendedWaitUntil:
-    visible: "Pick a topic for the age you are playing with."
+    visible: ".*Pick a topic for the age you are playing with\..*"
     timeout: 60000
 - waitForAnimationToEnd
