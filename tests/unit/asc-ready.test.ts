@@ -160,7 +160,7 @@ test('runReadyCheck: build selected → Build item ok', async () => {
 test('runReadyCheck: build selected without icon → Build not ok', async () => {
   const { api } = fakeApi({ iconPresent: false });
   const { items } = await runReadyCheck(api, '123');
-  const buildItem = items.find((i: any) => i.label === 'Build');
+  const buildItem = items.find((i: any) => i.label === 'Build')!;
   assert.ok(!buildItem.ok, `Build must not be ok when icon is missing; detail: ${buildItem.detail}`);
   assert.ok(buildItem.detail.toLowerCase().includes('icon'), `detail must mention icon: ${buildItem.detail}`);
 });
@@ -252,7 +252,7 @@ test('runReadyCheck: IAP pagination — follows links.next and checks all IAPs',
     return base(method, path);
   };
   const { items } = await runReadyCheck(api, '123');
-  const iapItem = items.find((i: any) => i.label === 'IAP review screenshots');
+  const iapItem = items.find((i: any) => i.label === 'IAP review screenshots')!;
   assert.ok(!iapItem.ok, `Must detect missing screenshot on page 2 after pagination; detail: ${iapItem.detail}`);
 });
 
@@ -279,7 +279,7 @@ test('runReadyCheck: picks editable appInfo for listing text check', async () =>
     return base(method, path);
   };
   const { items } = await runReadyCheck(api, '123');
-  const lItem = items.find((i: any) => i.label === 'Listing text');
+  const lItem = items.find((i: any) => i.label === 'Listing text')!;
   assert.ok(!lItem.ok, `Must use editable appInfo whose listing is incomplete; detail: ${lItem.detail}`);
 });
 
