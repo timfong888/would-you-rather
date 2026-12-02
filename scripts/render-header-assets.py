@@ -42,7 +42,9 @@ def compose(W, H, safe, name, stacked=False):
             fb = ImageFont.truetype(BOLD, size)
             if d.textlength("Would You Rather?", font=fb) <= sw: break
             size -= 4
-        fr = ImageFont.truetype(REG, int(size * .42))
+        rs = int(size * .42)
+        while ImageFont.truetype(REG, rs).getlength("Turn boredom into real conversation") > sw: rs -= 2
+        fr = ImageFont.truetype(REG, rs)
         gap = int(sh * .06); total = m.height + gap + int(size * 1.2) + int(size * .6)
         top = sy + (sh - total) // 2
         img.paste(m, (sx + (sw - m.width) // 2, top), m)
@@ -57,7 +59,9 @@ def compose(W, H, safe, name, stacked=False):
         fb = ImageFont.truetype(BOLD, size)
         if max(d.textlength("Would You", font=fb), d.textlength("Rather?", font=fb)) <= tw: break
         size -= 4
-    fr = ImageFont.truetype(REG, int(size * .42))
+    tag = "Turn boredom into real conversation"; rs = int(size * .42)
+    while ImageFont.truetype(REG, rs).getlength(tag) > tw: rs -= 2   # tagline must fit the safe width too
+    fr = ImageFont.truetype(REG, rs)
     th = int(size * 2.05) + int(size * .42 * 1.5)
     block_h = th; top = sy + (sh - block_h) // 2
     img.paste(m, (sx, sy + (sh - m.height) // 2), m)
