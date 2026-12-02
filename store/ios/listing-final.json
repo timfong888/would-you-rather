@@ -16,29 +16,44 @@
     "supportUrl": "https://www.wouldyourather.fyi/support",
     "marketingUrl": "https://www.wouldyourather.fyi"
   },
+  "reviewContact": {
+    "_readme": "Set via apple-review-info.yml. All four contact fields must be non-empty before setting approved:true. reviewNotes is what Apple's reviewer sees when they open the app.",
+    "contactFirstName": "Tim",
+    "contactLastName": "Fong",
+    "contactPhone": "",
+    "contactEmail": "",
+    "reviewNotes": "No sign-in required. To review: open any category from the home screen and play. Kids & Family starts free, with more unlocked for $1.99. Moral Compass, Social Blunders, Career Climber and Tech Dystopia are free to play with an optional expansion. The High Life, Time Traveler and Wildest Dreams show a free preview then a paywall. Use an App Store sandbox account to test a purchase: tap a paywall to unlock one category ($1.99) or all grown-up categories ($4.99). Restore Purchases is on every paywall. Kids & Family: tap Unlock in that category to trigger the parental gate (a simple sum) and purchase for $1.99. The app is not in the Kids Category and contains no advertising.",
+    "approved": false
+  },
+  "ageRating": {
+    "_readme": "Set via apple-age-rating.yml. Expected result: 13+. Field names match the ASC REST API (ageRatingDeclarations PATCH). Set approved:true once Tim has confirmed these values.",
+    "alcoholTobaccoOrDrugUseOrReferences": "INFREQUENT_OR_MILD",
+    "profanityOrCrudeHumor": "INFREQUENT_OR_MILD",
+    "matureOrSuggestiveThemes": "INFREQUENT_OR_MILD",
+    "sexualContentOrNudity": "NONE",
+    "violenceCartoonOrFantasy": "NONE",
+    "violenceRealistic": "NONE",
+    "gamblingSimulated": "NONE",
+    "gamblingAndContests": "NONE",
+    "horrorOrFearThemes": "NONE",
+    "medicalOrTreatmentInformation": "NONE",
+    "unrestrictedWebAccess": false,
+    "approved": false
+  },
+  "categories": {
+    "_readme": "Set via apple-categories.yml workflow (asc-categories.mjs set-categories). IDs are ASC appCategories constants confirmed via 'list' action. Orchestrator decision 2026-12-02: primary GAMES / sub GAMES_TRIVIA / secondary ENTERTAINMENT. See docs/specs/app-store-listing.md §Category for rationale. Tim approves by setting approved:true.",
+    "primaryCategoryId": "GAMES",
+    "primarySubcategoryOneId": "GAMES_TRIVIA",
+    "primarySubcategoryTwoId": null,
+    "secondaryCategoryId": "ENTERTAINMENT",
+    "secondarySubcategoryOneId": null,
+    "secondarySubcategoryTwoId": null,
+    "approved": false
+  },
   "_draft": {
     "_note": "Fields in this section are agent-drafted for Tim to enter in App Store Connect. The apple-metadata workflow does not write these fields. See docs/specs/app-store-submission-draft.md for the full field table.",
-    "ageRating": {
-      "_note": "Tim enters these answers in ASC → App Information → Age Rating. Expected result: 13+.",
-      "profanityOrCrudeHumor": "INFREQUENT_OR_MILD",
-      "alcoholTobaccoDrugs": "INFREQUENT_OR_MILD",
-      "matureOrSuggestiveThemes": "INFREQUENT_OR_MILD",
-      "sexualContentOrNudity": "NONE",
-      "horrorOrFearThemes": "NONE",
-      "cartoonOrFantasyViolence": "NONE",
-      "realisticViolence": "NONE",
-      "gambling": "NONE",
-      "medicalOrTreatmentInfo": "NONE",
-      "unrestrictedWebAccess": false,
-      "userGeneratedContent": false,
-      "madeForKids": false,
-      "inAppPurchases": true,
-      "expectedRating": "13+"
-    },
     "category": {
-      "primary": "ENTERTAINMENT",
-      "secondary": null,
-      "_secondaryNote": "Optional. Candidates: GAMES_FAMILY or SOCIAL_NETWORKING. Leave null for launch."
+      "_note": "Moved to top-level 'categories' section (set via apple-categories.yml). Decision: GAMES / GAMES_TRIVIA / ENTERTAINMENT. See docs/specs/app-store-listing.md §Category."
     },
     "pricing": {
       "tier": "0",
@@ -47,7 +62,7 @@
     },
     "territories": ["US"],
     "releaseType": "MANUAL",
-    "reviewNotes": "No sign-in required. To review: open any category from the home screen and play. Kids & Family starts free, with more unlocked for $1.99. Moral Compass, Social Blunders, Career Climber and Tech Dystopia are free to play with an optional expansion. The High Life, Time Traveler and Wildest Dreams show a free preview then a paywall. Use an App Store sandbox account to test a purchase: tap a paywall to unlock one category ($1.99) or all grown-up categories ($4.99). Restore Purchases is on every paywall. Kids & Family: tap Unlock in that category to trigger the parental gate (a simple sum) and purchase for $1.99. The app is not in the Kids Category and contains no advertising.",
+    "_reviewNotesMoved": "reviewNotes is now in top-level reviewContact.reviewNotes (set via apple-review-info.yml)",
     "contentRights": {
       "usesThirdPartyContent": false,
       "statement": "All questions are original to this project. No third-party content is licensed."
