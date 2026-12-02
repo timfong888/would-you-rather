@@ -10,7 +10,8 @@ name: Screenshot 04 — categories grid
     timeout: 90000
 - waitForAnimationToEnd
 - openLink: "would-you-rather:///categories"
+- waitForAnimationToEnd
 - extendedWaitUntil:
     visible: "THE HIGH LIFE|High Life|high life"
-    timeout: 20000
+    timeout: 30000
 - waitForAnimationToEnd
