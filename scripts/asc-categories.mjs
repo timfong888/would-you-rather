@@ -109,13 +109,22 @@ export async function setCategories({ ascApi, appId, categories, apply }) {
   const errors = validateCategories(categories);
   if (errors.length) throw new Error(`Invalid categories: ${errors.join('; ')}`);
 
-  // Find the editable app info
+  // States where ASC allows the appInfo record to be PATCHed.
+  const EDITABLE_STATES = new Set([
+    'PREPARE_FOR_SUBMISSION', 'DEVELOPER_REJECTED', 'METADATA_REJECTED',
+    'REJECTED', 'INVALID_BINARY',
+  ]);
+
+  // Fetch iOS app info records. filter[platform]=IOS ensures we never touch a
+  // macOS/tvOS record on a multi-platform app.
   const aiRes = await ascApi('GET',
-    `/v1/apps/${appId}/appInfos?limit=1` +
+    `/v1/apps/${appId}/appInfos?filter[platform]=IOS` +
     '&include=primaryCategory,primarySubcategoryOne,primarySubcategoryTwo' +
     ',secondaryCategory,secondarySubcategoryOne,secondarySubcategoryTwo');
-  const aiData = aiRes.data?.[0];
-  if (!aiData) throw new Error(`No appInfo found for app ${appId}`);
+  // Prefer a record that is in an editable state; fall back to the first iOS record.
+  const aiData = (aiRes.data ?? []).find((r) => EDITABLE_STATES.has(r.attributes?.appStoreState))
+    ?? aiRes.data?.[0];
+  if (!aiData) throw new Error(`No iOS appInfo found for app ${appId}`);
   const appInfoId = aiData.id;
   const liveBefore = parseLiveCategories(aiData, aiRes.included ?? []);
 
@@ -140,13 +149,13 @@ export async function setCategories({ ascApi, appId, categories, apply }) {
   await ascApi('PATCH', `/v1/appInfos/${appInfoId}`, body);
   console.log('APPLIED.');
 
-  // Read back
+  // Read back the specific record we just patched.
   console.log('Read-back:');
   const afterRes = await ascApi('GET',
-    `/v1/apps/${appId}/appInfos?limit=1` +
+    `/v1/apps/${appId}/appInfos?filter[platform]=IOS` +
     '&include=primaryCategory,primarySubcategoryOne,primarySubcategoryTwo' +
     ',secondaryCategory,secondarySubcategoryOne,secondarySubcategoryTwo');
-  const afterData = afterRes.data?.[0];
+  const afterData = (afterRes.data ?? []).find((r) => r.id === appInfoId) ?? afterRes.data?.[0];
   const liveAfter = afterData ? parseLiveCategories(afterData, afterRes.included ?? []) : null;
   if (liveAfter) {
     for (const [k, v] of Object.entries(liveAfter)) {
