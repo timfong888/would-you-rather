@@ -34,16 +34,25 @@
     "violenceCartoonOrFantasy": "NONE",
     "violenceRealistic": "NONE",
     "gamblingSimulated": "NONE",
+    "gamblingAndContests": "NONE",
     "medicalOrTreatmentInformation": "NONE",
     "unrestrictedWebAccess": false,
+    "approved": false
+  },
+  "categories": {
+    "_readme": "Set via apple-categories.yml workflow (asc-categories.mjs set-categories). IDs are ASC appCategories constants confirmed via 'list' action. Orchestrator decision 2026-12-02: primary GAMES / sub GAMES_TRIVIA / secondary ENTERTAINMENT. See docs/specs/app-store-listing.md §Category for rationale. Tim approves by setting approved:true.",
+    "primaryCategoryId": "GAMES",
+    "primarySubcategoryOneId": "GAMES_TRIVIA",
+    "primarySubcategoryTwoId": null,
+    "secondaryCategoryId": "ENTERTAINMENT",
+    "secondarySubcategoryOneId": null,
+    "secondarySubcategoryTwoId": null,
     "approved": false
   },
   "_draft": {
     "_note": "Fields in this section are agent-drafted for Tim to enter in App Store Connect. The apple-metadata workflow does not write these fields. See docs/specs/app-store-submission-draft.md for the full field table.",
     "category": {
-      "primary": "ENTERTAINMENT",
-      "secondary": null,
-      "_secondaryNote": "Optional. Candidates: GAMES_FAMILY or SOCIAL_NETWORKING. Leave null for launch."
+      "_note": "Moved to top-level 'categories' section (set via apple-categories.yml). Decision: GAMES / GAMES_TRIVIA / ENTERTAINMENT. See docs/specs/app-store-listing.md §Category."
     },
     "pricing": {
       "tier": "0",

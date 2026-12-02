@@ -14,6 +14,7 @@ test('the fourteen known key-holding workflows are found', () => {
   assert.deepEqual(keyHolders, [
     'apple-age-rating.yml',
     'apple-apps-list.yml',
+    'apple-categories.yml',
     'apple-iap-create.yml',
     'apple-iap-review-screenshot.yml',
     'apple-iap-update.yml',
@@ -23,6 +24,7 @@ test('the fourteen known key-holding workflows are found', () => {
     'apple-screenshots-69.yml',
     'apple-testflight-group.yml',
     'apple-upload.yml',
+    'apple-version.yml',
     'highersignal-ios-testflight.yml',
     'neville-ios-testflight.yml',
     'wyr-ios-testflight.yml',
