@@ -6,29 +6,30 @@
 # home screen are unreliable on a fresh launch before any navigation has occurred),
 # then deep-link to hl-1 from the already-initialised navigator.
 #
-# Regex note: all tapOn/visible selectors use .*TEXT.* so that iOS accessibility's
+# Selectors use single-quoted YAML scalars with .*TEXT.* so that iOS accessibility's
 # merged labels (e.g. "A Have a private yacht...") still match the substring.
-# Special regex chars are escaped: \? for ?, \. for literal dot.
+# Backslash escapes (\? for ?, \. for literal dot) are only valid in single-quoted
+# YAML scalars — double-quoted scalars do not support \? or \..
 appId: com.timfong888.wouldyourather
 name: Screenshot 01 — question screen
 ---
 - launchApp:
     clearState: true
 - extendedWaitUntil:
-    visible: ".*Would You Rather\?.*"
+    visible: '.*Would You Rather\?.*'
     timeout: 90000
 - waitForAnimationToEnd
 # Prime: navigate to any game screen so expo-router's navigator is fully initialised
-- tapOn: ".*START PLAYING.*"
+- tapOn: '.*START PLAYING.*'
 - extendedWaitUntil:
-    visible: ".*WOULD YOU RATHER.*"
+    visible: '.*WOULD YOU RATHER.*'
     timeout: 30000
 # Deep-link to the specific question for the marketing screenshot
 - openLink: "would-you-rather:///game/hl-1?cat=high-life&idx=0"
 - waitForAnimationToEnd
 - extendedWaitUntil:
-    visible: ".*Have a private yacht with a full crew, available to you for life.*"
+    visible: '.*Have a private yacht with a full crew, available to you for life.*'
     timeout: 60000
 # Tap option A so it shows selected (highlighted) for the marketing shot
-- tapOn: ".*Have a private yacht with a full crew, available to you for life.*"
+- tapOn: '.*Have a private yacht with a full crew, available to you for life.*'
 - waitForAnimationToEnd

@@ -9,31 +9,30 @@
 #
 # Navigation: tap START PLAYING to prime the navigation stack, then deep-link
 # with f=2a3 so arrivedViaShare is true (required for one-tap confirm and match card).
-#
-# Regex note: all tapOn/visible selectors use .*TEXT.* (iOS merges sibling Text nodes).
+# Selectors use single-quoted YAML scalars with .*TEXT.* (iOS merges sibling Text nodes).
 appId: com.timfong888.wouldyourather
 name: Screenshot 03 — match result
 ---
 - launchApp:
     clearState: true
 - extendedWaitUntil:
-    visible: ".*Would You Rather\?.*"
+    visible: '.*Would You Rather\?.*'
     timeout: 90000
 - waitForAnimationToEnd
 # Prime: navigate to any game screen so expo-router's navigator is fully initialised
-- tapOn: ".*START PLAYING.*"
+- tapOn: '.*START PLAYING.*'
 - extendedWaitUntil:
-    visible: ".*WOULD YOU RATHER.*"
+    visible: '.*WOULD YOU RATHER.*'
     timeout: 30000
 # Open as a recipient: friend chose A, we also choose A → matched
 - openLink: "would-you-rather:///game/hl-1?cat=high-life&idx=0&f=2a3"
 - waitForAnimationToEnd
 - extendedWaitUntil:
-    visible: ".*Have a private yacht with a full crew, available to you for life.*"
+    visible: '.*Have a private yacht with a full crew, available to you for life.*'
     timeout: 60000
 # Arrived via share: one-tap confirm (no CONFIRM PREFERENCE button in this mode)
-- tapOn: ".*Have a private yacht with a full crew, available to you for life.*"
+- tapOn: '.*Have a private yacht with a full crew, available to you for life.*'
 - extendedWaitUntil:
-    visible: ".*You matched the person who sent this.*"
+    visible: '.*You matched the person who sent this.*'
     timeout: 15000
 - waitForAnimationToEnd

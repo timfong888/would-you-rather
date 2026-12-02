@@ -115,9 +115,13 @@ function existsInCorpus(text) {
     if (plain.length === 0) continue;
 
     if (hasLeadingWildcard || hasTrailingWildcard) {
-      // Any wildcard form: corpus must contain the plain text as a substring.
-      // Covers both ".*TEXT.*" (iOS merged labels) and "TEXT.*" (prefix match).
-      if ([...corpusStringSet].some(s => s.includes(plain))) return true;
+      if (hasLeadingWildcard) {
+        // .*TEXT.* or .*TEXT: Maestro matches the element if it CONTAINS plain.
+        if ([...corpusStringSet].some(s => s.includes(plain))) return true;
+      } else {
+        // TEXT.*: Maestro prefix-matches — element text must START WITH plain.
+        if ([...corpusStringSet].some(s => s.startsWith(plain))) return true;
+      }
       // Fallback: JSX/computed text not extracted into corpusStringSet.
       if (corpus.includes(plain)) return true;
     } else {

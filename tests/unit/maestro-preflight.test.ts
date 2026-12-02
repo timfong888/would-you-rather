@@ -7,9 +7,19 @@
  */
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, writeFileSync, rmSync, mkdirSync } from 'node:fs';
+import { mkdtempSync, writeFileSync, rmSync, mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
+import { loadAll } from 'js-yaml';
+
+/** Throws if the file is not valid YAML; use before running the preflight so a bad YAML test fixture fails here, not silently. */
+function assertYamlValid(filepath: string): void {
+  try {
+    [...(loadAll(readFileSync(filepath, 'utf8')) as unknown[])];
+  } catch (e: unknown) {
+    throw new Error(`YAML parse failure in ${filepath}: ${(e as Error).message}`);
+  }
+}
 
 const SCRIPT = join(process.cwd(), 'scripts/store/check-maestro-flows.mjs');
 
@@ -506,11 +516,12 @@ test('preflight passes .*TEXT.* selector matching a corpus substring', () => {
         'name: Merged label test',
         '---',
         '- extendedWaitUntil:',
-        '    visible: ".*Have a private yacht with a full crew, available to you for life.*"',
+        "    visible: '.*Have a private yacht with a full crew, available to you for life.*'",
         '    timeout: 60000',
-        '- tapOn: ".*Have a private yacht with a full crew, available to you for life.*"',
+        "- tapOn: '.*Have a private yacht with a full crew, available to you for life.*'",
       ].join('\n'),
     );
+    assertYamlValid(join(tmpDir, 'merged-label.yaml'));
     const r = spawnSync(process.execPath, [SCRIPT], {
       env: { ...process.env, MAESTRO_SCREENSHOTS_DIR: tmpDir },
       encoding: 'utf8',
@@ -538,10 +549,11 @@ test('preflight passes .*TEXT.* with escaped regex metacharacter (\\?)', () => {
         'name: Escaped metachar test',
         '---',
         '- extendedWaitUntil:',
-        '    visible: ".*Would You Rather\\?.*"',
+        "    visible: '.*Would You Rather\\?.*'",
         '    timeout: 90000',
       ].join('\n'),
     );
+    assertYamlValid(join(tmpDir, 'escaped-metachar.yaml'));
     const r = spawnSync(process.execPath, [SCRIPT], {
       env: { ...process.env, MAESTRO_SCREENSHOTS_DIR: tmpDir },
       encoding: 'utf8',
@@ -569,11 +581,12 @@ test('preflight passes tapOn with trailing .* (regex tap matches iOS merged text
         'name: Regex tap test',
         '---',
         '- extendedWaitUntil:',
-        '    visible: ".*Would You Rather\\?.*"',
+        "    visible: '.*Would You Rather\\?.*'",
         '    timeout: 90000',
-        '- tapOn: ".*START PLAYING.*"',
+        "- tapOn: '.*START PLAYING.*'",
       ].join('\n'),
     );
+    assertYamlValid(join(tmpDir, 'regex-tap.yaml'));
     const r = spawnSync(process.execPath, [SCRIPT], {
       env: { ...process.env, MAESTRO_SCREENSHOTS_DIR: tmpDir },
       encoding: 'utf8',
@@ -605,6 +618,7 @@ test('preflight validates and passes a valid unquoted openLink', () => {
         '- openLink: would-you-rather:///game/hl-1',
       ].join('\n'),
     );
+    assertYamlValid(join(dir, 'unquoted-valid.yaml'));
     const r = spawnSync(process.execPath, [SCRIPT], {
       env: { ...process.env, MAESTRO_SCREENSHOTS_DIR: dir },
       encoding: 'utf8',

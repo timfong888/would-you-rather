@@ -10,25 +10,24 @@
 #
 # Navigation: tap START PLAYING to prime the navigation stack, then deep-link
 # to the paywall.
-#
-# Regex note: all tapOn/visible selectors use .*TEXT.* (iOS merges sibling Text nodes).
+# Selectors use single-quoted YAML scalars with .*TEXT.* (iOS merges sibling Text nodes).
 appId: com.timfong888.wouldyourather
 name: Screenshot 06 — paywall
 ---
 - launchApp:
     clearState: true
 - extendedWaitUntil:
-    visible: ".*Would You Rather\?.*"
+    visible: '.*Would You Rather\?.*'
     timeout: 90000
 - waitForAnimationToEnd
 # Prime: navigate to any game screen so expo-router's navigator is fully initialised
-- tapOn: ".*START PLAYING.*"
+- tapOn: '.*START PLAYING.*'
 - extendedWaitUntil:
-    visible: ".*WOULD YOU RATHER.*"
+    visible: '.*WOULD YOU RATHER.*'
     timeout: 30000
 - openLink: "would-you-rather:///unlock/high-life"
 - waitForAnimationToEnd
 - extendedWaitUntil:
-    visible: ".*MORE DILEMMAS.*|.*Unlock.*|.*UNLOCK.*"
+    visible: '.*MORE DILEMMAS.*|.*Unlock.*|.*UNLOCK.*'
     timeout: 60000
 - waitForAnimationToEnd
