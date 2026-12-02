@@ -223,6 +223,7 @@ test('CLI: exits non-zero for set-build without --build', () => {
   assert.ok(r.stderr.includes('--build') || r.stderr.includes('build'), `stderr: ${r.stderr}`);
 });
 
+
 // --- Security: no submission path ---
 
 test('script: does not reference reviewSubmissions or publish paths', () => {

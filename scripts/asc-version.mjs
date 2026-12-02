@@ -130,8 +130,10 @@ export async function setBuild({ ascApi, appId, buildId, apply }) {
 async function main() {
   const args = process.argv.slice(2);
   const [cmd] = args;
-  const appId = args[args.indexOf('--app') + 1];
-  const buildId = args[args.indexOf('--build') + 1];
+  const appIdx = args.indexOf('--app');
+  const buildIdx = args.indexOf('--build');
+  const appId = appIdx >= 0 ? args[appIdx + 1] : undefined;
+  const buildId = buildIdx >= 0 ? args[buildIdx + 1] : undefined;
   const apply = args.includes('--apply');
 
   if (!['set-build', 'versions'].includes(cmd)) {
@@ -143,7 +145,7 @@ async function main() {
     process.exit(2);
   }
   if (cmd === 'set-build' && (!buildId || !/^\d{1,20}$/.test(buildId))) {
-    console.error('set-build requires --build <build number (e.g. 24)>.');
+    console.error('set-build requires --build <build number (the Xcode build number, e.g. 24)>.');
     process.exit(2);
   }
 
