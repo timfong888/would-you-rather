@@ -19,12 +19,12 @@ if [ ! -d "$DIR" ]; then
   exit 1
 fi
 
-# Collect PNGs at depth 1 (skips raw/ subdirectory)
-mapfile -d '' actual_paths < <(find "$DIR" -maxdepth 1 -name "*.png" -print0 | sort -z)
+# Collect PNGs at depth 1 (skips raw/ subdirectory).
+# while+read loop is bash 3.2 compatible (avoids mapfile -d which requires 4.4+).
 actual=()
-for p in "${actual_paths[@]}"; do
-  actual+=("$(basename "$p")")
-done
+while IFS= read -r -d '' f; do
+  actual+=("$(basename "$f")")
+done < <(find "$DIR" -maxdepth 1 -name "*.png" -print0 | sort -z)
 
 if [ "${#actual[@]}" -ne 6 ]; then
   echo "ERROR: expected exactly 6 PNGs in $DIR, got ${#actual[@]}"
@@ -32,22 +32,13 @@ if [ "${#actual[@]}" -ne 6 ]; then
   exit 1
 fi
 
+# After the count check passes, confirming all 6 expected names are present is
+# sufficient: 6 files total and all 6 expected names present implies no stale
+# or unexpected files can exist.
 for name in "${EXPECTED[@]}"; do
   if [ ! -f "$DIR/$name" ]; then
     echo "ERROR: required file missing: $DIR/$name"
     printf '  found: %s\n' "${actual[@]+"${actual[@]}"}"
-    exit 1
-  fi
-done
-
-for f in "${actual[@]}"; do
-  found=false
-  for exp in "${EXPECTED[@]}"; do
-    [[ "$f" == "$exp" ]] && found=true && break
-  done
-  if ! $found; then
-    echo "ERROR: unexpected file in $DIR: $f"
-    printf '  expected only: %s\n' "${EXPECTED[@]}"
     exit 1
   fi
 done
