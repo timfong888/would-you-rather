@@ -72,6 +72,25 @@ function buildCorpusStringSet() {
 const corpusStringSet = buildCorpusStringSet();
 
 /**
+ * Build separate ID sets for questions and categories from constants/questions.ts.
+ * Question objects have `id:` followed by `category:` on the next line.
+ * Category objects have `id:` followed by `label:` on the next line.
+ * This prevents cross-type matches where a category ID passes a game route check
+ * or a question ID passes an unlock/categories route check.
+ */
+function buildIdSets() {
+  let src = '';
+  try { src = readFileSync(join(ROOT, 'constants/questions.ts'), 'utf8'); } catch { /* ok */ }
+  const questionIds = new Set();
+  const categoryIds = new Set();
+  for (const m of src.matchAll(/id:\s*['"]([^'"]+)['"]\s*,\s*\n\s*category:/g)) questionIds.add(m[1]);
+  for (const m of src.matchAll(/id:\s*['"]([^'"]+)['"]\s*,\s*\n\s*label:/g)) categoryIds.add(m[1]);
+  return { questionIds, categoryIds };
+}
+
+const idSets = buildIdSets();
+
+/**
  * True if the assertion text will match a string in the corpus under Maestro's
  * full-match regex semantics.
  * Handles:
@@ -109,11 +128,97 @@ function existsInCorpus(text) {
   return false;
 }
 
+/** Extract openLink: target URLs from a Maestro YAML. */
+function extractOpenLinks(yaml) {
+  const out = [];
+  // Quoted scalars
+  for (const m of yaml.matchAll(/openLink:\s+"([^"]+)"/g)) out.push(m[1]);
+  for (const m of yaml.matchAll(/openLink:\s+'([^']+)'/g)) out.push(m[1]);
+  // Unquoted scalar — same forms extractAssertions handles; excludes comments and inline mappings
+  for (const m of yaml.matchAll(/^[ \t]*(?:-[ \t]+)?openLink:[ \t]+([^\s"'#\n{][^\n]*?)(?:[ \t]*#.*)?$/mg)) {
+    const v = m[1].trim();
+    if (v) out.push(v);
+  }
+  // Map form: openLink:\n    link: "value"
+  for (const m of yaml.matchAll(/openLink:\s*\n[ \t]+link:\s+"([^"]+)"/g)) out.push(m[1]);
+  for (const m of yaml.matchAll(/openLink:\s*\n[ \t]+link:\s+'([^']+)'/g)) out.push(m[1]);
+  return [...new Set(out)];
+}
+
+/**
+ * Validate an openLink URL against known app routes and the question/category catalog.
+ * Returns true (OK) or false (failure, already logged).
+ *
+ * Catches routing bugs like a typo in a question ID ('hl-99' that doesn't exist)
+ * or a deep link to a route the app doesn't serve ('gamee/hl-1').
+ */
+function validateOpenLink(url, file) {
+  let parsed;
+  let path;
+  try {
+    parsed = new URL(url);
+    path = parsed.pathname;
+  } catch {
+    console.error(`FAIL ${file}: openLink URL is not parseable: "${url}"`);
+    return false;
+  }
+
+  // Handle double-slash form: would-you-rather://game/hl-1
+  // The WHATWG URL parser treats the first segment as the hostname when only two slashes
+  // follow the scheme; fold it back into the path as the route segment.
+  let segs;
+  if (parsed.hostname && !parsed.hostname.includes('.')) {
+    segs = [parsed.hostname, ...path.replace(/^\/+/, '').split('/').filter(Boolean)];
+  } else {
+    segs = path.replace(/^\/+/, '').split('/');
+  }
+  const route = segs[0] || '';
+
+  const KNOWN_ROUTES = new Set([
+    'game', 'categories', 'unlock', 'kids', 'results', 'complete',
+    'feed', 'settings', 'p', 'privacy', 'support', 'terms', '',
+  ]);
+  if (!KNOWN_ROUTES.has(route)) {
+    console.error(`FAIL ${file}: openLink uses unknown route "${route}" in "${url}"`);
+    return false;
+  }
+
+  // game and p (share-link alias via +native-intent.tsx) both require exactly one question ID.
+  if (route === 'game' || route === 'p') {
+    if (!segs[1]) {
+      console.error(`FAIL ${file}: openLink ${route}/ requires a question ID (e.g. ${route}/hl-1) in "${url}"`);
+      return false;
+    }
+    if (segs.length > 2) {
+      console.error(`FAIL ${file}: openLink ${route}/${segs[1]} has unexpected extra path segments in "${url}"`);
+      return false;
+    }
+    const qid = segs[1];
+    if (!idSets.questionIds.has(qid)) {
+      console.error(`FAIL ${file}: openLink ${route}/${qid} — question ID not found in constants/questions.ts`);
+      return false;
+    }
+    console.log(`OK   ${file}: openLink ${route}/${qid} (question ID verified)`);
+  }
+
+  if ((route === 'unlock' || route === 'categories') && segs[1]) {
+    const catId = segs[1];
+    if (!idSets.categoryIds.has(catId)) {
+      console.error(`FAIL ${file}: openLink ${route}/${catId} — category ID not found in constants/questions.ts`);
+      return false;
+    }
+    console.log(`OK   ${file}: openLink ${route}/${catId} (category ID verified)`);
+  }
+
+  return true;
+}
+
 const files = readdirSync(FLOWS_DIR).filter(f => f.endsWith('.yaml')).sort();
 let failures = 0;
 
 for (const file of files) {
   const yaml = readFileSync(join(FLOWS_DIR, file), 'utf8');
+
   for (const text of extractAssertions(yaml)) {
     const ok = existsInCorpus(text);
     if (ok) {
@@ -123,6 +228,10 @@ for (const file of files) {
       console.error(`FAIL ${file}: assertion not found in app source: "${text}"`);
       failures++;
     }
+  }
+
+  for (const url of extractOpenLinks(yaml)) {
+    if (!validateOpenLink(url, file)) failures++;
   }
 }
 

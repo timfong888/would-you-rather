@@ -1,5 +1,8 @@
 # Shot 04: categories grid — "Eight categories, one tap."
 # Shows the grown-up category grid: The High Life, Moral Compass, etc.
+#
+# Navigation: tap START PLAYING to prime the navigation stack, then deep-link
+# to /categories so the full grid is visible (not just one category).
 appId: com.timfong888.wouldyourather
 name: Screenshot 04 — categories grid
 ---
@@ -9,6 +12,11 @@ name: Screenshot 04 — categories grid
     visible: "Would You Rather?"
     timeout: 90000
 - waitForAnimationToEnd
+# Prime: navigate to any game screen so expo-router's navigator is fully initialised
+- tapOn: "START PLAYING"
+- extendedWaitUntil:
+    visible: "WOULD YOU RATHER..."
+    timeout: 30000
 - openLink: "would-you-rather:///categories"
 - waitForAnimationToEnd
 - extendedWaitUntil:

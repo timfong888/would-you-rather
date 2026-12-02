@@ -1,6 +1,8 @@
 # Shot 02: answered state — "Challenge a friend."
 # After answering hl-1, the result banner shows "New question / Send it to someone and
 # see if they pick the same." — the share CTA the marketing shot needs.
+#
+# Navigation: tap START PLAYING to prime the navigation stack, then deep-link to hl-1.
 appId: com.timfong888.wouldyourather
 name: Screenshot 02 — share screen
 ---
@@ -10,6 +12,12 @@ name: Screenshot 02 — share screen
     visible: "Would You Rather?"
     timeout: 90000
 - waitForAnimationToEnd
+# Prime: navigate to any game screen so expo-router's navigator is fully initialised
+- tapOn: "START PLAYING"
+- extendedWaitUntil:
+    visible: "WOULD YOU RATHER..."
+    timeout: 30000
+# Deep-link to the specific question
 - openLink: "would-you-rather:///game/hl-1?cat=high-life&idx=0"
 - waitForAnimationToEnd
 - extendedWaitUntil:
