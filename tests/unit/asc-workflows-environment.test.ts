@@ -22,6 +22,7 @@ test('the thirteen known key-holding workflows are found', () => {
     'apple-screenshots-69.yml',
     'apple-testflight-group.yml',
     'apple-upload.yml',
+    'apple-version.yml',
     'highersignal-ios-testflight.yml',
     'neville-ios-testflight.yml',
     'wyr-ios-testflight.yml',
