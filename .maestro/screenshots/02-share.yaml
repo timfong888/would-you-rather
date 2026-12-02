@@ -11,9 +11,10 @@ name: Screenshot 02 — share screen
     timeout: 90000
 - waitForAnimationToEnd
 - openLink: "would-you-rather:///game/hl-1?cat=high-life&idx=0"
+- waitForAnimationToEnd
 - extendedWaitUntil:
     visible: "Have a private yacht.*"
-    timeout: 20000
+    timeout: 30000
 - tapOn: "Have a private yacht.*"
 - extendedWaitUntil:
     visible: "CONFIRM PREFERENCE"

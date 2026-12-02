@@ -20,5 +20,5 @@ name: Screenshot 05 — kids section
       - tapOn: "With kids"
 - extendedWaitUntil:
     visible: "Pick a topic for the age you are playing with."
-    timeout: 20000
+    timeout: 30000
 - waitForAnimationToEnd

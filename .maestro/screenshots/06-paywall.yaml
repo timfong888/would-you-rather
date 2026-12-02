@@ -17,7 +17,8 @@ name: Screenshot 06 — paywall
     timeout: 90000
 - waitForAnimationToEnd
 - openLink: "would-you-rather:///unlock/high-life"
+- waitForAnimationToEnd
 - extendedWaitUntil:
     visible: "MORE DILEMMAS|Unlock|UNLOCK"
-    timeout: 20000
+    timeout: 30000
 - waitForAnimationToEnd
