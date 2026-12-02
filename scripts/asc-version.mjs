@@ -52,7 +52,7 @@ export function makeApiClient({ keyId, issuerId, privateKeyPem }) {
 export async function readVersions(ascApi, appId) {
   const res = await ascApi('GET',
     `/v1/apps/${appId}/appStoreVersions?limit=10&include=build` +
-    '&fields[appStoreVersions]=versionString,appStoreState,platform,releaseType,createdDate' +
+    '&fields[appStoreVersions]=versionString,appStoreState,platform,releaseType,createdDate,build' +
     '&fields[builds]=version,iconAssetToken');
   const versions = res.data ?? [];
   const included = res.included ?? [];

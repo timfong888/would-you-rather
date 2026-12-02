@@ -293,3 +293,21 @@ test('apple-version.yml: inputs passed through env vars, not interpolated into s
   assert.ok(wf.includes('ACTION: ${{ inputs.action }}'), 'action must be passed as ACTION env var');
   assert.ok(!wf.includes('"${{ inputs.'), 'inputs must not be interpolated directly in shell string assignments');
 });
+
+// --- readVersions sparse fieldset ---
+
+test('readVersions: query includes build in fields[appStoreVersions] so relationships.build is returned', async () => {
+  const capturedPaths: string[] = [];
+  const fakeApi = async (method: string, path: string) => {
+    capturedPaths.push(path);
+    return { data: [], included: [] };
+  };
+  await readVersions(fakeApi, '123');
+  assert.equal(capturedPaths.length, 1, 'readVersions makes exactly one GET');
+  // Without 'build' in fields[appStoreVersions], ASC omits relationships.build
+  // causing buildId to always read null even when a build is selected.
+  assert.ok(
+    /fields\[appStoreVersions\]=[^&]*\bbuild\b/.test(capturedPaths[0]),
+    `fields[appStoreVersions] must include 'build'. Got: ${capturedPaths[0]}`,
+  );
+});

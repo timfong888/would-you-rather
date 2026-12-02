@@ -197,7 +197,7 @@ test('apple-screenshots-69.yml uses apple-ops environment with actor guard', () 
 // --- Replace mode and read-back tests ---
 
 // @ts-ignore ESM import
-import { readScreenshotSet, deleteAllScreenshots, pollUntilComplete } from '../../scripts/asc-screenshots-69.mjs';
+import { readScreenshotSet, deleteAllScreenshots, pollUntilComplete, findOrCreateScreenshotSet } from '../../scripts/asc-screenshots-69.mjs';
 
 test('readScreenshotSet: calls GET with correct path and maps fields', async () => {
   const calls: string[] = [];
@@ -326,4 +326,68 @@ test('apple-screenshots-69.yml: has replace input and passes REPLACE env var', (
   assert.ok(text.includes('REPLACE:'), 'workflow must pass REPLACE env var to script');
   assert.ok(text.match(/default: false[\s\S]*?replace:/m) || text.match(/replace:[\s\S]*?default: false/m),
     'replace must default to false');
+});
+
+// --- findOrCreateScreenshotSet: localization hop tests ---
+
+function makeFindOrCreateApi({ locId = 'loc1', setId = 'set1', hasExistingSet = true } = {}) {
+  const calls: Array<{ method: string; path: string; body?: unknown }> = [];
+  const api = async (method: string, path: string, body?: unknown) => {
+    calls.push({ method, path, body });
+    if (/\/appStoreVersionLocalizations\?/.test(path) && method === 'GET') {
+      return { data: [{ id: locId }] };
+    }
+    if (/\/appStoreVersionLocalizations\/[^/]+\/appScreenshotSets/.test(path) && method === 'GET') {
+      return { data: hasExistingSet ? [{ id: setId }] : [] };
+    }
+    if (path === '/v1/appScreenshotSets' && method === 'POST') {
+      return { data: { id: 'newset1' } };
+    }
+    throw new Error(`Unexpected API call: ${method} ${path}`);
+  };
+  return { calls, api };
+}
+
+test('findOrCreateScreenshotSet: GETs localization via appStoreVersionLocalizations, not appStoreVersions directly', async () => {
+  const { calls, api } = makeFindOrCreateApi();
+  await findOrCreateScreenshotSet(api, 'ver42');
+  const paths = calls.map((c) => c.path.split('?')[0]);
+  assert.ok(
+    paths.some((p) => /\/appStoreVersions\/ver42\/appStoreVersionLocalizations$/.test(p)),
+    `must GET appStoreVersionLocalizations; paths: ${paths.join(', ')}`,
+  );
+  assert.ok(
+    !paths.some((p) => /\/appStoreVersions\/ver42\/appScreenshotSets$/.test(p)),
+    `must NOT call appStoreVersions/{id}/appScreenshotSets directly (returns 404 PATH_ERROR); paths: ${paths.join(', ')}`,
+  );
+});
+
+test('findOrCreateScreenshotSet: filters localization by locale=en-US', async () => {
+  const { calls, api } = makeFindOrCreateApi();
+  await findOrCreateScreenshotSet(api, 'ver42');
+  const locCall = calls.find((c) => /\/appStoreVersionLocalizations\?/.test(c.path));
+  assert.ok(locCall, 'must call appStoreVersionLocalizations endpoint');
+  assert.ok(
+    /filter\[locale\]=en-US/.test(locCall.path),
+    `localization GET must include filter[locale]=en-US; got: ${locCall.path}`,
+  );
+});
+
+test('findOrCreateScreenshotSet: returns existing set id when already present', async () => {
+  const { api } = makeFindOrCreateApi({ setId: 'existing42', hasExistingSet: true });
+  const result = await findOrCreateScreenshotSet(api, 'ver1');
+  assert.equal(result.setId, 'existing42');
+  assert.equal(result.created, false);
+});
+
+test('findOrCreateScreenshotSet: creates set via appStoreVersionLocalization relationship when none exists', async () => {
+  const { calls, api } = makeFindOrCreateApi({ hasExistingSet: false });
+  const result = await findOrCreateScreenshotSet(api, 'ver1');
+  assert.equal(result.setId, 'newset1');
+  assert.equal(result.created, true);
+  const postCall = calls.find((c) => c.method === 'POST' && c.path === '/v1/appScreenshotSets');
+  assert.ok(postCall, 'must POST to /v1/appScreenshotSets');
+  const rel = (postCall!.body as any)?.data?.relationships;
+  assert.ok(rel?.appStoreVersionLocalization, 'POST body must use appStoreVersionLocalization relationship');
+  assert.ok(!rel?.appStoreVersion, 'POST body must NOT use appStoreVersion relationship (wrong path)');
 });
