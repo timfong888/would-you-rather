@@ -7,6 +7,7 @@ import { UnlockedProvider } from '@/contexts/UnlockedContext';
 import { ThemeProvider, useTheme } from '@/contexts/ThemeContext';
 import { AnalyticsProvider } from '@/contexts/AnalyticsContext';
 import ThemeToggle from '@/components/ThemeToggle';
+import BrandMark from '@/components/BrandMark';
 import { flushPendingVotes } from '@/lib/votes';
 import { track, syncKidsMode, setRouterPath } from '@/lib/analytics';
 import { installErrorTracking, reportError } from '@/lib/errorTracking';
@@ -66,6 +67,7 @@ function AppLayout() {
             color: colors.text,
           },
           headerShadowVisible: false,
+          headerLeft: () => <BrandMark size={28} />,
           headerRight: () => <HeaderActions />,
           contentStyle: {
             backgroundColor: colors.background,

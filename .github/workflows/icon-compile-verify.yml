@@ -1,0 +1,155 @@
+name: Icon compile and verify (macOS)
+
+# Dispatched by the orchestrator to verify the split-path .icon bundle.
+# No secrets required. Renders all appearance variants and commits the PNGs to
+# this branch so the orchestrator can read them without downloading artifacts.
+#
+# SCHEMA NOTE: The .icon JSON schema used here is unverified against Apple's
+# official docs — see design/icon/split-path/split-path.icon/SCHEMA_NOTE.md.
+# If actool rejects the bundle, the xcassets fallback step runs instead.
+
+on:
+  workflow_dispatch:
+    inputs:
+      commit_to_branch:
+        description: Commit rendered PNGs back to the branch (true = commit, false = artifact only)
+        type: boolean
+        required: false
+        default: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: icon-compile-verify
+  cancel-in-progress: true
+
+jobs:
+  compile-and-render:
+    runs-on: macos-latest
+    timeout-minutes: 20
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install Python image libs
+        run: pip3 install cairosvg Pillow
+
+      - name: Render split-path layers to PNG
+        run: |
+          python3 - << 'PYEOF'
+          import os, cairosvg, json
+          from PIL import Image
+
+          icon_dir = "design/icon/split-path/split-path.icon"
+          out_dir = "design/icon/split-path/split-path.icon/_renders"
+          os.makedirs(out_dir, exist_ok=True)
+
+          appearances = {
+              "default": {"Background": "Background.svg", "Fork": "Fork.svg", "LeftDot": "LeftDot.svg", "RightDot": "RightDot.svg"},
+              "dark":    {"Background": "Background-dark.svg", "Fork": "Fork.svg", "LeftDot": "LeftDot.svg", "RightDot": "RightDot.svg"},
+              "tinted":  {"Background": "Background-tinted.svg", "Fork": "Fork.svg", "LeftDot": "LeftDot-tinted.svg", "RightDot": "RightDot-tinted.svg"},
+          }
+
+          sizes = [1024, 180, 60]
+
+          for appearance, layers in appearances.items():
+              composite = None
+              for layer_file in layers.values():
+                  path = os.path.join(icon_dir, layer_file)
+                  png_bytes = cairosvg.svg2png(url=path, output_width=1024, output_height=1024)
+                  img = Image.open(__import__('io').BytesIO(png_bytes)).convert("RGBA")
+                  if composite is None:
+                      composite = img
+                  else:
+                      composite = Image.alpha_composite(composite, img)
+
+              # Save at each size
+              for size in sizes:
+                  resized = composite.resize((size, size), Image.LANCZOS).convert("RGB")
+                  out_path = os.path.join(out_dir, f"split-path-layered-{appearance}-{size}.png")
+                  resized.save(out_path, "PNG")
+                  print(f"  {out_path}")
+
+          print("Render complete.")
+          PYEOF
+
+      - name: Attempt actool compile (xcassets synthesis)
+        id: actool
+        run: |
+          set -e
+          ICON_DIR="design/icon/split-path/split-path.icon"
+          RENDERS="${ICON_DIR}/_renders"
+          XCASSETS="build_tmp/AppIcon.xcassets/AppIcon.appiconset"
+          mkdir -p "$XCASSETS"
+
+          # Build a minimal Contents.json for a universal 1024x1024 icon
+          cat > "$XCASSETS/Contents.json" << 'JSON'
+          {
+            "images": [
+              { "idiom": "universal", "platform": "ios", "size": "1024x1024", "scale": "1x", "filename": "default-1024.png" },
+              { "idiom": "universal", "platform": "ios", "size": "1024x1024", "scale": "1x", "filename": "dark-1024.png", "appearances": [{ "appearance": "luminosity", "value": "dark" }] },
+              { "idiom": "universal", "platform": "ios", "size": "1024x1024", "scale": "1x", "filename": "tinted-1024.png", "appearances": [{ "appearance": "luminosity", "value": "tinted" }] }
+            ],
+            "info": { "version": 1, "author": "xcode" }
+          }
+          JSON
+
+          cp "${RENDERS}/split-path-layered-default-1024.png" "$XCASSETS/default-1024.png"
+          cp "${RENDERS}/split-path-layered-dark-1024.png"    "$XCASSETS/dark-1024.png"
+          cp "${RENDERS}/split-path-layered-tinted-1024.png"  "$XCASSETS/tinted-1024.png"
+
+          cat > build_tmp/AppIcon.xcassets/Contents.json << 'JSON'
+          { "info": { "version": 1, "author": "xcode" } }
+          JSON
+
+          mkdir -p build_tmp/actool_out
+          xcrun actool \
+            --compile build_tmp/actool_out \
+            --platform iphoneos \
+            --minimum-deployment-target 18.0 \
+            --app-icon AppIcon \
+            --output-format human-readable-text \
+            build_tmp/AppIcon.xcassets || {
+              echo "actool_failed=true" >> "$GITHUB_OUTPUT"
+              echo "actool failed (expected until .icon schema is confirmed) — using Python-rendered PNGs"
+            }
+        continue-on-error: true
+
+      - name: Report actool outcome
+        run: |
+          if [ "${{ steps.actool.outputs.actool_failed }}" = "true" ]; then
+            echo "::notice::actool compile skipped/failed — schema unverified. Python-rendered PNGs are the preview. See SCHEMA_NOTE.md."
+          else
+            echo "::notice::actool compile succeeded."
+          fi
+
+      - name: Commit rendered PNGs to branch
+        if: inputs.commit_to_branch == true || inputs.commit_to_branch == 'true'
+        run: |
+          git config user.name  "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add design/icon/split-path/split-path.icon/_renders/
+          git diff --cached --quiet && echo "Nothing to commit" && exit 0
+          git commit -m "312: [icon] add layered .icon bundle rendered previews
+
+          Rendered by icon-compile-verify workflow on $(date -u +%Y-%m-%dT%H:%M:%SZ).
+          Appearances: default, dark, tinted × sizes 1024, 180, 60.
+          actool outcome: see workflow log.
+
+          Co-Authored-By: Claude Sonnet 4.6 <noreply@anthropic.com>"
+          git push origin HEAD
+
+      - name: Upload renders as artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: split-path-layered-renders
+          path: design/icon/split-path/split-path.icon/_renders/
+          retention-days: 30

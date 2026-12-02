@@ -1,0 +1,36 @@
+{
+  "info": {
+    "version": 1,
+    "author": "would-you-rather-agent"
+  },
+  "layers": [
+    {
+      "name": "Background",
+      "files": {
+        "universal": "Background.svg",
+        "dark": "Background-dark.svg",
+        "tinted": "Background-tinted.svg"
+      }
+    },
+    {
+      "name": "Fork",
+      "files": {
+        "universal": "Fork.svg"
+      }
+    },
+    {
+      "name": "LeftDot",
+      "files": {
+        "universal": "LeftDot.svg",
+        "tinted": "LeftDot-tinted.svg"
+      }
+    },
+    {
+      "name": "RightDot",
+      "files": {
+        "universal": "RightDot.svg",
+        "tinted": "RightDot-tinted.svg"
+      }
+    }
+  ]
+}

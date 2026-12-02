@@ -22,6 +22,7 @@ import JsonLd from '@/components/JsonLd';
 import { useThemedStyles } from '@/contexts/ThemeContext';
 import SafeScrollView from '@/components/SafeScrollView';
 import NativeBackBar from '@/components/NativeBackBar';
+import BrandMark from '@/components/BrandMark';
 
 // react-native-web turns role="heading" + aria-level into a real <h1>/<h2>;
 // the prop is not in React Native's own Text types.
@@ -126,6 +127,9 @@ export default function SeoLandingPage({ slug }: SeoLandingPageProps) {
       <JsonLd data={landingPageJsonLd(page, questions)} />
 
       <View style={styles.column}>
+        <View style={styles.topBar}>
+          <BrandMark size={28} />
+        </View>
         <NativeBackBar />
         {/* Hero */}
         <View style={styles.hero}>
@@ -316,6 +320,13 @@ function makeStyles(colors: ThemeColors) {
       width: '100%',
       maxWidth: 680,
       alignSelf: 'center',
+    },
+    topBar: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      paddingTop: SPACING.sm,
+      paddingHorizontal: SPACING.md,
+      marginBottom: SPACING.xs,
     },
     bestFor: {
       fontSize: FONTS.sizes.sm,
