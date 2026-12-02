@@ -35,6 +35,7 @@
     "violenceRealistic": "NONE",
     "gamblingSimulated": "NONE",
     "gamblingAndContests": "NONE",
+    "horrorOrFearThemes": "NONE",
     "medicalOrTreatmentInformation": "NONE",
     "unrestrictedWebAccess": false,
     "approved": false

@@ -16,7 +16,9 @@ const SAMPLE_RATING = {
   sexualContentOrNudity: 'NONE',
   violenceCartoonOrFantasy: 'NONE',
   violenceRealistic: 'NONE',
+  gamblingAndContests: 'NONE',
   gamblingSimulated: 'NONE',
+  horrorOrFearThemes: 'NONE',
   medicalOrTreatmentInformation: 'NONE',
   unrestrictedWebAccess: false,
 };
@@ -40,7 +42,7 @@ function fakeApi() {
 // --- buildAgeRatingAttrs ---
 
 test('buildAgeRatingAttrs: only includes known ASC API field names', () => {
-  const attrs = buildAgeRatingAttrs({ ...SAMPLE_RATING, unknownField: 'BAD', approved: false, _readme: 'x' });
+  const attrs = buildAgeRatingAttrs({ ...SAMPLE_RATING, unknownField: 'BAD', approved: false, _readme: 'x' }) as Record<string, unknown>;
   assert.ok(!Object.prototype.hasOwnProperty.call(attrs, 'unknownField'), 'must exclude unknown fields');
   assert.ok(!Object.prototype.hasOwnProperty.call(attrs, 'approved'), 'must exclude approved flag');
   assert.ok(!Object.prototype.hasOwnProperty.call(attrs, '_readme'), 'must exclude _readme');
@@ -146,6 +148,7 @@ test('listing-final.json: ageRating section has required API field names', () =>
   assert.ok(ar, 'ageRating section must exist');
   assert.ok(Object.prototype.hasOwnProperty.call(ar, 'alcoholTobaccoOrDrugUseOrReferences'), 'must have alcoholTobaccoOrDrugUseOrReferences');
   assert.ok(Object.prototype.hasOwnProperty.call(ar, 'profanityOrCrudeHumor'), 'must have profanityOrCrudeHumor');
+  assert.ok(Object.prototype.hasOwnProperty.call(ar, 'horrorOrFearThemes'), 'must have horrorOrFearThemes');
   assert.ok(Object.prototype.hasOwnProperty.call(ar, 'approved'), 'must have approved flag');
 });
 

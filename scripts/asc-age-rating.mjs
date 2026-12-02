@@ -12,7 +12,9 @@ import { fileURLToPath } from 'node:url';
 const AGE_RATING_FIELDS = [
   'alcoholTobaccoOrDrugUseOrReferences',
   'contests',
+  'gamblingAndContests',
   'gamblingSimulated',
+  'horrorOrFearThemes',
   'matureOrSuggestiveThemes',
   'medicalOrTreatmentInformation',
   'profanityOrCrudeHumor',
@@ -25,7 +27,7 @@ const AGE_RATING_FIELDS = [
 ];
 
 const EDITABLE_STATES = [
-  'PREPARE_FOR_SUBMISSION', 'WAITING_FOR_REVIEW',
+  'PREPARE_FOR_SUBMISSION',
   'DEVELOPER_REJECTED', 'REJECTED', 'METADATA_REJECTED',
 ];
 

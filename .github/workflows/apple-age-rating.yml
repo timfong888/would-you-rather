@@ -47,9 +47,12 @@ jobs:
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
           ASC_PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}
+          WF_ACTION: ${{ inputs.action }}
+          WF_APP_ID: ${{ inputs.app_id }}
+          WF_APPLY: ${{ inputs.apply }}
         run: |
-          ACTION="${{ inputs.action }}"
-          APP_ID="${{ inputs.app_id }}"
+          ACTION="$WF_ACTION"
+          APP_ID="$WF_APP_ID"
           APPLY_FLAG=""
-          if [ "${{ inputs.apply }}" = "true" ]; then APPLY_FLAG="--apply"; fi
+          if [ "$WF_APPLY" = "true" ]; then APPLY_FLAG="--apply"; fi
           node scripts/asc-age-rating.mjs "$ACTION" --app "$APP_ID" $APPLY_FLAG

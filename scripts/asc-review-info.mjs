@@ -9,7 +9,7 @@ import { createPrivateKey, sign } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 
 const EDITABLE_STATES = [
-  'PREPARE_FOR_SUBMISSION', 'WAITING_FOR_REVIEW',
+  'PREPARE_FOR_SUBMISSION',
   'DEVELOPER_REJECTED', 'REJECTED', 'METADATA_REJECTED',
 ];
 
@@ -149,15 +149,17 @@ async function main() {
     console.error(`No "reviewContact" section in ${file}`);
     process.exit(1);
   }
-  for (const field of ['contactFirstName', 'contactLastName', 'contactPhone', 'contactEmail']) {
-    if (!contact[field]) {
-      console.error(`reviewContact.${field} is empty — fill in ${file} before applying.`);
+  if (apply) {
+    for (const field of ['contactFirstName', 'contactLastName', 'contactPhone', 'contactEmail']) {
+      if (!contact[field]) {
+        console.error(`reviewContact.${field} is empty — fill in ${file} before applying.`);
+        process.exit(1);
+      }
+    }
+    if (contact.approved !== true) {
+      console.error('Refusing to apply: reviewContact.approved is not true in the listing file.');
       process.exit(1);
     }
-  }
-  if (apply && contact.approved !== true) {
-    console.error('Refusing to apply: reviewContact.approved is not true in the listing file.');
-    process.exit(1);
   }
 
   await setReviewDetail({ ascApi, appId, contact, apply });
