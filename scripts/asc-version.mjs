@@ -71,15 +71,28 @@ export async function readVersions(ascApi, appId) {
   });
 }
 
-/** Resolve a build number (e.g. "24") to its ASC resource id (UUID). */
-export async function lookupBuildId(ascApi, appId, buildNumber) {
+/** Resolve a build number (e.g. "24") to its ASC resource id (UUID).
+ *  versionString scopes the lookup to a specific marketing version (e.g. "1.0")
+ *  so that build 24 for 1.1 is not confused with build 24 for 1.0.
+ */
+export async function lookupBuildId(ascApi, appId, buildNumber, versionString) {
   const res = await ascApi('GET',
-    `/v1/builds?filter[app]=${appId}&filter[version]=${buildNumber}&fields[builds]=version,processingState`);
+    `/v1/builds?filter[app]=${appId}&filter[version]=${buildNumber}` +
+    `&filter[preReleaseVersion.version]=${encodeURIComponent(versionString)}` +
+    `&fields[builds]=version,processingState,expired`);
   const builds = res.data ?? [];
-  if (!builds.length) {
-    throw new Error(`No build found for app ${appId} with build number ${buildNumber}`);
+  if (builds.length !== 1) {
+    throw new Error(
+      `Expected exactly one build ${versionString} (${buildNumber}) for app ${appId}, found ${builds.length}`,
+    );
   }
-  return builds[0].id;
+  const b = builds[0];
+  if (b.attributes?.processingState !== 'VALID' || b.attributes?.expired) {
+    throw new Error(
+      `Build ${versionString} (${buildNumber}) is not VALID or is expired`,
+    );
+  }
+  return b.id;
 }
 
 /** Find editable iOS version for appId. Returns the version object or throws. */
@@ -107,7 +120,7 @@ export async function setBuild({ ascApi, appId, buildId, apply }) {
   console.log(`Version state : ${ver.attributes?.appStoreState}`);
   console.log(`Version string: ${ver.attributes?.versionString}`);
 
-  const buildResourceId = await lookupBuildId(ascApi, appId, buildId);
+  const buildResourceId = await lookupBuildId(ascApi, appId, buildId, ver.attributes?.versionString);
   console.log(`Build number  : ${buildId} → resource id: ${buildResourceId}`);
 
   if (!apply) {
