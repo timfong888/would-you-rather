@@ -202,10 +202,10 @@ function validateOpenLink(url, file) {
   }
 
   if (route === 'unlock' || route === 'categories') {
-    // Trim a single trailing empty segment produced by triple-slash trailing-slash URLs
-    // (e.g. would-you-rather:///unlock/high-life/ → ['unlock','high-life',''])
-    const cleanSegs = segs[segs.length - 1] === '' ? segs.slice(0, -1) : segs;
-    if (cleanSegs.length > 2) {
+    // Allow exactly one trailing slash on a real ID (e.g. unlock/high-life/) but reject
+    // everything else with 3+ segments, including unlock// whose segs are ['unlock','',''].
+    const hasOnlyAllowedTrailingSlash = segs.length === 3 && segs[1] && segs[2] === '';
+    if (segs.length > 2 && !hasOnlyAllowedTrailingSlash) {
       console.error(`FAIL ${file}: openLink ${route}/${segs[1]} has unexpected extra path segments in "${url}"`);
       return false;
     }
