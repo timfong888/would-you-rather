@@ -12,11 +12,9 @@ import { fileURLToPath } from 'node:url';
 
 export const EDITABLE_STATES = [
   'PREPARE_FOR_SUBMISSION',
-  'WAITING_FOR_REVIEW',
   'DEVELOPER_REJECTED',
   'REJECTED',
   'METADATA_REJECTED',
-  'DEVELOPER_REMOVED_FROM_SALE',
 ];
 
 export function buildJwt({ keyId, issuerId, privateKeyPem }) {
@@ -73,6 +71,17 @@ export async function readVersions(ascApi, appId) {
   });
 }
 
+/** Resolve a build number (e.g. "24") to its ASC resource id (UUID). */
+export async function lookupBuildId(ascApi, appId, buildNumber) {
+  const res = await ascApi('GET',
+    `/v1/builds?filter[app]=${appId}&filter[version]=${buildNumber}&fields[builds]=version,processingState`);
+  const builds = res.data ?? [];
+  if (!builds.length) {
+    throw new Error(`No build found for app ${appId} with build number ${buildNumber}`);
+  }
+  return builds[0].id;
+}
+
 /** Find editable iOS version for appId. Returns the version object or throws. */
 export async function findEditableVersion(ascApi, appId) {
   const res = await ascApi('GET',
@@ -97,21 +106,23 @@ export async function setBuild({ ascApi, appId, buildId, apply }) {
   console.log(`Version id    : ${ver.id}`);
   console.log(`Version state : ${ver.attributes?.appStoreState}`);
   console.log(`Version string: ${ver.attributes?.versionString}`);
-  console.log(`Would select build: ${buildId}`);
+
+  const buildResourceId = await lookupBuildId(ascApi, appId, buildId);
+  console.log(`Build number  : ${buildId} → resource id: ${buildResourceId}`);
 
   if (!apply) {
-    console.log('DRY RUN — no API calls made (pass --apply to write).');
-    return { versionId: ver.id, buildId, applied: false, rows: null };
+    console.log('DRY RUN — pass --apply to write.');
+    return { versionId: ver.id, buildId: buildResourceId, applied: false, rows: null };
   }
 
   await ascApi('PATCH', `/v1/appStoreVersions/${ver.id}/relationships/build`, {
-    data: { type: 'builds', id: buildId },
+    data: { type: 'builds', id: buildResourceId },
   });
-  console.log(`APPLIED: build ${buildId} selected for version ${ver.id}.`);
+  console.log(`APPLIED: build ${buildId} (${buildResourceId}) selected for version ${ver.id}.`);
   console.log('Read-back:');
   const rows = await readVersions(ascApi, appId);
   for (const r of rows) console.log(JSON.stringify(r, null, 2));
-  return { versionId: ver.id, buildId, applied: true, rows };
+  return { versionId: ver.id, buildId: buildResourceId, applied: true, rows };
 }
 
 // --- CLI entrypoint ---
@@ -132,7 +143,7 @@ async function main() {
     process.exit(2);
   }
   if (cmd === 'set-build' && (!buildId || !/^\d{1,20}$/.test(buildId))) {
-    console.error('set-build requires --build <numeric build id>.');
+    console.error('set-build requires --build <build number (e.g. 24)>.');
     process.exit(2);
   }
 

@@ -22,7 +22,7 @@ on:
         required: true
         default: '6836653723'
       build_id:
-        description: Numeric build id to select (required for set-build)
+        description: Build number to select (e.g. 24) — required for set-build
         type: string
         required: false
         default: ''
@@ -38,8 +38,7 @@ permissions:
 jobs:
   version:
     runs-on: ubuntu-latest
-    # Key-holding job: runs only from main (GitHub environment branch rule, #246).
-    if: github.actor == 'timfong888'
+    if: github.actor == 'timfong888' && github.ref == 'refs/heads/main'
     environment: apple-ops
     timeout-minutes: 5
     steps:
@@ -54,12 +53,11 @@ jobs:
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
           ASC_PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}
+          ACTION: ${{ inputs.action }}
+          APP_ID: ${{ inputs.app_id }}
+          BUILD_ID: ${{ inputs.build_id }}
+          APPLY: ${{ inputs.apply }}
         run: |
-          ACTION="${{ inputs.action }}"
-          APP_ID="${{ inputs.app_id }}"
-          BUILD_ID="${{ inputs.build_id }}"
-          APPLY="${{ inputs.apply }}"
-
           if [ "$ACTION" = "versions" ]; then
             node scripts/asc-version.mjs versions --app "$APP_ID"
           elif [ "$ACTION" = "set-build" ]; then
