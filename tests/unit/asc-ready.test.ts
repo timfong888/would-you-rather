@@ -303,6 +303,36 @@ test('runReadyCheck: screenshots fetched via appStoreVersionLocalizations, not a
   );
 });
 
+test('runReadyCheck: screenshot localization GET filters by en-US locale, not arbitrary first entry', async () => {
+  const capturedFull: string[] = [];
+  const { api: base } = fakeApi({ screenshotCount: 6 });
+  const api = async (method: string, path: string) => {
+    capturedFull.push(path);
+    return base(method, path);
+  };
+  await runReadyCheck(api, '123');
+  const locPath = capturedFull.find((p) => /\/appStoreVersionLocalizations/.test(p) && !/\/appInfos/.test(p) && !/filter\[locale\]=en-US.*description/.test(p) && !/description/.test(p));
+  assert.ok(
+    locPath !== undefined && /filter\[locale\]=en-US/.test(locPath),
+    `screenshot localization GET must include filter[locale]=en-US to avoid picking wrong locale; got: ${locPath ?? 'no matching path'}`,
+  );
+});
+
+test('runReadyCheck: version query includes build in fields[appStoreVersions] so relationships.build is populated', async () => {
+  const capturedFull: string[] = [];
+  const { api: base } = fakeApi();
+  const api = async (method: string, path: string) => {
+    capturedFull.push(path);
+    return base(method, path);
+  };
+  await runReadyCheck(api, '123');
+  const verPath = capturedFull.find((p) => /\/appStoreVersions\?/.test(p));
+  assert.ok(
+    verPath !== undefined && /fields\[appStoreVersions\]=[^&]*\bbuild\b/.test(verPath),
+    `fields[appStoreVersions] must include 'build' so relationships.build is returned; got: ${verPath ?? 'no version path'}`,
+  );
+});
+
 test('runReadyCheck: IAP screenshot 404 is treated as missing, not an error', async () => {
   const { api: base } = fakeApi({ iapCount: 1 });
   const api = async (method: string, path: string) => {
