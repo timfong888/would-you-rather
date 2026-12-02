@@ -135,7 +135,7 @@ test('runReadyCheck: all items OK returns missingCount=0', async () => {
 test('runReadyCheck: missing build → Build item not ok', async () => {
   const { api } = fakeApi({ buildId: null });
   const { items } = await runReadyCheck(api, '123');
-  const buildItem = items.find((i: any) => i.label === 'Build');
+  const buildItem = items.find((i: any) => i.label === 'Build')!;
   assert.ok(!buildItem.ok, 'Build must be not ok when no build selected');
   assert.ok(buildItem.detail.includes('no build'), `detail: ${buildItem.detail}`);
 });
@@ -143,7 +143,7 @@ test('runReadyCheck: missing build → Build item not ok', async () => {
 test('runReadyCheck: build selected → Build item ok', async () => {
   const { api } = fakeApi({ buildId: 'bld24', buildVersion: '24' });
   const { items } = await runReadyCheck(api, '123');
-  const buildItem = items.find((i: any) => i.label === 'Build');
+  const buildItem = items.find((i: any) => i.label === 'Build')!;
   assert.ok(buildItem.ok, `Build should be ok; detail: ${buildItem.detail}`);
   assert.ok(buildItem.detail.includes('24'), `detail must mention build version: ${buildItem.detail}`);
 });
@@ -153,21 +153,21 @@ test('runReadyCheck: build selected → Build item ok', async () => {
 test('runReadyCheck: 0 screenshots → Screenshots not ok', async () => {
   const { api } = fakeApi({ screenshotCount: 0 });
   const { items } = await runReadyCheck(api, '123');
-  const ssItem = items.find((i: any) => i.label === 'Screenshots');
+  const ssItem = items.find((i: any) => i.label === 'Screenshots')!;
   assert.ok(!ssItem.ok, `Screenshots must not be ok with 0 shots`);
 });
 
 test('runReadyCheck: 6 COMPLETE screenshots → Screenshots ok', async () => {
   const { api } = fakeApi({ screenshotCount: 6, screenshotState: 'COMPLETE' });
   const { items } = await runReadyCheck(api, '123');
-  const ssItem = items.find((i: any) => i.label === 'Screenshots');
+  const ssItem = items.find((i: any) => i.label === 'Screenshots')!;
   assert.ok(ssItem.ok, `Screenshots should be ok with 6 COMPLETE; detail: ${ssItem.detail}`);
 });
 
 test('runReadyCheck: 6 UPLOADING screenshots → Screenshots not ok', async () => {
   const { api } = fakeApi({ screenshotCount: 6, screenshotState: 'UPLOADING' });
   const { items } = await runReadyCheck(api, '123');
-  const ssItem = items.find((i: any) => i.label === 'Screenshots');
+  const ssItem = items.find((i: any) => i.label === 'Screenshots')!;
   assert.ok(!ssItem.ok, `6 UPLOADING shots must not count as ready`);
 });
 
@@ -176,7 +176,7 @@ test('runReadyCheck: 6 UPLOADING screenshots → Screenshots not ok', async () =
 test('runReadyCheck: missing listing fields → Listing text not ok', async () => {
   const { api } = fakeApi({ listingComplete: false });
   const { items } = await runReadyCheck(api, '123');
-  const lItem = items.find((i: any) => i.label === 'Listing text');
+  const lItem = items.find((i: any) => i.label === 'Listing text')!;
   assert.ok(!lItem.ok, `Listing text must not be ok with missing fields`);
   assert.ok(lItem.detail.includes('missing'), `detail must list missing fields: ${lItem.detail}`);
 });
@@ -186,7 +186,7 @@ test('runReadyCheck: missing listing fields → Listing text not ok', async () =
 test('runReadyCheck: missing review contact → Review contact not ok', async () => {
   const { api } = fakeApi({ reviewContactComplete: false });
   const { items } = await runReadyCheck(api, '123');
-  const rv = items.find((i: any) => i.label === 'Review contact');
+  const rv = items.find((i: any) => i.label === 'Review contact')!;
   assert.ok(!rv.ok, `Review contact must not be ok when contact fields empty`);
   assert.ok(rv.detail.includes('missing'), `detail: ${rv.detail}`);
 });
@@ -196,7 +196,7 @@ test('runReadyCheck: missing review contact → Review contact not ok', async ()
 test('runReadyCheck: IAP missing review screenshot → IAP review screenshots not ok', async () => {
   const { api } = fakeApi({ iapCount: 2, iapScreenshotState: 'AWAITING_UPLOAD' });
   const { items } = await runReadyCheck(api, '123');
-  const iapItem = items.find((i: any) => i.label === 'IAP review screenshots');
+  const iapItem = items.find((i: any) => i.label === 'IAP review screenshots')!;
   assert.ok(!iapItem.ok, `IAP review screenshots must not be ok when shots not COMPLETE`);
   assert.ok(iapItem.detail.includes('missing'), `detail: ${iapItem.detail}`);
 });
