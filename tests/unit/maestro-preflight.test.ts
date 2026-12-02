@@ -609,3 +609,57 @@ test('preflight passes for unlock route with valid ID and trailing slash', () =>
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('preflight fails for unlock route with doubled trailing slash using two-slash URL form', () => {
+  // would-you-rather://unlock// — double-slash URL form; path '//' must not be collapsed by filter(Boolean)
+  const { dir } = makeOpenLinkFlow('would-you-rather://unlock//');
+  try {
+    const r = spawnSync(process.execPath, [SCRIPT], {
+      env: { ...process.env, MAESTRO_SCREENSHOTS_DIR: dir },
+      encoding: 'utf8',
+    });
+    assert.ok(r.status !== 0, `should fail — output:\n${r.stdout}${r.stderr}`);
+    assert.ok(
+      (r.stdout + r.stderr).includes('extra path segments'),
+      `error should mention extra segments — output:\n${r.stdout}${r.stderr}`,
+    );
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('preflight fails for categories route with doubled trailing slash using two-slash URL form', () => {
+  // would-you-rather://categories// — same as above but for categories
+  const { dir } = makeOpenLinkFlow('would-you-rather://categories//');
+  try {
+    const r = spawnSync(process.execPath, [SCRIPT], {
+      env: { ...process.env, MAESTRO_SCREENSHOTS_DIR: dir },
+      encoding: 'utf8',
+    });
+    assert.ok(r.status !== 0, `should fail — output:\n${r.stdout}${r.stderr}`);
+    assert.ok(
+      (r.stdout + r.stderr).includes('extra path segments'),
+      `error should mention extra segments — output:\n${r.stdout}${r.stderr}`,
+    );
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('preflight fails for unlock route with no category ID', () => {
+  // would-you-rather:///unlock has no ID but only app/unlock/[id].tsx exists (no index route)
+  const { dir } = makeOpenLinkFlow('would-you-rather:///unlock');
+  try {
+    const r = spawnSync(process.execPath, [SCRIPT], {
+      env: { ...process.env, MAESTRO_SCREENSHOTS_DIR: dir },
+      encoding: 'utf8',
+    });
+    assert.ok(r.status !== 0, `should fail — output:\n${r.stdout}${r.stderr}`);
+    assert.ok(
+      (r.stdout + r.stderr).includes('requires a category ID'),
+      `error should mention category ID required — output:\n${r.stdout}${r.stderr}`,
+    );
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

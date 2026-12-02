@@ -168,7 +168,7 @@ function validateOpenLink(url, file) {
   // follow the scheme; fold it back into the path as the route segment.
   let segs;
   if (parsed.hostname && !parsed.hostname.includes('.')) {
-    segs = [parsed.hostname, ...path.replace(/^\/+/, '').split('/').filter(Boolean)];
+    segs = [parsed.hostname, ...path.replace(/^\//, '').split('/')];
   } else {
     segs = path.replace(/^\/+/, '').split('/');
   }
@@ -209,6 +209,10 @@ function validateOpenLink(url, file) {
       console.error(`FAIL ${file}: openLink ${route}/${segs[1]} has unexpected extra path segments in "${url}"`);
       return false;
     }
+    if (!segs[1] && route === 'unlock') {
+      console.error(`FAIL ${file}: openLink unlock/ requires a category ID in "${url}"`);
+      return false;
+    }
     if (segs[1]) {
       // A category ID was supplied — validate it.
       const catId = segs[1];
@@ -218,7 +222,7 @@ function validateOpenLink(url, file) {
       }
       console.log(`OK   ${file}: openLink ${route}/${catId} (category ID verified)`);
     }
-    // categories with no ID is valid (index screen); unlock with no ID is also treated as valid here.
+    // categories with no ID is valid (index screen); unlock requires a category ID.
   }
 
   return true;
