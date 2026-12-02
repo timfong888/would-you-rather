@@ -190,6 +190,36 @@ test('list command: URL includes exists[parent]=false to exclude subcategories',
   );
 });
 
+test('setCategories: initial GET uses filter[platform]=IOS, not limit=1', () => {
+  const src = readFileSync('scripts/asc-categories.mjs', 'utf8');
+  assert.ok(
+    src.includes('filter[platform]=IOS'),
+    'set-categories fetch must include filter[platform]=IOS to avoid touching non-iOS records',
+  );
+  assert.ok(
+    !src.includes('/appInfos?limit=1'),
+    'set-categories must not use limit=1 (arbitrary record selection)',
+  );
+});
+
+test('setCategories: picks editable-state record over arbitrary first on multi-record response', async () => {
+  const getCalls: string[] = [];
+  const liveRecord = { id: 'ai-live', attributes: { appStoreState: 'READY_FOR_SALE' }, relationships: {} };
+  const editRecord = { id: 'ai-edit', attributes: { appStoreState: 'PREPARE_FOR_SUBMISSION' }, relationships: {} };
+  const patchPaths: string[] = [];
+  const fakeApi = async (method: string, path: string, body?: unknown) => {
+    if (method === 'GET' && path.includes('appInfos')) {
+      getCalls.push(path);
+      return { data: [liveRecord, editRecord], included: [] };
+    }
+    if (method === 'PATCH') { patchPaths.push(path); return { data: {} }; }
+    return { data: [] };
+  };
+  await setCategories({ ascApi: fakeApi, appId: '999', categories: VALID_CATS, apply: true });
+  assert.equal(patchPaths.length, 1);
+  assert.ok(patchPaths[0].includes('ai-edit'), `should PATCH the editable record, got: ${patchPaths[0]}`);
+});
+
 // --- Workflow sanity ---
 
 test('apple-categories.yml: manual only, apple-ops env, actor guard, dry run default', () => {
