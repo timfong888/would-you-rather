@@ -20,7 +20,7 @@ jobs:
   ready:
     runs-on: ubuntu-latest
     # Key-holding job: runs only from main (GitHub environment branch rule, #246).
-    if: github.actor == 'timfong888'
+    if: github.actor == 'timfong888' && github.ref == 'refs/heads/main'
     environment: apple-ops
     timeout-minutes: 10
     steps:
@@ -35,4 +35,5 @@ jobs:
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
           ASC_PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}
-        run: node scripts/asc-ready.mjs --app "${{ inputs.app_id }}"
+          APP_ID: ${{ inputs.app_id }}
+        run: node scripts/asc-ready.mjs --app "$APP_ID"
