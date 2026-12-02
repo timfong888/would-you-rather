@@ -14,10 +14,15 @@ CORAL, TEAL = (255, 107, 107), (78, 205, 196)
 BOLD = ("/usr/share/fonts/opentype/inter/Inter-ExtraBold.otf", "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf")
 REG = ("/usr/share/fonts/opentype/inter/Inter-Regular.otf", "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf")
 
+_warned = set()
+
 def font(candidates, size):
     for candidate in candidates:
         try:
-            return ImageFont.truetype(candidate, size)
+            f = ImageFont.truetype(candidate, size)
+            if "inter" not in candidate.lower() and candidate not in _warned:
+                _warned.add(candidate); print(f"WARNING: Inter not found, using {candidate}; assets will differ from the committed typeface", file=sys.stderr)
+            return f
         except OSError:
             continue
     raise RuntimeError(f"None of the required fonts are available: {', '.join(candidates)}")
