@@ -71,9 +71,11 @@ Read-back prints: file name, delivery state, checksum for each shot.
 
 | Field | ASC path | Source | Workflow | Verify | API-able |
 |---|---|---|---|---|---|
-| Review contact (name, phone, email) | Version → Review Information | `_draft.reviewNotes` in listing-final.json (reference only) | _(not yet automated)_ | `apple-ready.yml` | ✅ PATCH appStoreReviewDetail |
-| Review notes | Version → Review Notes | `_draft.reviewNotes` | _(not yet automated)_ | `apple-ready.yml` | ✅ |
+| Review contact (name, phone, email) | Version → Review Information | `store/ios/listing-final.json` `reviewContact` | `apple-review-info.yml` action=`set` | `apple-review-info.yml` action=`read` | ✅ |
+| Review notes | Version → Review Notes | `store/ios/listing-final.json` `reviewContact.reviewNotes` | `apple-review-info.yml` action=`set` | `apple-review-info.yml` action=`read` | ✅ |
 | IAP review screenshot | In-App Purchase → Review Screenshot | `store/ios/iap-review-screenshot/` | `apple-iap-review-screenshot.yml` | `apple-ops.yml` action=`iap-screenshots` | ✅ |
+
+**To set review contact:** fill `contactPhone` and `contactEmail` in `listing-final.json` → `reviewContact`, set `approved:true`, dispatch `apple-review-info.yml` with `action=set, apply=true`.
 
 ---
 
@@ -81,9 +83,9 @@ Read-back prints: file name, delivery state, checksum for each shot.
 
 | Field | ASC path | Source | Workflow | Verify | API-able |
 |---|---|---|---|---|---|
-| Age rating questionnaire | App Information → Age Rating | `_draft.ageRating` in listing-final.json (reference only) | ❌ **Tim enters manually** | ASC UI | ⚠️ PATCH ageRatingDeclarations but excluded from agent automation |
+| Age rating questionnaire | App Information → Age Rating | `store/ios/listing-final.json` `ageRating` | `apple-age-rating.yml` action=`set` | `apple-age-rating.yml` action=`read` | ✅ |
 
-> Age rating cannot be changed by the agent. Tim must fill in the questionnaire in ASC once.
+**Expected result: 13+.** Values already staged in `listing-final.json`. Set `ageRating.approved:true`, dispatch `apple-age-rating.yml` with `action=set, apply=true`.
 
 ---
 
@@ -126,18 +128,32 @@ Run `apple-ready.yml` at any time to see what is still missing:
 
 ---
 
+## Promotional artwork / product page header
+
+| Asset | Sizes | Source | Workflow | API-able |
+|---|---|---|---|---|
+| Promotional artwork | 3840×1646, 3840×2560, 5244×2950 | `store/ios/header/*.png` | ❌ **Tim uploads manually** | ❌ No public ASC API |
+
+The ASC REST API has **no endpoint for promotional artwork** (the editorial header Apple uses when featuring apps). Manual path: ASC → Your App → App Store tab → Promotional Artwork → Upload.
+
+Header images are validated by `scripts/check-header-assets.py` (safe-area check). Images exist at `store/ios/header/`.
+
+---
+
 ## Needs Tim's hands, once
 
 These items have no API or are excluded from agent automation. Each is needed before first submission.
 
 | # | Item | Where in ASC | Link |
 |---|---|---|---|
-| 1 | **Age rating questionnaire** | App Information → Age Rating | [Open ASC](https://appstoreconnect.apple.com/apps/6836653723/distribution/info) |
-| 2 | **App Privacy nutrition labels** | App Privacy tab | [Open ASC](https://appstoreconnect.apple.com/apps/6836653723/distribution/privacy) |
-| 3 | **Pricing: set Free (Tier 0)** | Pricing and Availability | [Open ASC](https://appstoreconnect.apple.com/apps/6836653723/distribution/pricing) |
-| 4 | **Territories: US** | Pricing and Availability → Availability | [Open ASC](https://appstoreconnect.apple.com/apps/6836653723/distribution/pricing) |
-| 5 | **Agreements, Tax and Banking** | Business → Agreements | [Open ASC](https://appstoreconnect.apple.com/agreements) |
-| 6 | **Submit for review** (Tim's word only) | Submit for Review button | [Open ASC](https://appstoreconnect.apple.com/apps/6836653723/distribution/ios/version/inflight) |
+| 1 | **Review contact** (phone + email in listing-final.json, then `apple-review-info.yml`) | Version → Review Information | [Open ASC](https://appstoreconnect.apple.com/apps/6836653723/distribution/ios/version/inflight) |
+| 2 | **Age rating** (set `ageRating.approved:true`, then `apple-age-rating.yml`) | App Information → Age Rating | [Open ASC](https://appstoreconnect.apple.com/apps/6836653723/distribution/info) |
+| 3 | **App Privacy nutrition labels** | App Privacy tab | [Open ASC](https://appstoreconnect.apple.com/apps/6836653723/distribution/privacy) |
+| 4 | **Pricing: set Free (Tier 0)** | Pricing and Availability | [Open ASC](https://appstoreconnect.apple.com/apps/6836653723/distribution/pricing) |
+| 5 | **Territories: US** | Pricing and Availability → Availability | [Open ASC](https://appstoreconnect.apple.com/apps/6836653723/distribution/pricing) |
+| 6 | **Promotional artwork** (upload store/ios/header/ PNGs) | App Store tab → Promotional Artwork | [Open ASC](https://appstoreconnect.apple.com/apps/6836653723/distribution/info) |
+| 7 | **Agreements, Tax and Banking** | Business → Agreements | [Open ASC](https://appstoreconnect.apple.com/agreements) |
+| 8 | **Submit for review** (Tim's word only) | Submit for Review button | [Open ASC](https://appstoreconnect.apple.com/apps/6836653723/distribution/ios/version/inflight) |
 
 > Items 1–5 can be done in any order before submission. Item 6 waits for the agent to reach `apple-ready.yml` with all checks green and Tim to give the word.
 
@@ -148,3 +164,4 @@ These items have no API or are excluded from agent automation. Each is needed be
 | Date | Change | PR |
 |---|---|---|
 | 2026-12-02 | Created playbook | [PR #368](https://github.com/timfong888/would-you-rather/pull/368) |
+| 2026-12-02 | Review contact + age rating now automated; added promotional artwork section | [PR #370](https://github.com/timfong888/would-you-rather/pull/370) |
