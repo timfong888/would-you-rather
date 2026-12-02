@@ -31,7 +31,27 @@ env:
   EXPO_PUBLIC_DEPLOY_ENV: development
 
 jobs:
+  # Fast preflight (< 1 min, ubuntu): checks every Maestro visible assertion
+  # exists in app source before spending 75 min on the simulator build.
+  preflight:
+    name: Preflight — verify Maestro assertion texts
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 20
+
+      - name: Check Maestro assertion texts against app source
+        run: node scripts/store/check-maestro-flows.mjs
+
   screenshots:
+    needs: preflight
     runs-on: macos-15
     timeout-minutes: 75
 
