@@ -372,3 +372,97 @@ test('preflight fails for a malformed (non-URL) openLink value', () => {
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('preflight fails for game route with no question ID', () => {
+  // would-you-rather:///game has no ID segment — there is no app/game/index route
+  const { dir } = makeOpenLinkFlow('would-you-rather:///game');
+  try {
+    const r = spawnSync(process.execPath, [SCRIPT], {
+      env: { ...process.env, MAESTRO_SCREENSHOTS_DIR: dir },
+      encoding: 'utf8',
+    });
+    assert.ok(r.status !== 0, `should fail — output:\n${r.stdout}${r.stderr}`);
+    assert.ok(
+      (r.stdout + r.stderr).includes('requires a question ID'),
+      `error should mention missing ID — output:\n${r.stdout}${r.stderr}`,
+    );
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('preflight fails for game route with extra path segments', () => {
+  // would-you-rather:///game/hl-1/typo has an unexpected third segment
+  const { dir } = makeOpenLinkFlow('would-you-rather:///game/hl-1/typo');
+  try {
+    const r = spawnSync(process.execPath, [SCRIPT], {
+      env: { ...process.env, MAESTRO_SCREENSHOTS_DIR: dir },
+      encoding: 'utf8',
+    });
+    assert.ok(r.status !== 0, `should fail — output:\n${r.stdout}${r.stderr}`);
+    assert.ok(
+      (r.stdout + r.stderr).includes('extra path segments'),
+      `error should mention extra segments — output:\n${r.stdout}${r.stderr}`,
+    );
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('preflight detects and fails an unquoted openLink with a bad question ID', () => {
+  // openLink: would-you-rather:///game/hl-9999 (unquoted) must not be silently skipped
+  const dir = mkdtempSync(join(process.cwd(), 'store', 'ios', 'screenshots', 'route-test-'));
+  try {
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(
+      join(dir, 'unquoted-link.yaml'),
+      [
+        'appId: com.timfong888.wouldyourather',
+        'name: Unquoted openLink test',
+        '---',
+        '- launchApp:',
+        '    clearState: true',
+        '- openLink: would-you-rather:///game/hl-9999',
+      ].join('\n'),
+    );
+    const r = spawnSync(process.execPath, [SCRIPT], {
+      env: { ...process.env, MAESTRO_SCREENSHOTS_DIR: dir },
+      encoding: 'utf8',
+    });
+    assert.ok(r.status !== 0, `should fail for unquoted bad ID — output:\n${r.stdout}${r.stderr}`);
+    assert.ok(
+      (r.stdout + r.stderr).includes('hl-9999'),
+      `error should name the bad ID — output:\n${r.stdout}${r.stderr}`,
+    );
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('preflight passes for valid p route (share-link alias)', () => {
+  // would-you-rather:///p/hl-1 is a valid share link routed via +native-intent.tsx
+  const { dir } = makeOpenLinkFlow('would-you-rather:///p/hl-1');
+  try {
+    const r = spawnSync(process.execPath, [SCRIPT], {
+      env: { ...process.env, MAESTRO_SCREENSHOTS_DIR: dir },
+      encoding: 'utf8',
+    });
+    assert.strictEqual(r.status, 0, `should pass — output:\n${r.stdout}${r.stderr}`);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('preflight passes for double-slash form of a valid game link', () => {
+  // would-you-rather://game/hl-1 (two slashes) must be treated the same as ///game/hl-1
+  const { dir } = makeOpenLinkFlow('would-you-rather://game/hl-1');
+  try {
+    const r = spawnSync(process.execPath, [SCRIPT], {
+      env: { ...process.env, MAESTRO_SCREENSHOTS_DIR: dir },
+      encoding: 'utf8',
+    });
+    assert.strictEqual(r.status, 0, `should pass for double-slash form — output:\n${r.stdout}${r.stderr}`);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

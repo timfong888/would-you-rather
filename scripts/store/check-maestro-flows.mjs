@@ -131,9 +131,18 @@ function existsInCorpus(text) {
 /** Extract openLink: target URLs from a Maestro YAML. */
 function extractOpenLinks(yaml) {
   const out = [];
+  // Quoted scalars
   for (const m of yaml.matchAll(/openLink:\s+"([^"]+)"/g)) out.push(m[1]);
   for (const m of yaml.matchAll(/openLink:\s+'([^']+)'/g)) out.push(m[1]);
-  return out;
+  // Unquoted scalar — same forms extractAssertions handles; excludes comments and inline mappings
+  for (const m of yaml.matchAll(/^[ \t]*(?:-[ \t]+)?openLink:[ \t]+([^\s"'#\n{][^\n]*?)(?:[ \t]*#.*)?$/mg)) {
+    const v = m[1].trim();
+    if (v) out.push(v);
+  }
+  // Map form: openLink:\n    link: "value"
+  for (const m of yaml.matchAll(/openLink:\s*\n[ \t]+link:\s+"([^"]+)"/g)) out.push(m[1]);
+  for (const m of yaml.matchAll(/openLink:\s*\n[ \t]+link:\s+'([^']+)'/g)) out.push(m[1]);
+  return [...new Set(out)];
 }
 
 /**
@@ -144,29 +153,52 @@ function extractOpenLinks(yaml) {
  * or a deep link to a route the app doesn't serve ('gamee/hl-1').
  */
 function validateOpenLink(url, file) {
+  let parsed;
   let path;
   try {
-    path = new URL(url).pathname;
+    parsed = new URL(url);
+    path = parsed.pathname;
   } catch {
     console.error(`FAIL ${file}: openLink URL is not parseable: "${url}"`);
     return false;
   }
-  const segs = path.replace(/^\/+/, '').split('/');
+
+  // Handle double-slash form: would-you-rather://game/hl-1
+  // The WHATWG URL parser treats the first segment as the hostname when only two slashes
+  // follow the scheme; fold it back into the path as the route segment.
+  let segs;
+  if (parsed.hostname && !parsed.hostname.includes('.')) {
+    segs = [parsed.hostname, ...path.replace(/^\/+/, '').split('/').filter(Boolean)];
+  } else {
+    segs = path.replace(/^\/+/, '').split('/');
+  }
   const route = segs[0] || '';
 
-  const KNOWN_ROUTES = new Set(['game', 'categories', 'unlock', 'kids', 'results', 'complete', 'feed', 'settings', '']);
+  const KNOWN_ROUTES = new Set([
+    'game', 'categories', 'unlock', 'kids', 'results', 'complete',
+    'feed', 'settings', 'p', 'privacy', 'support', 'terms', '',
+  ]);
   if (!KNOWN_ROUTES.has(route)) {
     console.error(`FAIL ${file}: openLink uses unknown route "${route}" in "${url}"`);
     return false;
   }
 
-  if (route === 'game' && segs[1]) {
-    const qid = segs[1];
-    if (!idSets.questionIds.has(qid)) {
-      console.error(`FAIL ${file}: openLink game/${qid} — question ID not found in constants/questions.ts`);
+  // game and p (share-link alias via +native-intent.tsx) both require exactly one question ID.
+  if (route === 'game' || route === 'p') {
+    if (!segs[1]) {
+      console.error(`FAIL ${file}: openLink ${route}/ requires a question ID (e.g. ${route}/hl-1) in "${url}"`);
       return false;
     }
-    console.log(`OK   ${file}: openLink game/${qid} (question ID verified)`);
+    if (segs.length > 2) {
+      console.error(`FAIL ${file}: openLink ${route}/${segs[1]} has unexpected extra path segments in "${url}"`);
+      return false;
+    }
+    const qid = segs[1];
+    if (!idSets.questionIds.has(qid)) {
+      console.error(`FAIL ${file}: openLink ${route}/${qid} — question ID not found in constants/questions.ts`);
+      return false;
+    }
+    console.log(`OK   ${file}: openLink ${route}/${qid} (question ID verified)`);
   }
 
   if ((route === 'unlock' || route === 'categories') && segs[1]) {
