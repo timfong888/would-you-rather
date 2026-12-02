@@ -37,7 +37,7 @@ test('set-build: PATCH body has correct JSON:API shape', async () => {
   const patchCalls: { method: string; path: string; body: unknown }[] = [];
   const fakeApi = async (method: string, path: string, body?: unknown) => {
     if (method === 'GET' && path.includes('/v1/builds')) {
-      return { data: [{ id: 'bld-uuid-24', type: 'builds', attributes: { version: '24' } }] };
+      return { data: [{ id: 'bld-uuid-24', type: 'builds', attributes: { version: '24', processingState: 'VALID', expired: false } }] };
     }
     if (method === 'GET' && path.includes('appStoreVersions')) {
       return {
@@ -68,7 +68,7 @@ test('set-build dry run: no PATCH calls', async () => {
   const fakeApi = async (method: string, path: string) => {
     if (method === 'PATCH') patchCalls.push(path);
     if (method === 'GET' && path.includes('/v1/builds')) {
-      return { data: [{ id: 'bld-uuid-24', type: 'builds', attributes: { version: '24' } }] };
+      return { data: [{ id: 'bld-uuid-24', type: 'builds', attributes: { version: '24', processingState: 'VALID', expired: false } }] };
     }
     if (method === 'GET' && path.includes('appStoreVersions')) {
       return {
@@ -92,7 +92,7 @@ test('set-build: idempotent — calling twice with same buildId produces the sam
   const bodies: unknown[] = [];
   const fakeApi = async (method: string, path: string, body?: unknown) => {
     if (method === 'GET' && path.includes('/v1/builds')) {
-      return { data: [{ id: 'bld-uuid-24', type: 'builds', attributes: { version: '24' } }] };
+      return { data: [{ id: 'bld-uuid-24', type: 'builds', attributes: { version: '24', processingState: 'VALID', expired: false } }] };
     }
     if (method === 'GET' && path.includes('appStoreVersions')) {
       return {
@@ -117,7 +117,7 @@ test('set-build: idempotent — calling twice with same buildId produces the sam
 test('set-build apply: read-back is called and returns rows', async () => {
   const fakeApi = async (method: string, path: string, body?: unknown) => {
     if (method === 'GET' && path.includes('/v1/builds')) {
-      return { data: [{ id: 'bld-uuid-24', type: 'builds', attributes: { version: '24' } }] };
+      return { data: [{ id: 'bld-uuid-24', type: 'builds', attributes: { version: '24', processingState: 'VALID', expired: false } }] };
     }
     if (method === 'GET' && path.includes('include=build')) {
       return {
@@ -164,24 +164,58 @@ test('findEditableVersion: returns version for DEVELOPER_REJECTED', async () => 
 
 // --- lookupBuildId ---
 
-test('lookupBuildId: returns build resource id by build number', async () => {
+test('lookupBuildId: returns build resource id by build number and marketing version', async () => {
   const fakeApi = async (method: string, path: string) => {
     if (method === 'GET' && path.includes('/v1/builds')) {
       assert.ok(path.includes('filter[app]=6836653723'), 'must filter by app');
       assert.ok(path.includes('filter[version]=24'), 'must filter by version (build number)');
-      return { data: [{ id: 'bld-uuid-24', type: 'builds', attributes: { version: '24' } }] };
+      assert.ok(path.includes('filter[preReleaseVersion.version]=1.0'), 'must filter by marketing version');
+      return { data: [{ id: 'bld-uuid-24', type: 'builds', attributes: { version: '24', processingState: 'VALID', expired: false } }] };
     }
     return { data: [] };
   };
-  const id = await lookupBuildId(fakeApi, '6836653723', '24');
+  const id = await lookupBuildId(fakeApi, '6836653723', '24', '1.0');
   assert.equal(id, 'bld-uuid-24');
 });
 
 test('lookupBuildId: throws when no build found', async () => {
   const fakeApi = async () => ({ data: [] });
   await assert.rejects(
-    lookupBuildId(fakeApi, '6836653723', '99'),
-    /No build found/,
+    lookupBuildId(fakeApi, '6836653723', '99', '1.0'),
+    /Expected exactly one build/,
+  );
+});
+
+test('lookupBuildId: throws when multiple builds match (ambiguous)', async () => {
+  const fakeApi = async () => ({
+    data: [
+      { id: 'bld-a', type: 'builds', attributes: { version: '24', processingState: 'VALID', expired: false } },
+      { id: 'bld-b', type: 'builds', attributes: { version: '24', processingState: 'VALID', expired: false } },
+    ],
+  });
+  await assert.rejects(
+    lookupBuildId(fakeApi, '6836653723', '24', '1.0'),
+    /Expected exactly one build/,
+  );
+});
+
+test('lookupBuildId: throws when build is not VALID', async () => {
+  const fakeApi = async () => ({
+    data: [{ id: 'bld-uuid-24', type: 'builds', attributes: { version: '24', processingState: 'PROCESSING', expired: false } }],
+  });
+  await assert.rejects(
+    lookupBuildId(fakeApi, '6836653723', '24', '1.0'),
+    /not VALID or is expired/,
+  );
+});
+
+test('lookupBuildId: throws when build is expired', async () => {
+  const fakeApi = async () => ({
+    data: [{ id: 'bld-uuid-24', type: 'builds', attributes: { version: '24', processingState: 'VALID', expired: true } }],
+  });
+  await assert.rejects(
+    lookupBuildId(fakeApi, '6836653723', '24', '1.0'),
+    /not VALID or is expired/,
   );
 });
 
