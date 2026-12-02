@@ -40,7 +40,7 @@ function fakeApi() {
 // --- buildAgeRatingAttrs ---
 
 test('buildAgeRatingAttrs: only includes known ASC API field names', () => {
-  const attrs = buildAgeRatingAttrs({ ...SAMPLE_RATING, unknownField: 'BAD', approved: false, _readme: 'x' });
+  const attrs = buildAgeRatingAttrs({ ...SAMPLE_RATING, unknownField: 'BAD', approved: false, _readme: 'x' }) as Record<string, unknown>;
   assert.ok(!Object.prototype.hasOwnProperty.call(attrs, 'unknownField'), 'must exclude unknown fields');
   assert.ok(!Object.prototype.hasOwnProperty.call(attrs, 'approved'), 'must exclude approved flag');
   assert.ok(!Object.prototype.hasOwnProperty.call(attrs, '_readme'), 'must exclude _readme');
