@@ -40,7 +40,7 @@ function extractAssertions(yaml) {
   const patterns = [
     /(?:visible|tapOn):\s+"([^"]+)"/g,                       // "double-quoted"
     /(?:visible|tapOn):\s+'([^']+)'/g,                       // 'single-quoted'
-    /(?:visible|tapOn):\s+([^\n"'][^\n]*?)(?:\s*#.*)?$/mg,   // unquoted scalar
+    /(?:visible|tapOn):[ \t]+([^\n"'][^\n]*?)(?:[ \t]*#.*)?$/mg, // unquoted scalar
   ];
   for (const re of patterns) {
     let m;
@@ -89,12 +89,16 @@ function existsInCorpus(text) {
     if (hasWildcard) {
       // With wildcard: Maestro prefix-matches; a corpus string must start with plain.
       if ([...corpusStringSet].some(s => s.startsWith(plain))) return true;
+      // Fallback: JSX/computed text not in corpusStringSet (e.g. "WOULD YOU RATHER.*")
+      if (corpus.includes(plain)) return true;
     } else {
       // Without wildcard: Maestro requires a full match.
-      // If plain is only a truncated prefix of a longer corpus string (e.g. the corpus
-      // has "plain, more text"), the selector cannot full-match — skip this alternative.
+      // If plain is an exact corpus literal it is always a valid full-match selector.
+      if (corpusStringSet.has(plain)) return true;
+      // If any corpus string starts with plain (at any character boundary), the selector
+      // is a truncated prefix — Maestro would time out doing a full-match against it.
       const isTruncatedPrefix = [...corpusStringSet].some(
-        s => s.startsWith(plain) && s.length > plain.length && /[^'")\s]/.test(s[plain.length]),
+        s => s.startsWith(plain) && s.length > plain.length,
       );
       if (isTruncatedPrefix) continue; // try next pipe alternative
       // Accept if plain appears anywhere in the corpus (handles JSX text nodes and

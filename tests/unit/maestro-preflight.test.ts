@@ -98,3 +98,72 @@ test('preflight fails when an assertion is a truncated prefix of a valid corpus 
     rmSync(tmpDir, { recursive: true, force: true });
   }
 });
+
+test('preflight fails when assertion is a word-boundary truncated prefix', () => {
+  // "Have a private yacht" ends at a word boundary (space before "with").
+  // The old isTruncatedPrefix guard tested /[^'")\s]/ at the split point, so it
+  // let space-terminated prefixes through. This case must also fail preflight.
+  const tmpDir = mkdtempSync(
+    join(process.cwd(), 'store', 'ios', 'screenshots', 'preflight-test-'),
+  );
+  try {
+    writeFileSync(
+      join(tmpDir, 'word-boundary-prefix.yaml'),
+      [
+        'appId: com.timfong888.wouldyourather',
+        'name: Word-boundary truncation test',
+        '---',
+        '- extendedWaitUntil:',
+        '    visible: "Have a private yacht"',
+        '    timeout: 60000',
+      ].join('\n'),
+    );
+
+    const result = spawnSync(process.execPath, [SCRIPT], {
+      env: { ...process.env, MAESTRO_SCREENSHOTS_DIR: tmpDir },
+      encoding: 'utf8',
+    });
+
+    assert.ok(
+      result.status !== 0,
+      `preflight should fail for word-boundary truncated prefix — stdout:\n${result.stdout}\nstderr:\n${result.stderr}`,
+    );
+  } finally {
+    rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('preflight passes wildcard selector matching JSX/computed text', () => {
+  // "WOULD YOU RATHER.*" matches JSX text in app/game/[id].tsx:496.
+  // The wildcard branch must fall back to corpus.includes() for text that is not
+  // a string literal in corpusStringSet (it is rendered via JSX, not a quoted const).
+  const tmpDir = mkdtempSync(
+    join(process.cwd(), 'store', 'ios', 'screenshots', 'preflight-test-'),
+  );
+  try {
+    writeFileSync(
+      join(tmpDir, 'wildcard-jsx.yaml'),
+      [
+        'appId: com.timfong888.wouldyourather',
+        'name: Wildcard JSX test',
+        '---',
+        '- extendedWaitUntil:',
+        '    visible: "WOULD YOU RATHER.*"',
+        '    timeout: 60000',
+      ].join('\n'),
+    );
+
+    const result = spawnSync(process.execPath, [SCRIPT], {
+      env: { ...process.env, MAESTRO_SCREENSHOTS_DIR: tmpDir },
+      encoding: 'utf8',
+    });
+
+    assert.strictEqual(
+      result.status,
+      0,
+      `preflight should pass wildcard JSX selector — stdout:\n${result.stdout}\nstderr:\n${result.stderr}`,
+    );
+  } finally {
+    rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
