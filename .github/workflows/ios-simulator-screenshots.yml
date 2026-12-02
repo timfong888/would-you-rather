@@ -155,13 +155,8 @@ jobs:
 
       - name: Verify 6 composed PNGs exist and pass size/alpha check
         run: |
-          # Quick shell check: 6 non-empty PNG files must exist
-          count=$(ls store/ios/screenshots/iphone-6.9/*.png 2>/dev/null | wc -l | tr -d ' ')
-          echo "Composed PNGs found: $count"
-          if [ "$count" -lt 6 ]; then
-            echo "ERROR: expected 6 composed PNGs, got $count"
-            exit 1
-          fi
+          # Strict name + count check: exactly the 6 expected files, nothing else
+          bash scripts/store/check-screenshot-names.sh store/ios/screenshots/iphone-6.9
           # Run the unit test which checks dimensions and no-alpha on any committed files
           # (the composed files are in the working tree, so the test picks them up)
           npx tsx --test tests/unit/screenshots-check.test.ts
@@ -226,15 +221,40 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
 
-          # Put the PNGs into the target directory
+          # Validate the downloaded artifact before touching the repo tree:
+          # must contain exactly the 6 expected composed filenames.
+          bash scripts/store/check-screenshot-names.sh composed-pngs
+
+          # Remove every tracked PNG from the git index (and filesystem) so that
+          # stale placeholder files cannot survive into the commit.
+          git rm -f --ignore-unmatch store/ios/screenshots/iphone-6.9/*.png || true
+
+          # Copy the validated 6 new files into the target directory.
           mkdir -p store/ios/screenshots/iphone-6.9
           cp composed-pngs/*.png store/ios/screenshots/iphone-6.9/
+
+          # Confirm the destination now also has exactly the 6 expected names.
+          bash scripts/store/check-screenshot-names.sh store/ios/screenshots/iphone-6.9
 
           # Create screenshots/auto as a branch from the current checkout (main)
           git checkout -B screenshots/auto
 
-          # Stage only the PNG files; commit if anything changed
-          git add store/ios/screenshots/iphone-6.9/*.png
+          # Stage the 6 expected files by name (never a wildcard that could pick
+          # up stale files).  Fail the job if any expected file is missing.
+          EXPECTED=(01-question 02-share 03-match 04-categories 05-kids 06-paywall)
+          for name in "${EXPECTED[@]}"; do
+            git add "store/ios/screenshots/iphone-6.9/${name}.png"
+          done
+
+          # Verify the git index now contains exactly 6 PNGs in this path
+          # (this is what will be in the tree after the commit).
+          indexed_count=$(git ls-files --cached "store/ios/screenshots/iphone-6.9/" | grep -c '\.png$' || true)
+          if [ "$indexed_count" -ne 6 ]; then
+            echo "ERROR: expected 6 PNGs in git index, got $indexed_count"
+            git ls-files --cached "store/ios/screenshots/iphone-6.9/"
+            exit 1
+          fi
+
           if git diff --cached --quiet; then
             echo "No PNG changes to commit"
           else
