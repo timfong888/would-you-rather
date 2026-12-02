@@ -4,7 +4,7 @@ import { spawnSync } from 'node:child_process';
 import { generateKeyPairSync } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 // @ts-ignore ESM import
-import { EDITABLE_STATES, readVersions, findEditableVersion, setBuild } from '../../scripts/asc-version.mjs';
+import { EDITABLE_STATES, readVersions, findEditableVersion, setBuild, lookupBuildId } from '../../scripts/asc-version.mjs';
 
 const { privateKey } = generateKeyPairSync('ec', { namedCurve: 'P-256' });
 const pem = privateKey.export({ type: 'pkcs8', format: 'pem' }).toString();
@@ -21,11 +21,24 @@ test('EDITABLE_STATES: does not include IN_REVIEW or READY_FOR_SALE', () => {
   assert.ok(!EDITABLE_STATES.includes('PENDING_DEVELOPER_RELEASE'));
 });
 
+test('EDITABLE_STATES: does not include WAITING_FOR_REVIEW', () => {
+  assert.ok(!EDITABLE_STATES.includes('WAITING_FOR_REVIEW'),
+    'WAITING_FOR_REVIEW versions are under active review — build cannot be changed');
+});
+
+test('EDITABLE_STATES: does not include DEVELOPER_REMOVED_FROM_SALE', () => {
+  assert.ok(!EDITABLE_STATES.includes('DEVELOPER_REMOVED_FROM_SALE'),
+    'DEVELOPER_REMOVED_FROM_SALE versions are already released — build cannot be changed');
+});
+
 // --- set-build request body ---
 
 test('set-build: PATCH body has correct JSON:API shape', async () => {
   const patchCalls: { method: string; path: string; body: unknown }[] = [];
   const fakeApi = async (method: string, path: string, body?: unknown) => {
+    if (method === 'GET' && path.includes('/v1/builds')) {
+      return { data: [{ id: 'bld-uuid-24', type: 'builds', attributes: { version: '24' } }] };
+    }
     if (method === 'GET' && path.includes('appStoreVersions')) {
       return {
         data: [{
@@ -45,7 +58,7 @@ test('set-build: PATCH body has correct JSON:API shape', async () => {
   assert.equal(patchCalls.length, 1, 'exactly one PATCH must be made');
   const [call] = patchCalls;
   assert.match(call.path, /\/v1\/appStoreVersions\/ver123\/relationships\/build/);
-  assert.deepEqual(call.body, { data: { type: 'builds', id: '24' } });
+  assert.deepEqual(call.body, { data: { type: 'builds', id: 'bld-uuid-24' } });
 });
 
 // --- dry run: no API writes ---
@@ -54,6 +67,9 @@ test('set-build dry run: no PATCH calls', async () => {
   const patchCalls: string[] = [];
   const fakeApi = async (method: string, path: string) => {
     if (method === 'PATCH') patchCalls.push(path);
+    if (method === 'GET' && path.includes('/v1/builds')) {
+      return { data: [{ id: 'bld-uuid-24', type: 'builds', attributes: { version: '24' } }] };
+    }
     if (method === 'GET' && path.includes('appStoreVersions')) {
       return {
         data: [{
@@ -67,6 +83,7 @@ test('set-build dry run: no PATCH calls', async () => {
   const result = await setBuild({ ascApi: fakeApi, appId: '6836653723', buildId: '24', apply: false });
   assert.equal(patchCalls.length, 0, 'dry run must not PATCH');
   assert.equal(result.applied, false);
+  assert.equal(result.buildId, 'bld-uuid-24', 'dry run must resolve and return the build resource id');
 });
 
 // --- idempotent second run ---
@@ -74,6 +91,9 @@ test('set-build dry run: no PATCH calls', async () => {
 test('set-build: idempotent — calling twice with same buildId produces the same PATCH body', async () => {
   const bodies: unknown[] = [];
   const fakeApi = async (method: string, path: string, body?: unknown) => {
+    if (method === 'GET' && path.includes('/v1/builds')) {
+      return { data: [{ id: 'bld-uuid-24', type: 'builds', attributes: { version: '24' } }] };
+    }
     if (method === 'GET' && path.includes('appStoreVersions')) {
       return {
         data: [{
@@ -96,14 +116,17 @@ test('set-build: idempotent — calling twice with same buildId produces the sam
 
 test('set-build apply: read-back is called and returns rows', async () => {
   const fakeApi = async (method: string, path: string, body?: unknown) => {
+    if (method === 'GET' && path.includes('/v1/builds')) {
+      return { data: [{ id: 'bld-uuid-24', type: 'builds', attributes: { version: '24' } }] };
+    }
     if (method === 'GET' && path.includes('include=build')) {
       return {
         data: [{
           id: 'ver1',
           attributes: { versionString: '1.0', appStoreState: 'PREPARE_FOR_SUBMISSION', platform: 'IOS' },
-          relationships: { build: { data: { id: 'bld24' } } },
+          relationships: { build: { data: { id: 'bld-uuid-24' } } },
         }],
-        included: [{ id: 'bld24', type: 'builds', attributes: { version: '24', iconAssetToken: { width: 1024, height: 1024 } } }],
+        included: [{ id: 'bld-uuid-24', type: 'builds', attributes: { version: '24', iconAssetToken: { width: 1024, height: 1024 } } }],
       };
     }
     if (method === 'GET' && path.includes('appStoreVersions')) {
@@ -118,7 +141,7 @@ test('set-build apply: read-back is called and returns rows', async () => {
   assert.ok(result.rows !== null, 'rows must be populated after apply');
   assert.ok(Array.isArray(result.rows));
   const row = (result.rows as any[])[0];
-  assert.equal(row.buildId, 'bld24');
+  assert.equal(row.buildId, 'bld-uuid-24');
   assert.equal(row.iconPresent, true);
 });
 
@@ -137,6 +160,29 @@ test('findEditableVersion: returns version for DEVELOPER_REJECTED', async () => 
   });
   const ver = await findEditableVersion(fakeApi, '123');
   assert.equal(ver.id, 'v1');
+});
+
+// --- lookupBuildId ---
+
+test('lookupBuildId: returns build resource id by build number', async () => {
+  const fakeApi = async (method: string, path: string) => {
+    if (method === 'GET' && path.includes('/v1/builds')) {
+      assert.ok(path.includes('filter[app]=6836653723'), 'must filter by app');
+      assert.ok(path.includes('filter[version]=24'), 'must filter by version (build number)');
+      return { data: [{ id: 'bld-uuid-24', type: 'builds', attributes: { version: '24' } }] };
+    }
+    return { data: [] };
+  };
+  const id = await lookupBuildId(fakeApi, '6836653723', '24');
+  assert.equal(id, 'bld-uuid-24');
+});
+
+test('lookupBuildId: throws when no build found', async () => {
+  const fakeApi = async () => ({ data: [] });
+  await assert.rejects(
+    lookupBuildId(fakeApi, '6836653723', '99'),
+    /No build found/,
+  );
 });
 
 // --- CLI smoke tests ---
@@ -197,4 +243,18 @@ test('apple-version.yml: dry run default, apple-ops env, actor guard, no review 
   assert.ok(!wf.includes('reviewSubmissions'), 'must not reference reviewSubmissions');
   assert.ok(!wf.includes('push:') && !wf.includes('pull_request:') && !wf.includes('schedule:'), 'must be manual only');
   assert.ok(wf.includes('secrets.ASC_PRIVATE_KEY'), 'must reference ASC_PRIVATE_KEY');
+});
+
+test('apple-version.yml: enforces main branch guard in YAML', () => {
+  const wf = readFileSync('.github/workflows/apple-version.yml', 'utf8');
+  assert.ok(wf.includes("github.ref == 'refs/heads/main'"),
+    'must enforce main branch in YAML, not rely solely on environment branch rule');
+});
+
+test('apple-version.yml: inputs passed through env vars, not interpolated into shell', () => {
+  const wf = readFileSync('.github/workflows/apple-version.yml', 'utf8');
+  assert.ok(wf.includes('APP_ID: ${{ inputs.app_id }}'), 'app_id must be passed as APP_ID env var');
+  assert.ok(wf.includes('BUILD_ID: ${{ inputs.build_id }}'), 'build_id must be passed as BUILD_ID env var');
+  assert.ok(wf.includes('ACTION: ${{ inputs.action }}'), 'action must be passed as ACTION env var');
+  assert.ok(!wf.includes('"${{ inputs.'), 'inputs must not be interpolated directly in shell string assignments');
 });
