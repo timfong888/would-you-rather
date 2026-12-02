@@ -4,7 +4,7 @@ import { spawnSync } from 'node:child_process';
 import { generateKeyPairSync } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 // @ts-ignore ESM import
-import { runReadyCheck } from '../../scripts/asc-ready.mjs';
+import { runReadyCheck, getAllPages } from '../../scripts/asc-ready.mjs';
 
 const { privateKey } = generateKeyPairSync('ec', { namedCurve: 'P-256' });
 const pem = privateKey.export({ type: 'pkcs8', format: 'pem' }).toString();
@@ -223,6 +223,64 @@ test('runReadyCheck: IAP missing review screenshot → IAP review screenshots no
   const iapItem = items.find((i: any) => i.label === 'IAP review screenshots')!;
   assert.ok(!iapItem.ok, `IAP review screenshots must not be ok when shots not COMPLETE`);
   assert.ok(iapItem.detail.includes('missing'), `detail: ${iapItem.detail}`);
+});
+
+test('runReadyCheck: IAP pagination — follows links.next and checks all IAPs', async () => {
+  // Page 1 returns 2 IAPs with COMPLETE screenshots + a links.next.
+  // Page 2 returns 1 IAP with a missing screenshot.
+  // The fix must follow pagination and report IAP review screenshots as not ok.
+  let iapPage = 0;
+  const { api: base } = fakeApi({ iapCount: 0 });
+  const api = async (method: string, path: string) => {
+    if (/inAppPurchasesV2/.test(path)) {
+      iapPage++;
+      if (iapPage === 1) {
+        return {
+          data: [
+            { id: 'iap0', attributes: { productId: 'com.p0', state: 'APPROVED' } },
+            { id: 'iap1', attributes: { productId: 'com.p1', state: 'APPROVED' } },
+          ],
+          links: { next: 'https://api.appstoreconnect.apple.com/v1/apps/123/inAppPurchasesV2?cursor=next&limit=50' },
+        };
+      }
+      return { data: [{ id: 'iap2', attributes: { productId: 'com.p2', state: 'APPROVED' } }] };
+    }
+    if (/\/appStoreReviewScreenshot/.test(path)) {
+      if (path.includes('/iap2/')) return { data: null }; // missing on page 2
+      return { data: { id: 'shot1', attributes: { assetDeliveryState: { state: 'COMPLETE' } } } };
+    }
+    return base(method, path);
+  };
+  const { items } = await runReadyCheck(api, '123');
+  const iapItem = items.find((i: any) => i.label === 'IAP review screenshots');
+  assert.ok(!iapItem.ok, `Must detect missing screenshot on page 2 after pagination; detail: ${iapItem.detail}`);
+});
+
+test('runReadyCheck: picks editable appInfo for listing text check', async () => {
+  // First appInfo is READY_FOR_SALE with complete localizations.
+  // Second appInfo is editable with no localizations yet.
+  // After fix: code uses the editable appInfo → listing check is not ok (not false-OK).
+  const { api: base } = fakeApi({ listingComplete: true });
+  const api = async (method: string, path: string) => {
+    if (/\/appInfos\?/.test(path) || /\/appInfos$/.test(path)) {
+      return {
+        data: [
+          { id: 'ai-live', attributes: { appStoreState: 'READY_FOR_SALE' } },
+          { id: 'ai-edit', attributes: { appStoreState: 'PREPARE_FOR_SUBMISSION' } },
+        ],
+      };
+    }
+    if (/\/appInfoLocalizations/.test(path)) {
+      if (path.includes('/ai-live/')) {
+        return { data: [{ id: 'ail1', attributes: { name: 'App', subtitle: 'sub', privacyPolicyUrl: 'https://p.com' } }] };
+      }
+      return { data: [] }; // editable appInfo has no localizations
+    }
+    return base(method, path);
+  };
+  const { items } = await runReadyCheck(api, '123');
+  const lItem = items.find((i: any) => i.label === 'Listing text');
+  assert.ok(!lItem.ok, `Must use editable appInfo whose listing is incomplete; detail: ${lItem.detail}`);
 });
 
 test('runReadyCheck: idempotent — calling twice gives same result', async () => {

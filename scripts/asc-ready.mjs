@@ -51,6 +51,25 @@ function item(label, ok, detail) {
   return { label, ok, detail: detail ?? '' };
 }
 
+export async function getAllPages(ascApi, path) {
+  const MAX_PAGES = 20;
+  const all = [];
+  let currentPath = path;
+  for (let page = 1; ; page++) {
+    const res = await ascApi('GET', currentPath);
+    all.push(...(res.data ?? []));
+    const next = res.links?.next;
+    if (!next) break;
+    if (page >= MAX_PAGES) break;
+    try {
+      const u = new URL(next);
+      if (u.origin !== 'https://api.appstoreconnect.apple.com') break;
+      currentPath = u.pathname + u.search;
+    } catch { break; }
+  }
+  return all;
+}
+
 /**
  * Run all readiness checks. Returns { version, items, missingCount }.
  * ascApi(method, path) — read-only GETs only.
@@ -108,9 +127,10 @@ export async function runReadyCheck(ascApi, appId) {
   let listingDetail = 'version not found';
   const missing = [];
   if (versionId) {
-    // App info (name, subtitle, privacyPolicyUrl)
-    const aiRes = await ascApi('GET', `/v1/apps/${appId}/appInfos?limit=1`);
-    const appInfoId = aiRes.data?.[0]?.id;
+    // App info (name, subtitle, privacyPolicyUrl) — select the editable record
+    const aiRes = await ascApi('GET', `/v1/apps/${appId}/appInfos?limit=10&fields[appInfos]=appStoreState`);
+    const appInfoId = (aiRes.data ?? []).find((ai) => EDITABLE_STATES.includes(ai.attributes?.appStoreState))?.id
+      ?? aiRes.data?.[0]?.id;
     let aiLoc = {};
     if (appInfoId) {
       const aiLocRes = await ascApi('GET',
@@ -154,10 +174,8 @@ export async function runReadyCheck(ascApi, appId) {
   items.push(item('Review contact', reviewOk, reviewDetail));
 
   // --- 5. IAP review screenshots ---
-  const iapRes = await ascApi('GET',
-    `/v1/apps/${appId}/inAppPurchasesV2?limit=50` +
-    '&fields[inAppPurchases]=name,productId,state');
-  const iaps = iapRes.data ?? [];
+  const iaps = await getAllPages(ascApi,
+    `/v1/apps/${appId}/inAppPurchasesV2?limit=50&fields[inAppPurchases]=name,productId,state`);
   const iapsMissingShot = [];
   for (const iap of iaps) {
     const shotRes = await ascApi('GET',
