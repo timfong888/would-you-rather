@@ -40,7 +40,7 @@ function extractAssertions(yaml) {
   const patterns = [
     /(?:visible|tapOn):\s+"([^"]+)"/g,                       // "double-quoted"
     /(?:visible|tapOn):\s+'([^']+)'/g,                       // 'single-quoted'
-    /(?:visible|tapOn):[ \t]+([^\n"'][^\n]*?)(?:[ \t]*#.*)?$/mg, // unquoted scalar
+    /^[ \t]*(?:-[ \t]+)?(?:visible|tapOn):[ \t]+([^{\n"'][^\n]*?)(?:[ \t]*#.*)?$/mg, // unquoted scalar (anchored; excludes comments and inline mappings)
   ];
   for (const re of patterns) {
     let m;

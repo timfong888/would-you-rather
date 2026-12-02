@@ -133,6 +133,76 @@ test('preflight fails when assertion is a word-boundary truncated prefix', () =>
   }
 });
 
+test('preflight does not extract commented-out assertions', () => {
+  // A `# visible:` line is a YAML comment — Maestro ignores it.
+  // The preflight must not treat it as a live assertion (false failure).
+  const tmpDir = mkdtempSync(
+    join(process.cwd(), 'store', 'ios', 'screenshots', 'preflight-test-'),
+  );
+  try {
+    writeFileSync(
+      join(tmpDir, 'commented-assertion.yaml'),
+      [
+        'appId: com.timfong888.wouldyourather',
+        'name: Commented assertion test',
+        '---',
+        '# visible: xyzzy_stale_text_not_in_app_42',
+        '- extendedWaitUntil:',
+        '    visible: "Would You Rather?"',
+        '    timeout: 60000',
+      ].join('\n'),
+    );
+
+    const result = spawnSync(process.execPath, [SCRIPT], {
+      env: { ...process.env, MAESTRO_SCREENSHOTS_DIR: tmpDir },
+      encoding: 'utf8',
+    });
+
+    assert.strictEqual(
+      result.status,
+      0,
+      `preflight should pass when only commented assertion is stale — got:\n${result.stdout}\n${result.stderr}`,
+    );
+  } finally {
+    rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('preflight does not extract inline flow-mapping selectors as text assertions', () => {
+  // `- tapOn: { id: "confirm-button" }` is a Maestro ID-based tap — not a text assertion.
+  // The preflight must not extract `{ id: "confirm-button" }` and fail on it.
+  const tmpDir = mkdtempSync(
+    join(process.cwd(), 'store', 'ios', 'screenshots', 'preflight-test-'),
+  );
+  try {
+    writeFileSync(
+      join(tmpDir, 'inline-mapping.yaml'),
+      [
+        'appId: com.timfong888.wouldyourather',
+        'name: Inline mapping test',
+        '---',
+        '- extendedWaitUntil:',
+        '    visible: "Would You Rather?"',
+        '    timeout: 60000',
+        '- tapOn: { id: "confirm-button" }',
+      ].join('\n'),
+    );
+
+    const result = spawnSync(process.execPath, [SCRIPT], {
+      env: { ...process.env, MAESTRO_SCREENSHOTS_DIR: tmpDir },
+      encoding: 'utf8',
+    });
+
+    assert.strictEqual(
+      result.status,
+      0,
+      `preflight should pass when flow uses inline mapping tapOn — got:\n${result.stdout}\n${result.stderr}`,
+    );
+  } finally {
+    rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
 test('preflight passes wildcard selector matching JSX/computed text', () => {
   // "WOULD YOU RATHER.*" matches JSX text in app/game/[id].tsx:496.
   // The wildcard branch must fall back to corpus.includes() for text that is not
