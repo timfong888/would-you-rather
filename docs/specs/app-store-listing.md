@@ -507,3 +507,36 @@ The tradeoff is real: a 13+ app is not shown in the Kids category and is not ins
 - The final rating comes from Apple's questionnaire in the App Information page; Tim enters the answers (row 22).
 - **Decided: option 1, calculated rating, not Made for Kids** (Tim, 2026-11-25: "D3: keep 13+"). The age rating stays 13+. No Kids category band is selected.
 - The Family wording in the description (8.4) was accepted by Tim on 2026-11-25 ("D4: yes"). Screenshot 5 (8.3) still says Kids & Family and is unchanged.
+
+## 10. Category (decision 2026-12-02)
+
+**Decision:** primary `GAMES`, primary subcategory `GAMES_TRIVIA`, secondary `ENTERTAINMENT`.
+
+Set via `apple-categories.yml` / `asc-categories.mjs`. IDs committed in `store/ios/listing-final.json` `categories` section. Tim approves by setting `categories.approved: true`.
+
+### Rationale
+
+Competing "Would You Rather" apps in the App Store appear under **Games**, **Trivia**, **Family**, and **Word** — not Entertainment:
+
+| App | Primary | Subcategory |
+|---|---|---|
+| Would You Rather — Family | Games | Family |
+| Would You Rather? For Adults | Games | Trivia |
+| Would You Rather — Party Game | Games | Trivia / Word |
+| This or That (similar) | Games | Trivia |
+
+Games > Trivia maximises visibility alongside direct competitors and suits the game-loop mechanics (pick A or B, see how others voted). Entertainment is kept as secondary for discoverability via social and lifestyle search paths.
+
+**madeForKids stays false** — the app is 13+. The Kids Category band is explicitly excluded (`_draft.ageRating.madeForKids: false`).
+
+### How to verify category IDs before applying
+
+```bash
+# List all top-level iOS categories (confirms GAMES, ENTERTAINMENT exist)
+node scripts/asc-categories.mjs list
+
+# List GAMES subcategories (confirms GAMES_TRIVIA)
+node scripts/asc-categories.mjs list-subcategories --category GAMES
+```
+
+Or run `apple-categories.yml` with `action=list` / `action=list-subcategories` from the Actions tab after merging. These are read-only GET calls.
