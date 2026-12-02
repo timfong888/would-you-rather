@@ -7,7 +7,7 @@
  */
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, writeFileSync, rmSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 
@@ -235,5 +235,86 @@ test('preflight passes wildcard selector matching JSX/computed text', () => {
     );
   } finally {
     rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+// ---------------------------------------------------------------------------
+// Route validation: openLink question/category ID checks
+// ---------------------------------------------------------------------------
+
+function makeOpenLinkFlow(openLinkUrl: string): { dir: string } {
+  const dir = mkdtempSync(join(process.cwd(), 'store', 'ios', 'screenshots', 'route-test-'));
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(
+    join(dir, 'route-test.yaml'),
+    [
+      'appId: com.timfong888.wouldyourather',
+      'name: Route test',
+      '---',
+      '- launchApp:',
+      '    clearState: true',
+      `- openLink: "${openLinkUrl}"`,
+    ].join('\n'),
+  );
+  return { dir };
+}
+
+test('preflight passes for a valid question ID in openLink', () => {
+  const { dir } = makeOpenLinkFlow('would-you-rather:///game/hl-1?cat=high-life&idx=0');
+  try {
+    const r = spawnSync(process.execPath, [SCRIPT], {
+      env: { ...process.env, MAESTRO_SCREENSHOTS_DIR: dir },
+      encoding: 'utf8',
+    });
+    assert.strictEqual(r.status, 0, `should pass — output:\n${r.stdout}${r.stderr}`);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('preflight fails for a non-existent question ID in openLink', () => {
+  const { dir } = makeOpenLinkFlow('would-you-rather:///game/hl-9999?cat=high-life&idx=99');
+  try {
+    const r = spawnSync(process.execPath, [SCRIPT], {
+      env: { ...process.env, MAESTRO_SCREENSHOTS_DIR: dir },
+      encoding: 'utf8',
+    });
+    assert.ok(r.status !== 0, `should fail — output:\n${r.stdout}${r.stderr}`);
+    assert.ok(
+      (r.stdout + r.stderr).includes('hl-9999'),
+      `error should name the bad ID — output:\n${r.stdout}${r.stderr}`,
+    );
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('preflight passes for a valid category ID in openLink unlock', () => {
+  const { dir } = makeOpenLinkFlow('would-you-rather:///unlock/high-life');
+  try {
+    const r = spawnSync(process.execPath, [SCRIPT], {
+      env: { ...process.env, MAESTRO_SCREENSHOTS_DIR: dir },
+      encoding: 'utf8',
+    });
+    assert.strictEqual(r.status, 0, `should pass — output:\n${r.stdout}${r.stderr}`);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('preflight fails for an unknown route in openLink', () => {
+  const { dir } = makeOpenLinkFlow('would-you-rather:///gamee/hl-1');
+  try {
+    const r = spawnSync(process.execPath, [SCRIPT], {
+      env: { ...process.env, MAESTRO_SCREENSHOTS_DIR: dir },
+      encoding: 'utf8',
+    });
+    assert.ok(r.status !== 0, `should fail for unknown route — output:\n${r.stdout}${r.stderr}`);
+    assert.ok(
+      (r.stdout + r.stderr).includes('gamee'),
+      `error should name the bad route — output:\n${r.stdout}${r.stderr}`,
+    );
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
   }
 });

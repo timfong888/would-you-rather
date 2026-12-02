@@ -109,11 +109,64 @@ function existsInCorpus(text) {
   return false;
 }
 
+/** Extract openLink: target URLs from a Maestro YAML. */
+function extractOpenLinks(yaml) {
+  const out = [];
+  for (const m of yaml.matchAll(/openLink:\s+"([^"]+)"/g)) out.push(m[1]);
+  for (const m of yaml.matchAll(/openLink:\s+'([^']+)'/g)) out.push(m[1]);
+  return out;
+}
+
+/**
+ * Validate an openLink URL against known app routes and the question/category catalog.
+ * Returns true (OK) or false (failure, already logged).
+ *
+ * Catches routing bugs like a typo in a question ID ('hl-99' that doesn't exist)
+ * or a deep link to a route the app doesn't serve ('gamee/hl-1').
+ */
+function validateOpenLink(url, file) {
+  let path;
+  try {
+    path = new URL(url).pathname;
+  } catch {
+    return true; // not parseable as URL — skip route check
+  }
+  const segs = path.replace(/^\/+/, '').split('/');
+  const route = segs[0] || '';
+
+  const KNOWN_ROUTES = new Set(['game', 'categories', 'unlock', 'kids', 'results', 'complete', 'feed', 'settings', '']);
+  if (!KNOWN_ROUTES.has(route)) {
+    console.error(`FAIL ${file}: openLink uses unknown route "${route}" in "${url}"`);
+    return false;
+  }
+
+  if (route === 'game' && segs[1]) {
+    const qid = segs[1];
+    if (!corpus.includes(`id: '${qid}'`) && !corpus.includes(`id: "${qid}"`)) {
+      console.error(`FAIL ${file}: openLink game/${qid} — question ID not found in constants/questions.ts`);
+      return false;
+    }
+    console.log(`OK   ${file}: openLink game/${qid} (question ID verified)`);
+  }
+
+  if ((route === 'unlock' || route === 'categories') && segs[1]) {
+    const catId = segs[1];
+    if (!corpus.includes(`id: '${catId}'`) && !corpus.includes(`id: "${catId}"`)) {
+      console.error(`FAIL ${file}: openLink ${route}/${catId} — category ID not found in constants/questions.ts`);
+      return false;
+    }
+    console.log(`OK   ${file}: openLink ${route}/${catId} (category ID verified)`);
+  }
+
+  return true;
+}
+
 const files = readdirSync(FLOWS_DIR).filter(f => f.endsWith('.yaml')).sort();
 let failures = 0;
 
 for (const file of files) {
   const yaml = readFileSync(join(FLOWS_DIR, file), 'utf8');
+
   for (const text of extractAssertions(yaml)) {
     const ok = existsInCorpus(text);
     if (ok) {
@@ -123,6 +176,10 @@ for (const file of files) {
       console.error(`FAIL ${file}: assertion not found in app source: "${text}"`);
       failures++;
     }
+  }
+
+  for (const url of extractOpenLinks(yaml)) {
+    if (!validateOpenLink(url, file)) failures++;
   }
 }
 

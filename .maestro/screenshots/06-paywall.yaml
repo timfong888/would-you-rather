@@ -7,6 +7,9 @@
 #   a) Run from Xcode with store/ios/Screenshots.storekit set in the scheme, or
 #   b) Use a TestFlight build on an iPhone with a sandbox account.
 # See store/ios/storyboard.json shot 06-paywall note.
+#
+# Navigation: tap START PLAYING to prime the navigation stack, then deep-link
+# to the paywall.
 appId: com.timfong888.wouldyourather
 name: Screenshot 06 — paywall
 ---
@@ -16,6 +19,11 @@ name: Screenshot 06 — paywall
     visible: "Would You Rather?"
     timeout: 90000
 - waitForAnimationToEnd
+# Prime: navigate to any game screen so expo-router's navigator is fully initialised
+- tapOn: "START PLAYING"
+- extendedWaitUntil:
+    visible: "WOULD YOU RATHER..."
+    timeout: 30000
 - openLink: "would-you-rather:///unlock/high-life"
 - waitForAnimationToEnd
 - extendedWaitUntil:
