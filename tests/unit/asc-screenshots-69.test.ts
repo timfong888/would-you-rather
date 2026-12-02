@@ -193,3 +193,137 @@ test('apple-screenshots-69.yml uses apple-ops environment with actor guard', () 
   assert.ok(text.includes('secrets.ASC_PRIVATE_KEY'), 'must reference ASC_PRIVATE_KEY');
   assert.ok(!text.includes('/v1/reviewSubmissions'), 'must not reference /v1/reviewSubmissions API path');
 });
+
+// --- Replace mode and read-back tests ---
+
+// @ts-ignore ESM import
+import { readScreenshotSet, deleteAllScreenshots, pollUntilComplete } from '../../scripts/asc-screenshots-69.mjs';
+
+test('readScreenshotSet: calls GET with correct path and maps fields', async () => {
+  const calls: string[] = [];
+  const fakeApi = async (method: string, path: string) => {
+    calls.push(`${method} ${path}`);
+    return {
+      data: [{
+        id: 's1',
+        attributes: { fileName: '01-welcome.png', assetDeliveryState: { state: 'COMPLETE' }, sourceFileChecksum: 'abc123' },
+      }],
+    };
+  };
+  const shots = await readScreenshotSet(fakeApi, 'set42');
+  assert.equal(calls.length, 1);
+  assert.ok(calls[0].includes('/v1/appScreenshotSets/set42/appScreenshots'), `path: ${calls[0]}`);
+  assert.ok(calls[0].includes('fileName'), 'must request fileName field');
+  assert.ok(calls[0].includes('assetDeliveryState'), 'must request assetDeliveryState field');
+  assert.ok(calls[0].includes('sourceFileChecksum'), 'must request sourceFileChecksum field');
+  assert.equal(shots.length, 1);
+  assert.equal(shots[0].fileName, '01-welcome.png');
+  assert.equal(shots[0].state, 'COMPLETE');
+  assert.equal(shots[0].checksum, 'abc123');
+});
+
+test('deleteAllScreenshots: calls DELETE for each screenshot id', async () => {
+  const calls: { method: string; path: string }[] = [];
+  const fakeApi = async (method: string, path: string) => {
+    calls.push({ method, path });
+    if (method === 'GET') return {
+      data: [
+        { id: 's1', attributes: { fileName: 'a.png', assetDeliveryState: { state: 'COMPLETE' }, sourceFileChecksum: null } },
+        { id: 's2', attributes: { fileName: 'b.png', assetDeliveryState: { state: 'COMPLETE' }, sourceFileChecksum: null } },
+      ],
+    };
+    return null;
+  };
+  const count = await deleteAllScreenshots(fakeApi, 'set42');
+  assert.equal(count, 2);
+  const deletes = calls.filter((c) => c.method === 'DELETE');
+  assert.equal(deletes.length, 2);
+  assert.ok(deletes.some((c) => c.path.includes('/v1/appScreenshots/s1')));
+  assert.ok(deletes.some((c) => c.path.includes('/v1/appScreenshots/s2')));
+});
+
+test('deleteAllScreenshots: idempotent — empty set returns 0', async () => {
+  const fakeApi = async (method: string) => {
+    if (method === 'GET') return { data: [] };
+    return null;
+  };
+  const count = await deleteAllScreenshots(fakeApi, 'empty-set');
+  assert.equal(count, 0);
+});
+
+test('deleteAllScreenshots: 404 on DELETE is treated as already-deleted, not an error', async () => {
+  const fakeApi = async (method: string, path: string) => {
+    if (method === 'GET') return { data: [{ id: 's1', attributes: { fileName: 'shot.png', assetDeliveryState: { state: 'COMPLETE' }, sourceFileChecksum: 'abc' } }] };
+    if (method === 'DELETE') throw new Error(`DELETE ${path} → 404: not found`);
+    return null;
+  };
+  await assert.doesNotReject(() => deleteAllScreenshots(fakeApi, 'set1'), '404 must not throw');
+});
+
+test('dry-run with REPLACE=true still makes no API calls', () => {
+  const r = dryRunResult({ REPLACE: 'true' });
+  assert.equal(r.status, 0, `Script failed:\n${r.stderr}\n${r.stdout}`);
+  assert.ok(r.stdout.includes('DRY RUN'), 'must still print DRY RUN');
+});
+
+test('dry-run with REPLACE=true prints replace mode note', () => {
+  const r = dryRunResult({ REPLACE: 'true' });
+  assert.ok(r.stdout.includes('REPLACE'), `stdout must mention REPLACE; got: ${r.stdout}`);
+});
+
+test('readScreenshotSet: state is null (not [object Object]) when assetDeliveryState has no .state', async () => {
+  const fakeApi = async () => ({
+    data: [{
+      id: 's1',
+      attributes: { fileName: 'shot.png', assetDeliveryState: { errors: [], warnings: [] }, sourceFileChecksum: null },
+    }],
+  });
+  const shots = await readScreenshotSet(fakeApi, 'set1');
+  assert.equal(shots[0].state, null, `state must be null when .state is missing; got: ${shots[0].state}`);
+});
+
+test('pollUntilComplete: resolves when all uploaded ids reach COMPLETE', async () => {
+  const fakeApi = async () => ({
+    data: [
+      { id: 's1', attributes: { fileName: 'a.png', assetDeliveryState: { state: 'COMPLETE' }, sourceFileChecksum: 'x' } },
+      { id: 's2', attributes: { fileName: 'b.png', assetDeliveryState: { state: 'COMPLETE' }, sourceFileChecksum: 'y' } },
+    ],
+  });
+  await assert.doesNotReject(() => pollUntilComplete(fakeApi, 'set1', ['s1', 's2'], { pollMs: 1, timeoutMs: 1000 }));
+});
+
+test('pollUntilComplete: rejects when any screenshot reaches FAILED', async () => {
+  const fakeApi = async () => ({
+    data: [
+      { id: 's1', attributes: { fileName: 'a.png', assetDeliveryState: { state: 'FAILED' }, sourceFileChecksum: null } },
+    ],
+  });
+  await assert.rejects(
+    () => pollUntilComplete(fakeApi, 'set1', ['s1'], { pollMs: 1, timeoutMs: 1000 }),
+    /FAILED/,
+  );
+});
+
+test('pollUntilComplete: rejects with timeout error when COMPLETE not reached in time', async () => {
+  let call = 0;
+  const fakeApi = async () => {
+    call++;
+    return {
+      data: [{ id: 's1', attributes: { fileName: 'a.png', assetDeliveryState: { state: 'PROCESSING' }, sourceFileChecksum: null } }],
+    };
+  };
+  await assert.rejects(
+    () => pollUntilComplete(fakeApi, 'set1', ['s1'], { pollMs: 1, timeoutMs: 10 }),
+    /Timed out/,
+  );
+  assert.ok(call >= 1, 'must have made at least one API call');
+});
+
+test('apple-screenshots-69.yml: has replace input and passes REPLACE env var', () => {
+  const { readFileSync } = require('node:fs');
+  const text = readFileSync('.github/workflows/apple-screenshots-69.yml', 'utf8');
+  assert.ok(text.includes('replace:'), 'workflow must have replace input');
+  assert.ok(text.includes('REPLACE:'), 'workflow must pass REPLACE env var to script');
+  assert.ok(text.match(/default: false[\s\S]*?replace:/m) || text.match(/replace:[\s\S]*?default: false/m),
+    'replace must default to false');
+});
