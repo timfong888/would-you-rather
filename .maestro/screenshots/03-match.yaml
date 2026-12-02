@@ -19,11 +19,11 @@ name: Screenshot 03 — match result
 - openLink: "would-you-rather:///game/hl-1?cat=high-life&idx=0&f=2a3"
 - waitForAnimationToEnd
 - extendedWaitUntil:
-    visible: "Have a private yacht with a full crew"
+    visible: "Have a private yacht with a full crew.*"
     timeout: 60000
 # Arrived via share: one-tap confirm (no CONFIRM PREFERENCE button in this mode)
-- tapOn: "Have a private yacht with a full crew"
+- tapOn: "Have a private yacht with a full crew.*"
 - extendedWaitUntil:
-    visible: "You matched the person who sent this"
+    visible: ".*You matched.*"
     timeout: 15000
 - waitForAnimationToEnd

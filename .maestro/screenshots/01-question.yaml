@@ -13,8 +13,8 @@ name: Screenshot 01 — question screen
 - openLink: "would-you-rather:///game/hl-1?cat=high-life&idx=0"
 - waitForAnimationToEnd
 - extendedWaitUntil:
-    visible: "Have a private yacht with a full crew"
+    visible: "Have a private yacht with a full crew.*"
     timeout: 60000
 # Tap option A so it shows selected (highlighted) for the marketing shot
-- tapOn: "Have a private yacht with a full crew"
+- tapOn: "Have a private yacht with a full crew.*"
 - waitForAnimationToEnd

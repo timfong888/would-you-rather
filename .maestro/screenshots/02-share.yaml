@@ -13,9 +13,9 @@ name: Screenshot 02 — share screen
 - openLink: "would-you-rather:///game/hl-1?cat=high-life&idx=0"
 - waitForAnimationToEnd
 - extendedWaitUntil:
-    visible: "Have a private yacht with a full crew"
+    visible: "Have a private yacht with a full crew.*"
     timeout: 60000
-- tapOn: "Have a private yacht with a full crew"
+- tapOn: "Have a private yacht with a full crew.*"
 - extendedWaitUntil:
     visible: "CONFIRM PREFERENCE"
     timeout: 10000

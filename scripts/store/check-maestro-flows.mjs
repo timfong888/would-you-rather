@@ -44,15 +44,36 @@ function extractAssertions(yaml) {
 }
 
 /**
- * True if the assertion text appears in the corpus.
+ * True if the assertion text matches at least one rendered string in the corpus
+ * using Maestro's textMatches semantics: a selector without .* must match the
+ * whole element text; .* anywhere makes it a partial/prefix/suffix match.
+ *
  * Handles:
  *   pipe alternatives  "THE HIGH LIFE|High Life"  → split on | and check each
- *   trailing .*        "Have a private yacht.*"   → strip .* before searching
+ *   wildcard .*        "Have a private yacht.*"   → strip all .* before searching;
+ *                      treated as partial match — prefix need only appear anywhere.
+ *   exact selector     "CONFIRM PREFERENCE"       → must appear in corpus but must
+ *                      NOT continue into more word/comma content (guards against
+ *                      prefix-of-longer-string selectors that fail in Maestro).
  */
 function existsInCorpus(text) {
   for (const alt of text.split('|')) {
-    const plain = alt.replace(/\.\*$/, '').replace(/\\\./g, '.').trim();
-    if (plain.length > 0 && corpus.includes(plain)) return true;
+    const hasWildcard = alt.includes('.*');
+    const plain = alt.replace(/\.\*/g, '').replace(/\\\./g, '.').trim();
+    if (plain.length === 0) continue;
+
+    if (hasWildcard) {
+      // Partial match: core text just needs to appear somewhere in the corpus.
+      if (corpus.includes(plain)) return true;
+    } else {
+      // Exact match: verify the selector is not merely a prefix of a longer corpus string.
+      // Scan every occurrence; pass if at least one is NOT followed by word/comma content.
+      let pos = -1;
+      while ((pos = corpus.indexOf(plain, pos + 1)) !== -1) {
+        const next = corpus[pos + plain.length];
+        if (!next || !/[a-zA-Z0-9, ]/.test(next)) return true;
+      }
+    }
   }
   return false;
 }

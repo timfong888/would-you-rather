@@ -10,6 +10,7 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { mkdtempSync, writeFileSync, rmSync, copyFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
+import { tmpdir } from 'node:os';
 import { test, describe } from 'node:test';
 
 const SCRIPT = join(process.cwd(), 'scripts/store/check-maestro-flows.mjs');
@@ -26,7 +27,7 @@ function runPreflight(dir: string) {
 
 /** Create a temp dir with a single YAML flow containing a given visible assertion. */
 function makeTempFlow(visibleText: string): string {
-  const dir = mkdtempSync(join(process.cwd(), 'store', 'ios', 'screenshots', 'preflight-test-'));
+  const dir = mkdtempSync(join(tmpdir(), 'maestro-preflight-test-'));
   writeFileSync(
     join(dir, 'test-flow.yaml'),
     [
@@ -80,9 +81,7 @@ describe('individual flows pass the preflight check', () => {
 
   for (const flowFile of flows) {
     test(`${flowFile}`, () => {
-      const dir = mkdtempSync(
-        join(process.cwd(), 'store', 'ios', 'screenshots', 'preflight-test-'),
-      );
+      const dir = mkdtempSync(join(tmpdir(), 'maestro-preflight-test-'));
       try {
         copyFileSync(join(FLOWS_DIR, flowFile), join(dir, flowFile));
         const { status, output } = runPreflight(dir);
@@ -117,8 +116,8 @@ describe('stale assertion detection', () => {
     });
   });
 
-  test('correct option text passes: "Have a private yacht with a full crew"', () => {
-    withTempFlow('Have a private yacht with a full crew', ({ status, output }) => {
+  test('correct option text passes: "Have a private yacht with a full crew.*"', () => {
+    withTempFlow('Have a private yacht with a full crew.*', ({ status, output }) => {
       assert.strictEqual(status, 0, `should pass — output:\n${output}`);
     });
   });
