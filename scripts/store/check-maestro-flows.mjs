@@ -36,23 +36,71 @@ const corpus = CORPUS_PATHS
 /** Pull every visible:/tapOn: string out of a Maestro YAML. */
 function extractAssertions(yaml) {
   const out = [];
-  for (const re of [/visible:\s+"([^"]+)"/g, /tapOn:\s+"([^"]+)"/g]) {
+  // Handle double-quoted, single-quoted, and unquoted scalar values.
+  const patterns = [
+    /(?:visible|tapOn):\s+"([^"]+)"/g,                       // "double-quoted"
+    /(?:visible|tapOn):\s+'([^']+)'/g,                       // 'single-quoted'
+    /(?:visible|tapOn):\s+([^\n"'][^\n]*?)(?:\s*#.*)?$/mg,   // unquoted scalar
+  ];
+  for (const re of patterns) {
     let m;
-    while ((m = re.exec(yaml)) !== null) out.push(m[1]);
+    while ((m = re.exec(yaml)) !== null) {
+      const v = m[1].trim();
+      if (v) out.push(v);
+    }
   }
   return [...new Set(out)]; // deduplicate
 }
 
 /**
- * True if the assertion text appears in the corpus.
+ * Build a set of every quoted string literal found in the corpus source files.
+ * Used for exact-match checks (Maestro full-match semantics).
+ */
+function buildCorpusStringSet() {
+  const strings = new Set();
+  for (const p of CORPUS_PATHS) {
+    let src;
+    try { src = readFileSync(join(ROOT, p), 'utf8'); } catch { continue; }
+    // Extract double-quoted string contents (single-line only — no cross-line spans)
+    for (const m of src.matchAll(/"([^"\\\n]{3,}(?:\\.[^"\\\n]*)*)"/g)) strings.add(m[1]);
+    // Extract single-quoted string contents (single-line only)
+    for (const m of src.matchAll(/'([^'\\\n]{3,}(?:\\.[^'\\\n]*)*)'/g)) strings.add(m[1]);
+  }
+  return strings;
+}
+
+const corpusStringSet = buildCorpusStringSet();
+
+/**
+ * True if the assertion text will match a string in the corpus under Maestro's
+ * full-match regex semantics.
  * Handles:
  *   pipe alternatives  "THE HIGH LIFE|High Life"  → split on | and check each
- *   trailing .*        "Have a private yacht.*"   → strip .* before searching
+ *   trailing .*        "Have a private yacht.*"   → prefix match against corpus strings
+ *   exact selector     "Have a private yacht…"    → must NOT be a truncated prefix of a
+ *                                                   longer corpus string; must appear in corpus
  */
 function existsInCorpus(text) {
   for (const alt of text.split('|')) {
+    const hasWildcard = /\.\*$/.test(alt);
     const plain = alt.replace(/\.\*$/, '').replace(/\\\./g, '.').trim();
-    if (plain.length > 0 && corpus.includes(plain)) return true;
+    if (plain.length === 0) continue;
+
+    if (hasWildcard) {
+      // With wildcard: Maestro prefix-matches; a corpus string must start with plain.
+      if ([...corpusStringSet].some(s => s.startsWith(plain))) return true;
+    } else {
+      // Without wildcard: Maestro requires a full match.
+      // If plain is only a truncated prefix of a longer corpus string (e.g. the corpus
+      // has "plain, more text"), the selector cannot full-match — skip this alternative.
+      const isTruncatedPrefix = [...corpusStringSet].some(
+        s => s.startsWith(plain) && s.length > plain.length && /[^'")\s]/.test(s[plain.length]),
+      );
+      if (isTruncatedPrefix) continue; // try next pipe alternative
+      // Accept if plain appears anywhere in the corpus (handles JSX text nodes and
+      // computed values like label.toUpperCase() that are not string literals).
+      if (corpus.includes(plain)) return true;
+    }
   }
   return false;
 }

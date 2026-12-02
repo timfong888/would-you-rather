@@ -59,3 +59,42 @@ test('preflight fails and names the missing text when a flow asserts a stale str
     rmSync(tmpDir, { recursive: true, force: true });
   }
 });
+
+test('preflight fails when an assertion is a truncated prefix of a valid corpus string', () => {
+  // "Have a private yacht with a full crew" is a prefix of the real optionA text
+  // "Have a private yacht with a full crew, available to you for life".
+  // Without a trailing .* Maestro requires a full match — this prefix must fail preflight.
+  const tmpDir = mkdtempSync(
+    join(process.cwd(), 'store', 'ios', 'screenshots', 'preflight-test-'),
+  );
+  try {
+    writeFileSync(
+      join(tmpDir, 'truncated-prefix.yaml'),
+      [
+        'appId: com.timfong888.wouldyourather',
+        'name: Truncated prefix test',
+        '---',
+        '- extendedWaitUntil:',
+        '    visible: "Have a private yacht with a full crew"',
+        '    timeout: 60000',
+      ].join('\n'),
+    );
+
+    const result = spawnSync(process.execPath, [SCRIPT], {
+      env: { ...process.env, MAESTRO_SCREENSHOTS_DIR: tmpDir },
+      encoding: 'utf8',
+    });
+
+    assert.ok(
+      result.status !== 0,
+      `preflight should fail for truncated prefix selector — stdout:\n${result.stdout}\nstderr:\n${result.stderr}`,
+    );
+    const output = result.stdout + result.stderr;
+    assert.ok(
+      output.includes('Have a private yacht with a full crew'),
+      `error output should name the failing selector — got:\n${output}`,
+    );
+  } finally {
+    rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
