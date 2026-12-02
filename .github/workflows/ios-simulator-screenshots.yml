@@ -76,22 +76,35 @@ jobs:
 
       - name: Download cached .app (reuse_app_artifact)
         if: inputs.reuse_app_artifact != ''
-        uses: actions/download-artifact@fa0a91b85d4f404e444306234b6b2a7f4e09b494 # v4.1.8
+        uses: actions/download-artifact@fa0a91b85d4f404e444e00e005971372dc801d16 # v4.1.8
         with:
           name: simulator-app
           run-id: ${{ inputs.reuse_app_artifact }}
-          path: build/Build/Products/Release-iphonesimulator/
+          github-token: ${{ github.token }}
+          path: .
 
-      - name: Set APP_PATH from cached artifact
+      - name: Extract cached .app and set APP_PATH
         if: inputs.reuse_app_artifact != ''
+        env:
+          REUSE_RUN_ID: ${{ inputs.reuse_app_artifact }}
+          CURRENT_SHA: ${{ github.sha }}
         run: |
+          mkdir -p build/Build/Products/Release-iphonesimulator
+          tar -xzf simulator-app.tar.gz -C build/Build/Products/Release-iphonesimulator/
+          if [ -f build/Build/Products/Release-iphonesimulator/COMMIT_SHA ]; then
+            ARTIFACT_SHA=$(cat build/Build/Products/Release-iphonesimulator/COMMIT_SHA)
+            if [ "$ARTIFACT_SHA" != "$CURRENT_SHA" ]; then
+              echo "WARNING: reused .app was built at $ARTIFACT_SHA; current dispatch is $CURRENT_SHA. The binary and native code reflect the older commit."
+            else
+              echo "Commit SHA matches: $ARTIFACT_SHA"
+            fi
+          fi
           APP=$(find build/Build/Products/Release-iphonesimulator -maxdepth 1 -name '*.app' | head -1)
-          test -d "$APP" || { echo "ERROR: no .app in cached artifact from run ${{ inputs.reuse_app_artifact }}"; exit 1; }
+          test -d "$APP" || { echo "ERROR: no .app in cached artifact from run $REUSE_RUN_ID"; exit 1; }
           echo "APP_PATH=$PWD/$APP" >> "$GITHUB_ENV"
-          echo "Reusing .app from run ${{ inputs.reuse_app_artifact }}: $APP"
+          echo "Reusing .app from run $REUSE_RUN_ID: $APP"
 
       - name: Install JS dependencies
-        if: inputs.reuse_app_artifact == ''
         run: npm ci --no-audit --no-fund
 
       - name: Generate native iOS project (expo prebuild)
@@ -122,12 +135,19 @@ jobs:
           test -d "$APP" || { echo "no .app produced"; exit 1; }
           echo "APP_PATH=$PWD/$APP" >> "$GITHUB_ENV"
 
+      - name: Archive .app preserving Unix permissions
+        if: inputs.reuse_app_artifact == ''
+        run: |
+          APP=$(find build/Build/Products/Release-iphonesimulator -maxdepth 1 -name '*.app' | head -1)
+          echo "${{ github.sha }}" > build/Build/Products/Release-iphonesimulator/COMMIT_SHA
+          tar -czf simulator-app.tar.gz -C "$(dirname "$APP")" "$(basename "$APP")" COMMIT_SHA
+
       - name: Save .app artifact for future reruns
         if: inputs.reuse_app_artifact == ''
         uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5.0.0
         with:
           name: simulator-app
-          path: build/Build/Products/Release-iphonesimulator/*.app
+          path: simulator-app.tar.gz
           if-no-files-found: error
           retention-days: 7
 
@@ -284,7 +304,7 @@ jobs:
           fetch-depth: 1
 
       - name: Download composed screenshots
-        uses: actions/download-artifact@fa0a91b85d4f404e444306234b6b2a7f4e09b494 # v4.1.8
+        uses: actions/download-artifact@fa0a91b85d4f404e444e00e005971372dc801d16 # v4.1.8
         with:
           name: composed-screenshots-iphone-6.9
           path: composed-pngs/
