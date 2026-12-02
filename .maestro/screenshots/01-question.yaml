@@ -14,7 +14,7 @@ name: Screenshot 01 — question screen
 - waitForAnimationToEnd
 - extendedWaitUntil:
     visible: "Have a private yacht.*"
-    timeout: 30000
+    timeout: 60000
 # Tap option A so it shows selected (highlighted) for the marketing shot
 - tapOn: "Have a private yacht.*"
 - waitForAnimationToEnd

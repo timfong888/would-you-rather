@@ -20,5 +20,5 @@ name: Screenshot 06 — paywall
 - waitForAnimationToEnd
 - extendedWaitUntil:
     visible: "MORE DILEMMAS|Unlock|UNLOCK"
-    timeout: 30000
+    timeout: 60000
 - waitForAnimationToEnd
