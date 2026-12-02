@@ -201,13 +201,21 @@ function validateOpenLink(url, file) {
     console.log(`OK   ${file}: openLink ${route}/${qid} (question ID verified)`);
   }
 
-  if ((route === 'unlock' || route === 'categories') && segs[1]) {
-    const catId = segs[1];
-    if (!idSets.categoryIds.has(catId)) {
-      console.error(`FAIL ${file}: openLink ${route}/${catId} — category ID not found in constants/questions.ts`);
-      return false;
+  if (route === 'unlock' || route === 'categories') {
+    if (segs[1]) {
+      // A category ID was supplied — validate it and reject surplus segments.
+      if (segs.length > 2) {
+        console.error(`FAIL ${file}: openLink ${route}/${segs[1]} has unexpected extra path segments in "${url}"`);
+        return false;
+      }
+      const catId = segs[1];
+      if (!idSets.categoryIds.has(catId)) {
+        console.error(`FAIL ${file}: openLink ${route}/${catId} — category ID not found in constants/questions.ts`);
+        return false;
+      }
+      console.log(`OK   ${file}: openLink ${route}/${catId} (category ID verified)`);
     }
-    console.log(`OK   ${file}: openLink ${route}/${catId} (category ID verified)`);
+    // categories with no ID is valid (index screen); unlock with no ID is also treated as valid here.
   }
 
   return true;
