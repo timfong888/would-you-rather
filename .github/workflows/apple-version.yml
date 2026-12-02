@@ -1,0 +1,75 @@
+name: Apple version (build selection)
+
+# Manual only. Selects a build on the editable iOS App Store version
+# (PATCH appStoreVersions/{id}/relationships/build) so the App Store icon
+# comes from the right build. DRY RUN by default; set apply=true to write.
+# Never submits for review, releases, or changes pricing.
+# Also supports action=versions for a read-only build/icon read-back.
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: What to do
+        type: choice
+        required: true
+        default: versions
+        options:
+          - versions
+          - set-build
+      app_id:
+        description: ASC app id (Apple ID of the app)
+        type: string
+        required: true
+        default: '6836653723'
+      build_id:
+        description: Numeric build id to select (required for set-build)
+        type: string
+        required: false
+        default: ''
+      apply:
+        description: Write to App Store Connect (leave off for a dry run)
+        type: boolean
+        required: true
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    # Key-holding job: runs only from main (GitHub environment branch rule, #246).
+    if: github.actor == 'timfong888'
+    environment: apple-ops
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 20
+      - name: Run version action
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}
+        run: |
+          ACTION="${{ inputs.action }}"
+          APP_ID="${{ inputs.app_id }}"
+          BUILD_ID="${{ inputs.build_id }}"
+          APPLY="${{ inputs.apply }}"
+
+          if [ "$ACTION" = "versions" ]; then
+            node scripts/asc-version.mjs versions --app "$APP_ID"
+          elif [ "$ACTION" = "set-build" ]; then
+            if [ -z "$BUILD_ID" ]; then
+              echo "build_id input is required for set-build" >&2
+              exit 2
+            fi
+            if [ "$APPLY" = "true" ]; then
+              node scripts/asc-version.mjs set-build --app "$APP_ID" --build "$BUILD_ID" --apply
+            else
+              node scripts/asc-version.mjs set-build --app "$APP_ID" --build "$BUILD_ID"
+            fi
+          fi
