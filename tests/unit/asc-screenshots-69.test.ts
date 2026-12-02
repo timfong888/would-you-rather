@@ -251,6 +251,15 @@ test('deleteAllScreenshots: idempotent — empty set returns 0', async () => {
   assert.equal(count, 0);
 });
 
+test('deleteAllScreenshots: 404 on DELETE is treated as already-deleted, not an error', async () => {
+  const fakeApi = async (method: string, path: string) => {
+    if (method === 'GET') return { data: [{ id: 's1', attributes: { fileName: 'shot.png', assetDeliveryState: { state: 'COMPLETE' }, sourceFileChecksum: 'abc' } }] };
+    if (method === 'DELETE') throw new Error(`DELETE ${path} → 404: not found`);
+    return null;
+  };
+  await assert.doesNotReject(() => deleteAllScreenshots(fakeApi, 'set1'), '404 must not throw');
+});
+
 test('dry-run with REPLACE=true still makes no API calls', () => {
   const r = dryRunResult({ REPLACE: 'true' });
   assert.equal(r.status, 0, `Script failed:\n${r.stderr}\n${r.stdout}`);

@@ -80,11 +80,17 @@ export async function readScreenshotSet(ascApiFunc, setId) {
   }));
 }
 
-/** Delete every screenshot in a set (REPLACE mode). Idempotent: 404 is not an error. */
+/** Delete every screenshot in a set (REPLACE mode). Idempotent: 404 is treated as already-deleted. */
 export async function deleteAllScreenshots(ascApiFunc, setId) {
   const shots = await readScreenshotSet(ascApiFunc, setId);
   for (const s of shots) {
-    await ascApiFunc('DELETE', `/v1/appScreenshots/${s.id}`);
+    try {
+      await ascApiFunc('DELETE', `/v1/appScreenshots/${s.id}`);
+    } catch (e) {
+      if (!/→ 404/.test(String(e.message))) throw e;
+      console.log(`  already deleted: ${s.id}`);
+      continue;
+    }
     console.log(`  deleted: ${s.id} (${s.fileName ?? 'unknown'})`);
   }
   return shots.length;
