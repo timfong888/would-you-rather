@@ -5,7 +5,8 @@
 //
 // Flow (reserve → upload → MD5 commit, per file):
 //   1. GET /v1/apps/{id}/appStoreVersions  → find the editable iOS version
-//   2. GET /v1/appStoreVersions/{id}/appScreenshotSets  → find or create APP_IPHONE_69 set
+//   2a. GET /v1/appStoreVersions/{id}/appStoreVersionLocalizations  → find en-US localization
+//   2b. GET /v1/appStoreVersionLocalizations/{id}/appScreenshotSets → find or create APP_IPHONE_69 set
 //   3. For each PNG in store/ios/screenshots/iphone-6.9/:
 //      a. POST /v1/appScreenshots  → reserve slot
 //      b. PUT <uploadUrl>          → transfer bytes with per-part MD5
@@ -20,6 +21,7 @@ import { fileURLToPath } from 'node:url';
 
 const SCREENSHOT_DIR = 'store/ios/screenshots/iphone-6.9';
 const DISPLAY_TYPE = 'APP_IPHONE_69';
+const LOCALE = 'en-US';
 const EXPECTED_WIDTH = 1320;
 const EXPECTED_HEIGHT = 2868;
 
@@ -120,6 +122,37 @@ export async function pollUntilComplete(ascApiFunc, setId, uploadedIds, { pollMs
   }
 }
 
+/**
+ * Find or create the APP_IPHONE_69 screenshot set via the en-US version localization.
+ * Screenshot sets live under appStoreVersionLocalizations, not directly on the version;
+ * GET /v1/appStoreVersions/{id}/appScreenshotSets returns 404 PATH_ERROR.
+ * Returns { setId, created } where created=true means a new set was just made.
+ */
+export async function findOrCreateScreenshotSet(ascApiFunc, versionId) {
+  const locRes = await ascApiFunc('GET',
+    `/v1/appStoreVersions/${versionId}/appStoreVersionLocalizations` +
+    `?filter[locale]=${LOCALE}&fields[appStoreVersionLocalizations]=locale`);
+  const locId = locRes.data?.[0]?.id;
+  if (!locId) throw new Error(`No ${LOCALE} localization found for version ${versionId}`);
+
+  const setRes = await ascApiFunc('GET',
+    `/v1/appStoreVersionLocalizations/${locId}/appScreenshotSets` +
+    `?filter[screenshotDisplayType]=${DISPLAY_TYPE}`);
+  const existing = setRes.data?.[0]?.id;
+  if (existing) return { setId: existing, created: false };
+
+  const result = await ascApiFunc('POST', '/v1/appScreenshotSets', {
+    data: {
+      type: 'appScreenshotSets',
+      attributes: { screenshotDisplayType: DISPLAY_TYPE },
+      relationships: { appStoreVersionLocalization: { data: { type: 'appStoreVersionLocalizations', id: locId } } },
+    },
+  });
+  const setId = result.data?.id;
+  if (!setId) throw new Error('Failed to create appScreenshotSet');
+  return { setId, created: true };
+}
+
 async function run() {
   const {
     ASC_KEY_ID: keyId,
@@ -196,19 +229,9 @@ async function run() {
   if (!ver) throw new Error(`No editable iOS version found for app ${appId}. States found: ${versions.map(v => v.attributes?.appStoreState).join(', ')}`);
   console.log(`  version id: ${ver.id}  state: ${ver.attributes?.appStoreState}`);
 
-  console.log('Step 2: Finding or creating APP_IPHONE_69 screenshot set…');
-  const setRes = await ascApi('GET', `/v1/appStoreVersions/${ver.id}/appScreenshotSets?filter[screenshotDisplayType]=${DISPLAY_TYPE}`, undefined, token);
-  let setId = setRes.data?.[0]?.id;
-  if (!setId) {
-    const created = await ascApi('POST', '/v1/appScreenshotSets', {
-      data: {
-        type: 'appScreenshotSets',
-        attributes: { screenshotDisplayType: DISPLAY_TYPE },
-        relationships: { appStoreVersion: { data: { type: 'appStoreVersions', id: ver.id } } },
-      },
-    }, token);
-    setId = created.data?.id;
-    if (!setId) throw new Error('Failed to create appScreenshotSet');
+  console.log('Step 2: Finding or creating APP_IPHONE_69 screenshot set via en-US localization…');
+  const { setId, created: setCreated } = await findOrCreateScreenshotSet((m, p, b) => ascApi(m, p, b, token), ver.id);
+  if (setCreated) {
     console.log(`  created set id: ${setId}`);
   } else {
     console.log(`  found set id: ${setId}`);
