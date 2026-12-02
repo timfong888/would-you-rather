@@ -59,3 +59,181 @@ test('preflight fails and names the missing text when a flow asserts a stale str
     rmSync(tmpDir, { recursive: true, force: true });
   }
 });
+
+test('preflight fails when an assertion is a truncated prefix of a valid corpus string', () => {
+  // "Have a private yacht with a full crew" is a prefix of the real optionA text
+  // "Have a private yacht with a full crew, available to you for life".
+  // Without a trailing .* Maestro requires a full match — this prefix must fail preflight.
+  const tmpDir = mkdtempSync(
+    join(process.cwd(), 'store', 'ios', 'screenshots', 'preflight-test-'),
+  );
+  try {
+    writeFileSync(
+      join(tmpDir, 'truncated-prefix.yaml'),
+      [
+        'appId: com.timfong888.wouldyourather',
+        'name: Truncated prefix test',
+        '---',
+        '- extendedWaitUntil:',
+        '    visible: "Have a private yacht with a full crew"',
+        '    timeout: 60000',
+      ].join('\n'),
+    );
+
+    const result = spawnSync(process.execPath, [SCRIPT], {
+      env: { ...process.env, MAESTRO_SCREENSHOTS_DIR: tmpDir },
+      encoding: 'utf8',
+    });
+
+    assert.ok(
+      result.status !== 0,
+      `preflight should fail for truncated prefix selector — stdout:\n${result.stdout}\nstderr:\n${result.stderr}`,
+    );
+    const output = result.stdout + result.stderr;
+    assert.ok(
+      output.includes('Have a private yacht with a full crew'),
+      `error output should name the failing selector — got:\n${output}`,
+    );
+  } finally {
+    rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('preflight fails when assertion is a word-boundary truncated prefix', () => {
+  // "Have a private yacht" ends at a word boundary (space before "with").
+  // The old isTruncatedPrefix guard tested /[^'")\s]/ at the split point, so it
+  // let space-terminated prefixes through. This case must also fail preflight.
+  const tmpDir = mkdtempSync(
+    join(process.cwd(), 'store', 'ios', 'screenshots', 'preflight-test-'),
+  );
+  try {
+    writeFileSync(
+      join(tmpDir, 'word-boundary-prefix.yaml'),
+      [
+        'appId: com.timfong888.wouldyourather',
+        'name: Word-boundary truncation test',
+        '---',
+        '- extendedWaitUntil:',
+        '    visible: "Have a private yacht"',
+        '    timeout: 60000',
+      ].join('\n'),
+    );
+
+    const result = spawnSync(process.execPath, [SCRIPT], {
+      env: { ...process.env, MAESTRO_SCREENSHOTS_DIR: tmpDir },
+      encoding: 'utf8',
+    });
+
+    assert.ok(
+      result.status !== 0,
+      `preflight should fail for word-boundary truncated prefix — stdout:\n${result.stdout}\nstderr:\n${result.stderr}`,
+    );
+  } finally {
+    rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('preflight does not extract commented-out assertions', () => {
+  // A `# visible:` line is a YAML comment — Maestro ignores it.
+  // The preflight must not treat it as a live assertion (false failure).
+  const tmpDir = mkdtempSync(
+    join(process.cwd(), 'store', 'ios', 'screenshots', 'preflight-test-'),
+  );
+  try {
+    writeFileSync(
+      join(tmpDir, 'commented-assertion.yaml'),
+      [
+        'appId: com.timfong888.wouldyourather',
+        'name: Commented assertion test',
+        '---',
+        '# visible: xyzzy_stale_text_not_in_app_42',
+        '- extendedWaitUntil:',
+        '    visible: "Would You Rather?"',
+        '    timeout: 60000',
+      ].join('\n'),
+    );
+
+    const result = spawnSync(process.execPath, [SCRIPT], {
+      env: { ...process.env, MAESTRO_SCREENSHOTS_DIR: tmpDir },
+      encoding: 'utf8',
+    });
+
+    assert.strictEqual(
+      result.status,
+      0,
+      `preflight should pass when only commented assertion is stale — got:\n${result.stdout}\n${result.stderr}`,
+    );
+  } finally {
+    rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('preflight does not extract inline flow-mapping selectors as text assertions', () => {
+  // `- tapOn: { id: "confirm-button" }` is a Maestro ID-based tap — not a text assertion.
+  // The preflight must not extract `{ id: "confirm-button" }` and fail on it.
+  const tmpDir = mkdtempSync(
+    join(process.cwd(), 'store', 'ios', 'screenshots', 'preflight-test-'),
+  );
+  try {
+    writeFileSync(
+      join(tmpDir, 'inline-mapping.yaml'),
+      [
+        'appId: com.timfong888.wouldyourather',
+        'name: Inline mapping test',
+        '---',
+        '- extendedWaitUntil:',
+        '    visible: "Would You Rather?"',
+        '    timeout: 60000',
+        '- tapOn: { id: "confirm-button" }',
+      ].join('\n'),
+    );
+
+    const result = spawnSync(process.execPath, [SCRIPT], {
+      env: { ...process.env, MAESTRO_SCREENSHOTS_DIR: tmpDir },
+      encoding: 'utf8',
+    });
+
+    assert.strictEqual(
+      result.status,
+      0,
+      `preflight should pass when flow uses inline mapping tapOn — got:\n${result.stdout}\n${result.stderr}`,
+    );
+  } finally {
+    rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('preflight passes wildcard selector matching JSX/computed text', () => {
+  // "WOULD YOU RATHER.*" matches JSX text in app/game/[id].tsx:496.
+  // The wildcard branch must fall back to corpus.includes() for text that is not
+  // a string literal in corpusStringSet (it is rendered via JSX, not a quoted const).
+  const tmpDir = mkdtempSync(
+    join(process.cwd(), 'store', 'ios', 'screenshots', 'preflight-test-'),
+  );
+  try {
+    writeFileSync(
+      join(tmpDir, 'wildcard-jsx.yaml'),
+      [
+        'appId: com.timfong888.wouldyourather',
+        'name: Wildcard JSX test',
+        '---',
+        '- extendedWaitUntil:',
+        '    visible: "WOULD YOU RATHER.*"',
+        '    timeout: 60000',
+      ].join('\n'),
+    );
+
+    const result = spawnSync(process.execPath, [SCRIPT], {
+      env: { ...process.env, MAESTRO_SCREENSHOTS_DIR: tmpDir },
+      encoding: 'utf8',
+    });
+
+    assert.strictEqual(
+      result.status,
+      0,
+      `preflight should pass wildcard JSX selector — stdout:\n${result.stdout}\nstderr:\n${result.stderr}`,
+    );
+  } finally {
+    rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
