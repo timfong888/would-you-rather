@@ -523,3 +523,39 @@ test('preflight fails for categories route with extra path segments', () => {
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('preflight fails for unlock route with empty category ID and extra path segment', () => {
+  // unlock//typo produces segs ['unlock','','typo']; the empty slot must not let the length check be bypassed
+  const { dir } = makeOpenLinkFlow('would-you-rather:///unlock//typo');
+  try {
+    const r = spawnSync(process.execPath, [SCRIPT], {
+      env: { ...process.env, MAESTRO_SCREENSHOTS_DIR: dir },
+      encoding: 'utf8',
+    });
+    assert.ok(r.status !== 0, `should fail — output:\n${r.stdout}${r.stderr}`);
+    assert.ok(
+      (r.stdout + r.stderr).includes('extra path segments'),
+      `error should mention extra segments — output:\n${r.stdout}${r.stderr}`,
+    );
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('preflight fails for categories route with empty category ID and extra path segment', () => {
+  // categories//typo produces segs ['categories','','typo']; must fail even with an empty middle slot
+  const { dir } = makeOpenLinkFlow('would-you-rather:///categories//typo');
+  try {
+    const r = spawnSync(process.execPath, [SCRIPT], {
+      env: { ...process.env, MAESTRO_SCREENSHOTS_DIR: dir },
+      encoding: 'utf8',
+    });
+    assert.ok(r.status !== 0, `should fail — output:\n${r.stdout}${r.stderr}`);
+    assert.ok(
+      (r.stdout + r.stderr).includes('extra path segments'),
+      `error should mention extra segments — output:\n${r.stdout}${r.stderr}`,
+    );
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
