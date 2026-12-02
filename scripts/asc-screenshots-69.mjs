@@ -75,7 +75,7 @@ export async function readScreenshotSet(ascApiFunc, setId) {
   return (res.data ?? []).map((s) => ({
     id: s.id,
     fileName: s.attributes?.fileName ?? null,
-    state: s.attributes?.assetDeliveryState?.state ?? s.attributes?.assetDeliveryState ?? null,
+    state: s.attributes?.assetDeliveryState?.state ?? null,
     checksum: s.attributes?.sourceFileChecksum ?? null,
   }));
 }
@@ -94,6 +94,30 @@ export async function deleteAllScreenshots(ascApiFunc, setId) {
     console.log(`  deleted: ${s.id} (${s.fileName ?? 'unknown'})`);
   }
   return shots.length;
+}
+
+/** Poll uploaded screenshots by id until all reach COMPLETE, any reach FAILED, or timeout. */
+export async function pollUntilComplete(ascApiFunc, setId, uploadedIds, { pollMs = 5000, timeoutMs = 120000 } = {}) {
+  const deadline = Date.now() + timeoutMs;
+  const remaining = new Set(uploadedIds);
+  while (remaining.size > 0) {
+    const shots = await readScreenshotSet(ascApiFunc, setId);
+    for (const s of shots) {
+      if (!remaining.has(s.id)) continue;
+      if (s.state === 'COMPLETE') {
+        console.log(`  ${s.fileName ?? s.id}  COMPLETE  checksum:${s.checksum ?? '(none)'}`);
+        remaining.delete(s.id);
+      } else if (s.state === 'FAILED') {
+        throw new Error(`Screenshot ${s.fileName ?? s.id} (${s.id}) reached FAILED state.`);
+      }
+    }
+    if (remaining.size > 0) {
+      if (Date.now() >= deadline) {
+        throw new Error(`Timed out waiting for ${remaining.size} screenshot(s) to reach COMPLETE: ${[...remaining].join(', ')}`);
+      }
+      await new Promise(r => setTimeout(r, pollMs));
+    }
+  }
 }
 
 async function run() {
@@ -245,11 +269,10 @@ async function run() {
     console.log(`  ${u.file}  ${u.bytes} bytes  id:${u.screenshotId}`);
   }
 
-  console.log('\nRead-back:');
-  const shots = await readScreenshotSet((m, p, b) => ascApi(m, p, b, token), setId);
-  for (const s of shots) {
-    console.log(`  ${s.fileName ?? s.id}  state:${s.state ?? '(unknown)'}  checksum:${s.checksum ?? '(pending)'}`);
-  }
+  console.log('\nRead-back (polling until COMPLETE)…');
+  const uploadedIds = uploaded.map(u => u.screenshotId);
+  await pollUntilComplete((m, p, b) => ascApi(m, p, b, token), setId, uploadedIds);
+  console.log(`\nAll ${uploadedIds.length} screenshots confirmed COMPLETE.`);
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

@@ -197,7 +197,7 @@ test('apple-screenshots-69.yml uses apple-ops environment with actor guard', () 
 // --- Replace mode and read-back tests ---
 
 // @ts-ignore ESM import
-import { readScreenshotSet, deleteAllScreenshots } from '../../scripts/asc-screenshots-69.mjs';
+import { readScreenshotSet, deleteAllScreenshots, pollUntilComplete } from '../../scripts/asc-screenshots-69.mjs';
 
 test('readScreenshotSet: calls GET with correct path and maps fields', async () => {
   const calls: string[] = [];
@@ -269,6 +269,54 @@ test('dry-run with REPLACE=true still makes no API calls', () => {
 test('dry-run with REPLACE=true prints replace mode note', () => {
   const r = dryRunResult({ REPLACE: 'true' });
   assert.ok(r.stdout.includes('REPLACE'), `stdout must mention REPLACE; got: ${r.stdout}`);
+});
+
+test('readScreenshotSet: state is null (not [object Object]) when assetDeliveryState has no .state', async () => {
+  const fakeApi = async () => ({
+    data: [{
+      id: 's1',
+      attributes: { fileName: 'shot.png', assetDeliveryState: { errors: [], warnings: [] }, sourceFileChecksum: null },
+    }],
+  });
+  const shots = await readScreenshotSet(fakeApi, 'set1');
+  assert.equal(shots[0].state, null, `state must be null when .state is missing; got: ${shots[0].state}`);
+});
+
+test('pollUntilComplete: resolves when all uploaded ids reach COMPLETE', async () => {
+  const fakeApi = async () => ({
+    data: [
+      { id: 's1', attributes: { fileName: 'a.png', assetDeliveryState: { state: 'COMPLETE' }, sourceFileChecksum: 'x' } },
+      { id: 's2', attributes: { fileName: 'b.png', assetDeliveryState: { state: 'COMPLETE' }, sourceFileChecksum: 'y' } },
+    ],
+  });
+  await assert.doesNotReject(() => pollUntilComplete(fakeApi, 'set1', ['s1', 's2'], { pollMs: 1, timeoutMs: 1000 }));
+});
+
+test('pollUntilComplete: rejects when any screenshot reaches FAILED', async () => {
+  const fakeApi = async () => ({
+    data: [
+      { id: 's1', attributes: { fileName: 'a.png', assetDeliveryState: { state: 'FAILED' }, sourceFileChecksum: null } },
+    ],
+  });
+  await assert.rejects(
+    () => pollUntilComplete(fakeApi, 'set1', ['s1'], { pollMs: 1, timeoutMs: 1000 }),
+    /FAILED/,
+  );
+});
+
+test('pollUntilComplete: rejects with timeout error when COMPLETE not reached in time', async () => {
+  let call = 0;
+  const fakeApi = async () => {
+    call++;
+    return {
+      data: [{ id: 's1', attributes: { fileName: 'a.png', assetDeliveryState: { state: 'PROCESSING' }, sourceFileChecksum: null } }],
+    };
+  };
+  await assert.rejects(
+    () => pollUntilComplete(fakeApi, 'set1', ['s1'], { pollMs: 1, timeoutMs: 10 }),
+    /Timed out/,
+  );
+  assert.ok(call >= 1, 'must have made at least one API call');
 });
 
 test('apple-screenshots-69.yml: has replace input and passes REPLACE env var', () => {
