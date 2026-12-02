@@ -2,12 +2,12 @@
 """Render App Store product page header assets (no alpha, art inside the safe area).
 Specs (Apple creative assets): header 3840x1646 PNG safe 1646x661 @ (1097,493);
 search results 3840x2560 safe 2168x1030 @ (836,765); universal 5244x2950 PNG safe 1402x962 @ (1921,660).
-Usage: python3 -m pip install -r scripts/requirements-header-assets.txt
-       python3 scripts/render-header-assets.py [outdir]"""
+Usage (Python 3.11 or newer, Pillow 13): python3 -m pip install -r scripts/requirements-header-assets.txt
+       python3 scripts/render-header-assets.py   # writes store/ios/header/"""
 import sys
 from pathlib import Path
 from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont
-OUT = Path(sys.argv[1] if len(sys.argv) > 1 else "store/ios/header")
+OUT = Path("store/ios/header")   # fixed output folder (no command-line path)
 OUT.mkdir(parents=True, exist_ok=True)
 BG1, BG2 = (26, 35, 126), (13, 18, 70)   # indigo, same as the app icon
 CORAL, TEAL = (255, 107, 107), (78, 205, 196)
