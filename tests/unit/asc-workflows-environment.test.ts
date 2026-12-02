@@ -13,6 +13,7 @@ const keyHolders = readdirSync(dir)
 test('the thirteen known key-holding workflows are found', () => {
   assert.deepEqual(keyHolders, [
     'apple-apps-list.yml',
+    'apple-categories.yml',
     'apple-iap-create.yml',
     'apple-iap-review-screenshot.yml',
     'apple-iap-update.yml',
