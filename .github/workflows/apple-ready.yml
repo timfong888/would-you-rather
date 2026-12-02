@@ -1,0 +1,38 @@
+name: Apple ready report
+
+# Manual only. Runs the pre-submission readiness checklist via App Store Connect API.
+# Checks: build selected, screenshots (count + COMPLETE state), listing text,
+# review contact, and IAP review screenshots.
+# READ-ONLY. Never submits for review, releases, or changes any state.
+on:
+  workflow_dispatch:
+    inputs:
+      app_id:
+        description: ASC app id (Apple ID of the app)
+        type: string
+        required: true
+        default: '6836653723'
+
+permissions:
+  contents: read
+
+jobs:
+  ready:
+    runs-on: ubuntu-latest
+    # Key-holding job: runs only from main (GitHub environment branch rule, #246).
+    if: github.actor == 'timfong888'
+    environment: apple-ops
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 20
+      - name: Run ready report
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}
+        run: node scripts/asc-ready.mjs --app "${{ inputs.app_id }}"
