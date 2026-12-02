@@ -16,16 +16,9 @@ name: iOS App Store screenshots (iPhone 6.9")
 # See store/ios/storyboard.json shot 06-paywall note.
 on:
   workflow_dispatch:
-    inputs:
-      reuse_app_artifact:
-        description: 'Run ID to reuse a previously built .app (skips the ~20-min build/pod/prebuild). Leave empty to build fresh.'
-        type: string
-        required: false
-        default: ''
 
 permissions:
   contents: read
-  actions: read   # needed to download artifacts from other runs (reuse_app_artifact)
 
 concurrency:
   group: ios-screenshots-${{ github.workflow }}-${{ github.ref }}
@@ -74,50 +67,17 @@ jobs:
           node --version
           xcrun simctl list runtimes | grep -i ios || true
 
-      - name: Download cached .app (reuse_app_artifact)
-        if: inputs.reuse_app_artifact != ''
-        uses: actions/download-artifact@fa0a91b85d4f404e444e00e005971372dc801d16 # v4.1.8
-        with:
-          name: simulator-app
-          run-id: ${{ inputs.reuse_app_artifact }}
-          github-token: ${{ github.token }}
-          path: .
-
-      - name: Extract cached .app and set APP_PATH
-        if: inputs.reuse_app_artifact != ''
-        env:
-          REUSE_RUN_ID: ${{ inputs.reuse_app_artifact }}
-          CURRENT_SHA: ${{ github.sha }}
-        run: |
-          mkdir -p build/Build/Products/Release-iphonesimulator
-          tar -xzf simulator-app.tar.gz -C build/Build/Products/Release-iphonesimulator/
-          if [ -f build/Build/Products/Release-iphonesimulator/COMMIT_SHA ]; then
-            ARTIFACT_SHA=$(cat build/Build/Products/Release-iphonesimulator/COMMIT_SHA)
-            if [ "$ARTIFACT_SHA" != "$CURRENT_SHA" ]; then
-              echo "WARNING: reused .app was built at $ARTIFACT_SHA; current dispatch is $CURRENT_SHA. The binary and native code reflect the older commit."
-            else
-              echo "Commit SHA matches: $ARTIFACT_SHA"
-            fi
-          fi
-          APP=$(find build/Build/Products/Release-iphonesimulator -maxdepth 1 -name '*.app' | head -1)
-          test -d "$APP" || { echo "ERROR: no .app in cached artifact from run $REUSE_RUN_ID"; exit 1; }
-          echo "APP_PATH=$PWD/$APP" >> "$GITHUB_ENV"
-          echo "Reusing .app from run $REUSE_RUN_ID: $APP"
-
       - name: Install JS dependencies
         run: npm ci --no-audit --no-fund
 
       - name: Generate native iOS project (expo prebuild)
-        if: inputs.reuse_app_artifact == ''
         run: npx expo prebuild --platform ios --no-install --clean
 
       - name: Install pods
-        if: inputs.reuse_app_artifact == ''
         working-directory: ios
         run: pod install
 
       - name: Build for the simulator (iPhone 16 Pro — Release, no signing)
-        if: inputs.reuse_app_artifact == ''
         run: |
           set -o pipefail
           WORKSPACE=$(ls -d ios/*.xcworkspace | head -1)
@@ -134,22 +94,6 @@ jobs:
           APP=$(find build/Build/Products/Release-iphonesimulator -maxdepth 1 -name '*.app' | head -1)
           test -d "$APP" || { echo "no .app produced"; exit 1; }
           echo "APP_PATH=$PWD/$APP" >> "$GITHUB_ENV"
-
-      - name: Archive .app preserving Unix permissions
-        if: inputs.reuse_app_artifact == ''
-        run: |
-          APP=$(find build/Build/Products/Release-iphonesimulator -maxdepth 1 -name '*.app' | head -1)
-          echo "${{ github.sha }}" > build/Build/Products/Release-iphonesimulator/COMMIT_SHA
-          tar -czf simulator-app.tar.gz -C "$(dirname "$APP")" "$(basename "$APP")" COMMIT_SHA
-
-      - name: Save .app artifact for future reruns
-        if: inputs.reuse_app_artifact == ''
-        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5.0.0
-        with:
-          name: simulator-app
-          path: simulator-app.tar.gz
-          if-no-files-found: error
-          retention-days: 7
 
       - name: Install Maestro (pinned, checksum verified)
         run: |
@@ -206,7 +150,8 @@ jobs:
 
             echo "── $name ──────────────────────────────────"
             # Navigate to the target screen; on failure take a debug screenshot
-            if maestro --device "$UDID" test "$flow" 2>&1 | tee "maestro-${name}.log"; then
+            local debug_dir="maestro-debug-${name}"
+            if maestro --device "$UDID" test --debug-output "$debug_dir" "$flow" 2>&1 | tee "maestro-${name}.log"; then
               # Success: capture the target screenshot
               xcrun simctl io "$UDID" screenshot --type=png "$out"
               echo "saved $out ($(wc -c < "$out") bytes)"
@@ -272,7 +217,7 @@ jobs:
         if: always()
         with:
           name: maestro-debug
-          path: ~/.maestro/tests/
+          path: maestro-debug-*/
           if-no-files-found: ignore
           retention-days: 7
 
