@@ -12,12 +12,9 @@ name: Screenshot 01 — question screen
 - waitForAnimationToEnd
 - openLink: "would-you-rather:///game/hl-1?cat=high-life&idx=0"
 - waitForAnimationToEnd
-# "WOULD YOU RATHER..." label confirms the game screen rendered after deep-link routing.
-# 60 s budget covers slow CI runners; fails fast if routing is broken (never shows this text).
 - extendedWaitUntil:
-    visible: "WOULD YOU RATHER"
+    visible: "Have a private yacht with a full crew"
     timeout: 60000
-# Tap option A so it shows selected (highlighted) for the marketing shot.
-# The option renders in the same frame as the label above, so no extra wait needed.
-- tapOn: "Have a private yacht.*"
+# Tap option A so it shows selected (highlighted) for the marketing shot
+- tapOn: "Have a private yacht with a full crew"
 - waitForAnimationToEnd

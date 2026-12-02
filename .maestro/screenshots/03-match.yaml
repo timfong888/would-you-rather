@@ -18,13 +18,12 @@ name: Screenshot 03 — match result
 # Open as a recipient: friend chose A, we also choose A → matched
 - openLink: "would-you-rather:///game/hl-1?cat=high-life&idx=0&f=2a3"
 - waitForAnimationToEnd
-# "WOULD YOU RATHER..." confirms game screen rendered; 60 s for slow CI runners.
 - extendedWaitUntil:
-    visible: "WOULD YOU RATHER"
+    visible: "Have a private yacht with a full crew"
     timeout: 60000
 # Arrived via share: one-tap confirm (no CONFIRM PREFERENCE button in this mode)
-- tapOn: "Have a private yacht.*"
+- tapOn: "Have a private yacht with a full crew"
 - extendedWaitUntil:
-    visible: "You matched.*"
-    timeout: 30000
+    visible: "You matched the person who sent this"
+    timeout: 15000
 - waitForAnimationToEnd

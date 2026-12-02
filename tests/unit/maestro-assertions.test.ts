@@ -1,183 +1,113 @@
 /**
- * Verifies every Maestro `visible` assertion text in .maestro/screenshots/
- * has a corresponding string in the app source.
+ * Per-flow Maestro assertion tests.
+ *
+ * Extends maestro-preflight.test.ts with individual flow tests and additional
+ * stale-assertion demos.  Uses the same MAESTRO_SCREENSHOTS_DIR env-var
+ * approach as the preflight script so tests are hermetic.
  *
  * Tests:
- *  1. extractVisible — parses YAML assertion lines correctly.
- *  2. foundInSource — detects matching text in the app corpus.
- *  3. Each flow in .maestro/screenshots/*.yaml — all assertions grounded in source.
- *  4. Stale assertion demo — a deliberately wrong text fails the check.
+ *  1. Each named flow in .maestro/screenshots/ passes the preflight check.
+ *  2. Stale assertion: wrong option text is caught and named.
+ *  3. Stale assertion: wrong screen text (not in any source file) is caught.
  */
-import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync, statSync } from 'node:fs';
-import path from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, writeFileSync, rmSync, copyFileSync, readdirSync } from 'node:fs';
+import { join } from 'node:path';
+import { test, describe } from 'node:test';
 
-// ---------------------------------------------------------------------------
-// Helpers duplicated from check-maestro-flows.mjs (kept minimal so the test
-// has no runtime dependency on the script file itself).
-// ---------------------------------------------------------------------------
+const SCRIPT = join(process.cwd(), 'scripts/store/check-maestro-flows.mjs');
+const FLOWS_DIR = join(process.cwd(), '.maestro/screenshots');
 
-function collectFiles(root: string, dir: string): string[] {
-  const results: string[] = [];
-  const full = path.join(root, dir);
-  try { if (!statSync(full).isDirectory()) return results; } catch { return results; }
-  for (const entry of readdirSync(full, { withFileTypes: true })) {
-    const ep = path.join(full, entry.name);
-    if (entry.isDirectory()) {
-      if (['node_modules', '.git', 'build'].includes(entry.name)) continue;
-      results.push(...collectFiles(root, path.relative(root, ep)));
-    } else if (/\.(ts|tsx|js|json)$/.test(entry.name)) {
-      results.push(ep);
-    }
-  }
-  return results;
+/** Run the preflight script against `dir`, return { status, output }. */
+function runPreflight(dir: string) {
+  const result = spawnSync(process.execPath, [SCRIPT], {
+    env: { ...process.env, MAESTRO_SCREENSHOTS_DIR: dir },
+    encoding: 'utf8',
+  });
+  return { status: result.status, output: (result.stdout ?? '') + (result.stderr ?? '') };
 }
 
-const ROOT = path.resolve('.');
-
-function buildCorpus(): string {
-  const parts: string[] = [];
-  const roots = [
-    'constants/questions.ts',
-    'constants/matchLines.json',
-    'lib/results.js',
-    'lib/matchShare.ts',
-    'lib/recipient.ts',
-    'lib/shareInvite.ts',
-  ];
-  for (const rel of roots) {
-    try { parts.push(readFileSync(path.join(ROOT, rel), 'utf8')); } catch { /* missing */ }
-  }
-  for (const dir of ['app', 'components']) {
-    for (const f of collectFiles(ROOT, dir)) {
-      try { parts.push(readFileSync(f, 'utf8')); } catch { /* missing */ }
-    }
-  }
-  return parts.join('\n');
+/** Create a temp dir with a single YAML flow containing a given visible assertion. */
+function makeTempFlow(visibleText: string): string {
+  const dir = mkdtempSync(join(process.cwd(), 'store', 'ios', 'screenshots', 'test-tmp-'));
+  writeFileSync(
+    join(dir, 'test-flow.yaml'),
+    [
+      'appId: com.timfong888.wouldyourather',
+      'name: Test',
+      '---',
+      '- extendedWaitUntil:',
+      `    visible: "${visibleText}"`,
+      '    timeout: 1000',
+    ].join('\n'),
+  );
+  return dir;
 }
 
-function plaintext(raw: string): string {
-  return raw.replace(/\.\*/g, '').replace(/\.\+/g, '').replace(/\./g, '').trim();
-}
-
-function foundInSource(assertionText: string, corpus: string): boolean {
-  const alternatives = assertionText.split('|').map((s) => s.trim());
-  for (const alt of alternatives) {
-    const needle = plaintext(alt);
-    if (!needle) continue;
-    if (corpus.toLowerCase().includes(needle.toLowerCase())) return true;
-  }
-  return false;
-}
-
-function extractVisible(yaml: string): string[] {
-  const results: string[] = [];
-  const re = /visible:\s*["']?(.+?)["']?\s*$/gm;
-  let m: RegExpExecArray | null;
-  while ((m = re.exec(yaml)) !== null) {
-    const text = m[1].replace(/^["']|["']$/g, '').trim();
-    if (text) results.push(text);
-  }
-  return results;
-}
-
-// Build corpus once
-const corpus = buildCorpus();
-
 // ---------------------------------------------------------------------------
-// Unit tests for helpers
+// Per-flow tests: each named flow must pass the check individually
 // ---------------------------------------------------------------------------
 
-describe('extractVisible', () => {
-  test('extracts quoted assertions', () => {
-    const yaml = `
-- extendedWaitUntil:
-    visible: "Have a private yacht.*"
-    timeout: 30000
-`;
-    assert.deepEqual(extractVisible(yaml), ['Have a private yacht.*']);
-  });
+describe('individual flows pass the preflight check', () => {
+  const flows = readdirSync(FLOWS_DIR).filter((f) => f.endsWith('.yaml')).sort();
 
-  test('extracts alternation assertions', () => {
-    const yaml = `
-- extendedWaitUntil:
-    visible: "THE HIGH LIFE|High Life|high life"
-    timeout: 30000
-`;
-    assert.deepEqual(extractVisible(yaml), ['THE HIGH LIFE|High Life|high life']);
-  });
-
-  test('extracts multiple assertions from one file', () => {
-    const yaml = `
-- extendedWaitUntil:
-    visible: "Would You Rather?"
-    timeout: 90000
-- extendedWaitUntil:
-    visible: "CONFIRM PREFERENCE"
-    timeout: 10000
-`;
-    assert.deepEqual(extractVisible(yaml), ['Would You Rather?', 'CONFIRM PREFERENCE']);
-  });
-});
-
-describe('foundInSource', () => {
-  test('finds text that exists in app source', () => {
-    // "Have a private yacht with a full crew" is in constants/questions.ts
-    assert.ok(foundInSource('Have a private yacht.*', corpus));
-  });
-
-  test('finds alternation when at least one alternative exists', () => {
-    // "The High Life" (toUpperCase → THE HIGH LIFE) is in constants/questions.ts
-    assert.ok(foundInSource('THE HIGH LIFE|High Life|high life', corpus));
-  });
-
-  test('finds match screen text from matchLines.json', () => {
-    // "You matched the person who sent this" is in matchLines.json
-    assert.ok(foundInSource('You matched.*', corpus));
-  });
-
-  test('returns false for text that does not exist anywhere', () => {
-    assert.ok(!foundInSource('xyzzy_this_text_cannot_possibly_exist_anywhere_12345', corpus));
-  });
-
-  // CHECK: stale assertion demo — deliberately wrong text fails
-  test('stale assertion: "Have a private submarine.*" is not in source', () => {
-    assert.ok(
-      !foundInSource('Have a private submarine.*', corpus),
-      'Expected "Have a private submarine" to NOT be found in source (stale text demo)',
-    );
-  });
-});
-
-// ---------------------------------------------------------------------------
-// Integration: every flow in .maestro/screenshots/ passes the check
-// ---------------------------------------------------------------------------
-
-describe('.maestro/screenshots/ — all assertion texts grounded in source', () => {
-  const flowDir = path.join(ROOT, '.maestro/screenshots');
-  let flows: string[] = [];
-  try {
-    flows = readdirSync(flowDir).filter((f) => f.endsWith('.yaml') || f.endsWith('.yml'));
-  } catch {
-    test('flow directory not found — skipped', () => {
-      assert.ok(true);
-    });
-  }
-
-  for (const flowFile of flows.sort()) {
-    test(`${flowFile} — all assertions found in source`, () => {
-      const yaml = readFileSync(path.join(flowDir, flowFile), 'utf8');
-      const assertions = extractVisible(yaml);
-      const missing: string[] = [];
-      for (const text of assertions) {
-        if (!foundInSource(text, corpus)) missing.push(text);
-      }
-      assert.deepEqual(
-        missing,
-        [],
-        `${flowFile} has assertions not found in source: ${missing.map((t) => `"${t}"`).join(', ')}`,
+  for (const flowFile of flows) {
+    test(`${flowFile}`, () => {
+      const dir = mkdtempSync(
+        join(process.cwd(), 'store', 'ios', 'screenshots', 'test-tmp-'),
       );
+      try {
+        // Copy only this single flow into the temp dir
+        copyFileSync(join(FLOWS_DIR, flowFile), join(dir, flowFile));
+        const { status, output } = runPreflight(dir);
+        assert.strictEqual(
+          status,
+          0,
+          `${flowFile} preflight should pass — output:\n${output}`,
+        );
+      } finally {
+        rmSync(dir, { recursive: true, force: true });
+      }
     });
   }
+});
+
+// ---------------------------------------------------------------------------
+// Stale assertion demos (CHECK requirement):
+//   preflight FAILS on deliberate stale text, PASSES on main
+// ---------------------------------------------------------------------------
+
+describe('stale assertion detection', () => {
+  test('wrong option text: "Have a private submarine" is caught', () => {
+    const dir = makeTempFlow('Have a private submarine');
+    try {
+      const { status, output } = runPreflight(dir);
+      assert.ok(status !== 0, 'should exit non-zero');
+      assert.ok(output.includes('Have a private submarine'), `missing text name in output:\n${output}`);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  test('invented screen text not in any source file is caught', () => {
+    const dir = makeTempFlow('xyzzy_this_cannot_exist_in_source_12345');
+    try {
+      const { status, output } = runPreflight(dir);
+      assert.ok(status !== 0, 'should exit non-zero');
+      assert.ok(output.includes('xyzzy_this_cannot_exist_in_source_12345'), `output:\n${output}`);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  test('correct option text passes: "Have a private yacht with a full crew"', () => {
+    const dir = makeTempFlow('Have a private yacht with a full crew');
+    try {
+      const { status, output } = runPreflight(dir);
+      assert.strictEqual(status, 0, `should pass — output:\n${output}`);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
 });

@@ -12,16 +12,15 @@ name: Screenshot 02 — share screen
 - waitForAnimationToEnd
 - openLink: "would-you-rather:///game/hl-1?cat=high-life&idx=0"
 - waitForAnimationToEnd
-# "WOULD YOU RATHER..." confirms game screen rendered; 60 s for slow CI runners.
 - extendedWaitUntil:
-    visible: "WOULD YOU RATHER"
+    visible: "Have a private yacht with a full crew"
     timeout: 60000
-- tapOn: "Have a private yacht.*"
+- tapOn: "Have a private yacht with a full crew"
 - extendedWaitUntil:
     visible: "CONFIRM PREFERENCE"
     timeout: 10000
 - tapOn: "CONFIRM PREFERENCE"
 - extendedWaitUntil:
     visible: "New question"
-    timeout: 30000
+    timeout: 15000
 - waitForAnimationToEnd

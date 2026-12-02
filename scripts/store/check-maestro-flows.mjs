@@ -1,120 +1,81 @@
 #!/usr/bin/env node
 /**
- * Preflight: verify every Maestro `visible` assertion text exists in app source.
+ * Preflight: validates every visible/tapOn assertion in .maestro/screenshots/*.yaml
+ * against the app source corpus. Runs in <1 min before the simulator build so
+ * stale assertions fail fast rather than wasting a 60-min macOS runner.
  *
- * Reads every YAML in .maestro/screenshots/, extracts visible assertion strings,
- * strips regex metacharacters, and greps the app source for each one.
- *
- * Exit 0 — all assertions grounded in source.
- * Exit 1 — one or more assertions have no match in source; prints flow + text.
- *
- * Runs in < 1 minute (pure JS + filesystem reads, no simulator).
+ * Usage:  node scripts/store/check-maestro-flows.mjs
+ * Env:    MAESTRO_SCREENSHOTS_DIR — override flow directory (used by tests)
+ * Exit:   0 = all assertions found in corpus, 1 = any missing.
  */
-import { readFileSync, readdirSync, statSync } from 'node:fs';
-import path from 'node:path';
+import { readFileSync, readdirSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-const ROOT = path.resolve('.');
+const ROOT = resolve(fileURLToPath(import.meta.url), '../../..');
+const FLOWS_DIR =
+  process.env.MAESTRO_SCREENSHOTS_DIR ?? join(ROOT, '.maestro', 'screenshots');
 
-// Directories and files to search for assertion text
-const CONTENT_GLOBS = [
-  'constants/questions.ts',
-  'constants/matchLines.json',
-  'lib/results.js',
-  'lib/matchShare.ts',
-  'lib/recipient.ts',
-  'lib/shareInvite.ts',
+// Source files whose rendered text Maestro flows are allowed to assert.
+const CORPUS_PATHS = [
+  'constants/questions.ts',       // question option text, category labels
+  'constants/matchLines.json',    // "You matched…", "New question" lines
+  'lib/results.js',               // INVITE_TITLE = 'New question'
+  'app/game/[id].tsx',            // 'CONFIRM PREFERENCE', 'WOULD YOU RATHER'
+  'app/categories/index.tsx',     // category labels (toUpperCase in render)
+  'app/kids/index.tsx',           // 'Pick a topic for the age you are playing with.'
+  'app/unlock/[id].tsx',          // 'MORE DILEMMAS'
+  'app/index.tsx',                // 'Would You Rather?'
+  'components/ModeSwitch.tsx',    // 'With kids'
 ];
-const CONTENT_DIRS = [
-  'app',
-  'components',
-];
 
-/** Recursively collect .ts, .tsx, .js, .json files */
-function collectFiles(dir) {
-  const results = [];
-  const full = path.join(ROOT, dir);
-  if (!statSync(full).isDirectory()) return results;
-  for (const entry of readdirSync(full, { withFileTypes: true })) {
-    const ep = path.join(full, entry.name);
-    if (entry.isDirectory()) {
-      if (entry.name === 'node_modules' || entry.name === '.git' || entry.name === 'build') continue;
-      results.push(...collectFiles(path.relative(ROOT, ep)));
-    } else if (/\.(ts|tsx|js|json)$/.test(entry.name)) {
-      results.push(ep);
-    }
+const corpus = CORPUS_PATHS
+  .map(p => { try { return readFileSync(join(ROOT, p), 'utf8'); } catch { return ''; } })
+  .join('\n');
+
+/** Pull every visible:/tapOn: string out of a Maestro YAML. */
+function extractAssertions(yaml) {
+  const out = [];
+  for (const re of [/visible:\s+"([^"]+)"/g, /tapOn:\s+"([^"]+)"/g]) {
+    let m;
+    while ((m = re.exec(yaml)) !== null) out.push(m[1]);
   }
-  return results;
+  return [...new Set(out)]; // deduplicate
 }
 
-// Build the corpus: all content file bodies concatenated
-const corpus = [];
-for (const rel of CONTENT_GLOBS) {
-  const full = path.join(ROOT, rel);
-  try { corpus.push(readFileSync(full, 'utf8')); } catch { /* ignore missing */ }
-}
-for (const dir of CONTENT_DIRS) {
-  for (const f of collectFiles(dir)) {
-    try { corpus.push(readFileSync(f, 'utf8')); } catch { /* ignore */ }
-  }
-}
-const allContent = corpus.join('\n');
-
-/** Strip Maestro regex metacharacters to get searchable plain-text substring. */
-function plaintext(raw) {
-  return raw
-    .replace(/\.\*/g, '')     // remove .*
-    .replace(/\.\+/g, '')     // remove .+
-    .replace(/\./g, '')       // remove lone dots used as wildcards
-    .trim();
-}
-
-/** True when any alternative from a `|`-separated assertion is found in source. */
-function foundInSource(assertionText) {
-  const alternatives = assertionText.split('|').map((s) => s.trim());
-  for (const alt of alternatives) {
-    const needle = plaintext(alt);
-    if (!needle) continue;
-    // Case-insensitive search to handle .toUpperCase() transforms in components
-    if (allContent.toLowerCase().includes(needle.toLowerCase())) return true;
+/**
+ * True if the assertion text appears in the corpus.
+ * Handles:
+ *   pipe alternatives  "THE HIGH LIFE|High Life"  → split on | and check each
+ *   trailing .*        "Have a private yacht.*"   → strip .* before searching
+ */
+function existsInCorpus(text) {
+  for (const alt of text.split('|')) {
+    const plain = alt.replace(/\.\*$/, '').replace(/\\\./g, '.').trim();
+    if (plain.length > 0 && corpus.includes(plain)) return true;
   }
   return false;
 }
 
-/** Extract `visible:` values from a YAML string. */
-function extractVisible(yaml) {
-  const results = [];
-  // Match: visible: "some text" or visible: some text (with or without quotes)
-  const re = /visible:\s*["']?(.+?)["']?\s*$/gm;
-  let m;
-  while ((m = re.exec(yaml)) !== null) {
-    const text = m[1].replace(/^["']|["']$/g, '').trim();
-    if (text) results.push(text);
-  }
-  return results;
-}
-
-const flowDir = path.join(ROOT, '.maestro/screenshots');
-const flows = readdirSync(flowDir).filter((f) => f.endsWith('.yaml') || f.endsWith('.yml'));
-
+const files = readdirSync(FLOWS_DIR).filter(f => f.endsWith('.yaml')).sort();
 let failures = 0;
 
-for (const flowFile of flows.sort()) {
-  const yaml = readFileSync(path.join(flowDir, flowFile), 'utf8');
-  const assertions = extractVisible(yaml);
-  for (const text of assertions) {
-    if (!foundInSource(text)) {
-      console.error(`FAIL  ${flowFile}: assertion not found in source: "${text}"`);
-      failures++;
+for (const file of files) {
+  const yaml = readFileSync(join(FLOWS_DIR, file), 'utf8');
+  for (const text of extractAssertions(yaml)) {
+    const ok = existsInCorpus(text);
+    if (ok) {
+      const preview = text.length > 60 ? `${text.slice(0, 57)}…` : text;
+      console.log(`OK   ${file}: "${preview}"`);
     } else {
-      console.log(`OK    ${flowFile}: "${text}"`);
+      console.error(`FAIL ${file}: assertion not found in app source: "${text}"`);
+      failures++;
     }
   }
 }
 
 if (failures > 0) {
-  console.error(`\n${failures} assertion(s) have no matching text in app source.`);
-  console.error('Fix the flow files or update app content, then re-run this check.');
+  console.error(`\n${failures} assertion(s) failed — update the flow(s) or the app source.`);
   process.exit(1);
 }
-
-console.log('\nAll Maestro assertion texts are grounded in app source. ✓');
+console.log('\nAll Maestro assertions match app content.');
