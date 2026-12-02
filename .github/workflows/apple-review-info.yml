@@ -1,0 +1,55 @@
+name: Apple review contact info
+
+# Sets review contact and notes on the editable iOS App Store version.
+# Source: store/ios/listing-final.json "reviewContact" section.
+# DRY RUN by default; set apply=true only after reviewContact.approved:true is committed.
+# NEVER calls reviewSubmissions or any publish path.
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: What to do
+        type: choice
+        required: true
+        default: read
+        options:
+          - read
+          - set
+      app_id:
+        description: ASC app id (Apple ID of the app)
+        type: string
+        required: true
+        default: '6836653723'
+      apply:
+        description: Write to App Store Connect (leave off for a dry run)
+        type: boolean
+        required: true
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  review-info:
+    runs-on: ubuntu-latest
+    if: github.actor == 'timfong888'
+    environment: apple-ops
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 20
+      - name: Run review-info action
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}
+        run: |
+          ACTION="${{ inputs.action }}"
+          APP_ID="${{ inputs.app_id }}"
+          APPLY_FLAG=""
+          if [ "${{ inputs.apply }}" = "true" ]; then APPLY_FLAG="--apply"; fi
+          node scripts/asc-review-info.mjs "$ACTION" --app "$APP_ID" $APPLY_FLAG
