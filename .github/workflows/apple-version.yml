@@ -22,7 +22,7 @@ on:
         required: true
         default: '6836653723'
       build_id:
-        description: Build number to select (e.g. 24) — required for set-build
+        description: Xcode build number to select (e.g. 24) — required for set-build
         type: string
         required: false
         default: ''
