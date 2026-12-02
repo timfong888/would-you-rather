@@ -320,7 +320,6 @@ jobs:
             elif gh pr merge "$PR_NUM" --squash --auto --repo "$GITHUB_REPOSITORY"; then
               echo "PR #${PR_NUM} queued for auto-merge."
             else
-              echo "ERROR: PR #${PR_NUM} could not auto-merge."
-              exit 1
+              echo "NOTICE: PR #${PR_NUM} could not auto-merge — the orchestrator will merge it."
             fi
           fi
