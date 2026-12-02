@@ -20,7 +20,7 @@ name: Screenshot 03 — match result
 - waitForAnimationToEnd
 - extendedWaitUntil:
     visible: "Have a private yacht.*"
-    timeout: 30000
+    timeout: 60000
 # Arrived via share: one-tap confirm (no CONFIRM PREFERENCE button in this mode)
 - tapOn: "Have a private yacht.*"
 - extendedWaitUntil:
