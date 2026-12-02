@@ -318,3 +318,57 @@ test('preflight fails for an unknown route in openLink', () => {
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('preflight fails for a category ID used in a game route (cross-type ID)', () => {
+  // 'high-life' is a valid category ID but not a question ID — game/high-life must fail
+  const { dir } = makeOpenLinkFlow('would-you-rather:///game/high-life');
+  try {
+    const r = spawnSync(process.execPath, [SCRIPT], {
+      env: { ...process.env, MAESTRO_SCREENSHOTS_DIR: dir },
+      encoding: 'utf8',
+    });
+    assert.ok(r.status !== 0, `should fail — output:\n${r.stdout}${r.stderr}`);
+    assert.ok(
+      (r.stdout + r.stderr).includes('high-life'),
+      `error should name the bad ID — output:\n${r.stdout}${r.stderr}`,
+    );
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('preflight fails for a question ID used in an unlock route (cross-type ID)', () => {
+  // 'hl-1' is a valid question ID but not a category ID — unlock/hl-1 must fail
+  const { dir } = makeOpenLinkFlow('would-you-rather:///unlock/hl-1');
+  try {
+    const r = spawnSync(process.execPath, [SCRIPT], {
+      env: { ...process.env, MAESTRO_SCREENSHOTS_DIR: dir },
+      encoding: 'utf8',
+    });
+    assert.ok(r.status !== 0, `should fail — output:\n${r.stdout}${r.stderr}`);
+    assert.ok(
+      (r.stdout + r.stderr).includes('hl-1'),
+      `error should name the bad ID — output:\n${r.stdout}${r.stderr}`,
+    );
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('preflight fails for a malformed (non-URL) openLink value', () => {
+  // A bare string like "not a URL" is not parseable — must reject rather than skip
+  const { dir } = makeOpenLinkFlow('not a URL');
+  try {
+    const r = spawnSync(process.execPath, [SCRIPT], {
+      env: { ...process.env, MAESTRO_SCREENSHOTS_DIR: dir },
+      encoding: 'utf8',
+    });
+    assert.ok(r.status !== 0, `should fail for malformed URL — output:\n${r.stdout}${r.stderr}`);
+    assert.ok(
+      (r.stdout + r.stderr).includes('not parseable'),
+      `error should mention not parseable — output:\n${r.stdout}${r.stderr}`,
+    );
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

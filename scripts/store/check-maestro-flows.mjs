@@ -72,6 +72,25 @@ function buildCorpusStringSet() {
 const corpusStringSet = buildCorpusStringSet();
 
 /**
+ * Build separate ID sets for questions and categories from constants/questions.ts.
+ * Question objects have `id:` followed by `category:` on the next line.
+ * Category objects have `id:` followed by `label:` on the next line.
+ * This prevents cross-type matches where a category ID passes a game route check
+ * or a question ID passes an unlock/categories route check.
+ */
+function buildIdSets() {
+  let src = '';
+  try { src = readFileSync(join(ROOT, 'constants/questions.ts'), 'utf8'); } catch { /* ok */ }
+  const questionIds = new Set();
+  const categoryIds = new Set();
+  for (const m of src.matchAll(/id:\s*['"]([^'"]+)['"]\s*,\s*\n\s*category:/g)) questionIds.add(m[1]);
+  for (const m of src.matchAll(/id:\s*['"]([^'"]+)['"]\s*,\s*\n\s*label:/g)) categoryIds.add(m[1]);
+  return { questionIds, categoryIds };
+}
+
+const idSets = buildIdSets();
+
+/**
  * True if the assertion text will match a string in the corpus under Maestro's
  * full-match regex semantics.
  * Handles:
@@ -129,7 +148,8 @@ function validateOpenLink(url, file) {
   try {
     path = new URL(url).pathname;
   } catch {
-    return true; // not parseable as URL — skip route check
+    console.error(`FAIL ${file}: openLink URL is not parseable: "${url}"`);
+    return false;
   }
   const segs = path.replace(/^\/+/, '').split('/');
   const route = segs[0] || '';
@@ -142,7 +162,7 @@ function validateOpenLink(url, file) {
 
   if (route === 'game' && segs[1]) {
     const qid = segs[1];
-    if (!corpus.includes(`id: '${qid}'`) && !corpus.includes(`id: "${qid}"`)) {
+    if (!idSets.questionIds.has(qid)) {
       console.error(`FAIL ${file}: openLink game/${qid} — question ID not found in constants/questions.ts`);
       return false;
     }
@@ -151,7 +171,7 @@ function validateOpenLink(url, file) {
 
   if ((route === 'unlock' || route === 'categories') && segs[1]) {
     const catId = segs[1];
-    if (!corpus.includes(`id: '${catId}'`) && !corpus.includes(`id: "${catId}"`)) {
+    if (!idSets.categoryIds.has(catId)) {
       console.error(`FAIL ${file}: openLink ${route}/${catId} — category ID not found in constants/questions.ts`);
       return false;
     }
