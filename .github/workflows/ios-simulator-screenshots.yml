@@ -263,6 +263,12 @@ jobs:
             # Force-update the remote branch only when a commit was made.
             git push -f origin screenshots/auto
 
+            # NOTE: PRs opened by GITHUB_TOKEN do not trigger pull_request workflows
+            # (GitHub security design). The auto-opened PR won't fire unit.yml on its
+            # own. To run those checks: push a no-op commit to screenshots/auto after
+            # reviewing, or store a fine-grained PAT in secrets.SCREENSHOTS_TOKEN and
+            # replace `github.token` above.
+
             # Open a PR to main if none exists; skip if one is already open.
             EXISTING=$(gh pr list --head screenshots/auto --base main --state open --json number --jq '.[0].number // empty')
             if [ -n "$EXISTING" ]; then
