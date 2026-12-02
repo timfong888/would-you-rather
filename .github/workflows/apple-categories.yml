@@ -57,12 +57,11 @@ jobs:
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
           ASC_PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}
+          ACTION: ${{ inputs.action }}
+          APP_ID: ${{ inputs.app_id }}
+          CATEGORY_ID: ${{ inputs.category_id }}
+          APPLY: ${{ inputs.apply }}
         run: |
-          ACTION="${{ inputs.action }}"
-          APP_ID="${{ inputs.app_id }}"
-          CATEGORY_ID="${{ inputs.category_id }}"
-          APPLY="${{ inputs.apply }}"
-
           if [ "$ACTION" = "list" ]; then
             node scripts/asc-categories.mjs list
           elif [ "$ACTION" = "list-subcategories" ]; then
