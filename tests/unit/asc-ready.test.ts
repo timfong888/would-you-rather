@@ -283,6 +283,20 @@ test('runReadyCheck: picks editable appInfo for listing text check', async () =>
   assert.ok(!lItem.ok, `Must use editable appInfo whose listing is incomplete; detail: ${lItem.detail}`);
 });
 
+test('runReadyCheck: IAP screenshot 404 is treated as missing, not an error', async () => {
+  const { api: base } = fakeApi({ iapCount: 1 });
+  const api = async (method: string, path: string) => {
+    if (/\/appStoreReviewScreenshot/.test(path)) {
+      throw new Error(`GET ${path.split('?')[0]} → 404: not found`);
+    }
+    return base(method, path);
+  };
+  const { items } = await runReadyCheck(api, '123');
+  const iapItem = items.find((i: any) => i.label === 'IAP review screenshots')!;
+  assert.ok(!iapItem.ok, `IAP with 404 screenshot must be reported as missing; detail: ${iapItem.detail}`);
+  assert.ok(iapItem.detail.includes('missing'), `detail must say 'missing'; got: ${iapItem.detail}`);
+});
+
 test('runReadyCheck: idempotent — calling twice gives same result', async () => {
   const { api } = fakeApi();
   const r1 = await runReadyCheck(api, '6836653723');

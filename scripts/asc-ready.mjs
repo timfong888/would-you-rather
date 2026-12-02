@@ -178,10 +178,15 @@ export async function runReadyCheck(ascApi, appId) {
     `/v1/apps/${appId}/inAppPurchasesV2?limit=50&fields[inAppPurchases]=name,productId,state`);
   const iapsMissingShot = [];
   for (const iap of iaps) {
-    const shotRes = await ascApi('GET',
-      `/v2/inAppPurchases/${iap.id}/appStoreReviewScreenshot` +
-      '?fields[inAppPurchaseAppStoreReviewScreenshots]=assetDeliveryState');
-    const shot = shotRes.data;
+    let shot = null;
+    try {
+      const shotRes = await ascApi('GET',
+        `/v2/inAppPurchases/${iap.id}/appStoreReviewScreenshot` +
+        '?fields[inAppPurchaseAppStoreReviewScreenshots]=assetDeliveryState');
+      shot = shotRes.data;
+    } catch (e) {
+      if (!/→ 404/.test(String(e.message))) throw e;
+    }
     const state = shot?.attributes?.assetDeliveryState?.state ?? shot?.attributes?.assetDeliveryState;
     if (!shot || state !== 'COMPLETE') {
       iapsMissingShot.push(iap.attributes?.productId ?? iap.id);
