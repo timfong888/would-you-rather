@@ -13,6 +13,7 @@ const AGE_RATING_FIELDS = [
   'alcoholTobaccoOrDrugUseOrReferences',
   'contests',
   'gamblingSimulated',
+  'horrorOrFearThemes',
   'matureOrSuggestiveThemes',
   'medicalOrTreatmentInformation',
   'profanityOrCrudeHumor',

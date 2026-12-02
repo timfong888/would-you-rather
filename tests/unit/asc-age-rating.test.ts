@@ -17,6 +17,7 @@ const SAMPLE_RATING = {
   violenceCartoonOrFantasy: 'NONE',
   violenceRealistic: 'NONE',
   gamblingSimulated: 'NONE',
+  horrorOrFearThemes: 'NONE',
   medicalOrTreatmentInformation: 'NONE',
   unrestrictedWebAccess: false,
 };
@@ -146,6 +147,7 @@ test('listing-final.json: ageRating section has required API field names', () =>
   assert.ok(ar, 'ageRating section must exist');
   assert.ok(Object.prototype.hasOwnProperty.call(ar, 'alcoholTobaccoOrDrugUseOrReferences'), 'must have alcoholTobaccoOrDrugUseOrReferences');
   assert.ok(Object.prototype.hasOwnProperty.call(ar, 'profanityOrCrudeHumor'), 'must have profanityOrCrudeHumor');
+  assert.ok(Object.prototype.hasOwnProperty.call(ar, 'horrorOrFearThemes'), 'must have horrorOrFearThemes');
   assert.ok(Object.prototype.hasOwnProperty.call(ar, 'approved'), 'must have approved flag');
 });
 
