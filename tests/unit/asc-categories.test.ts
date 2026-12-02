@@ -182,6 +182,14 @@ test('script: does not reference reviewSubmissions or pricing paths', () => {
   assert.ok(!src.includes('madeForKids'), 'must not touch Kids Category flag');
 });
 
+test('list command: URL includes exists[parent]=false to exclude subcategories', () => {
+  const src = readFileSync('scripts/asc-categories.mjs', 'utf8');
+  assert.ok(
+    src.includes('exists[parent]=false'),
+    'list command must send exists[parent]=false so ASC returns only top-level categories',
+  );
+});
+
 // --- Workflow sanity ---
 
 test('apple-categories.yml: manual only, apple-ops env, actor guard, dry run default', () => {

@@ -177,7 +177,7 @@ async function main() {
   const ascApi = makeApiClient({ keyId: ASC_KEY_ID, issuerId: ASC_ISSUER_ID, privateKeyPem: ASC_PRIVATE_KEY });
 
   if (cmd === 'list') {
-    const res = await ascApi('GET', '/v1/appCategories?filter[platforms]=IOS&limit=200');
+    const res = await ascApi('GET', '/v1/appCategories?filter[platforms]=IOS&exists[parent]=false&limit=200');
     const cats = res.data ?? [];
     console.log(`${cats.length} top-level categories:`);
     for (const c of cats) console.log(`  ${c.id.padEnd(32)}  ${c.attributes?.name ?? ''}`);
