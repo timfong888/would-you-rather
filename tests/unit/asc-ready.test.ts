@@ -283,6 +283,26 @@ test('runReadyCheck: picks editable appInfo for listing text check', async () =>
   assert.ok(!lItem.ok, `Must use editable appInfo whose listing is incomplete; detail: ${lItem.detail}`);
 });
 
+test('runReadyCheck: screenshots fetched via appStoreVersionLocalizations, not appStoreVersions directly', async () => {
+  const capturedPaths: string[] = [];
+  const { api: base } = fakeApi({ screenshotCount: 6 });
+  const api = async (method: string, path: string) => {
+    capturedPaths.push(path.split('?')[0]);
+    return base(method, path);
+  };
+  await runReadyCheck(api, '123');
+  // Must call the localization endpoint
+  assert.ok(
+    capturedPaths.some((p) => /\/appStoreVersionLocalizations$/.test(p)),
+    `must GET appStoreVersionLocalizations; paths: ${capturedPaths.join(', ')}`,
+  );
+  // Must NOT call the wrong path that returns 404
+  assert.ok(
+    !capturedPaths.some((p) => /\/appStoreVersions\/[^/]+\/appScreenshotSets$/.test(p)),
+    `must NOT call appStoreVersions/{id}/appScreenshotSets directly (returns 404 PATH_ERROR); got: ${capturedPaths.join(', ')}`,
+  );
+});
+
 test('runReadyCheck: IAP screenshot 404 is treated as missing, not an error', async () => {
   const { api: base } = fakeApi({ iapCount: 1 });
   const api = async (method: string, path: string) => {

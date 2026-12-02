@@ -100,12 +100,17 @@ export async function runReadyCheck(ascApi, appId) {
   }
 
   // --- 2. Screenshots ---
+  // Screenshot sets are under localizations, not directly on the version.
   let screenshotOk = false;
   let screenshotDetail = `no APP_IPHONE_69 set found`;
   if (versionId) {
-    const setRes = await ascApi('GET',
-      `/v1/appStoreVersions/${versionId}/appScreenshotSets` +
-      `?filter[screenshotDisplayType]=${DISPLAY_TYPE}`);
+    const locRes = await ascApi('GET',
+      `/v1/appStoreVersions/${versionId}/appStoreVersionLocalizations` +
+      '?fields[appStoreVersionLocalizations]=locale');
+    const locId = locRes.data?.[0]?.id;
+    const setRes = locId ? await ascApi('GET',
+      `/v1/appStoreVersionLocalizations/${locId}/appScreenshotSets` +
+      `?filter[screenshotDisplayType]=${DISPLAY_TYPE}`) : { data: [] };
     const setId = setRes.data?.[0]?.id;
     if (setId) {
       const shotRes = await ascApi('GET',
