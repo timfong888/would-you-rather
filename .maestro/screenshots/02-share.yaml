@@ -13,7 +13,7 @@ name: Screenshot 02 — share screen
     timeout: 90000
 - waitForAnimationToEnd
 # Prime: navigate to any game screen so expo-router's navigator is fully initialised
-- tapOn: "START PLAYING"
+- tapOn: "START PLAYING.*"
 - extendedWaitUntil:
     visible: "WOULD YOU RATHER..."
     timeout: 30000

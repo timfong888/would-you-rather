@@ -466,3 +466,66 @@ test('preflight passes for double-slash form of a valid game link', () => {
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('preflight passes tapOn with trailing .* (regex tap matches iOS merged text nodes)', () => {
+  // iOS accessibility merges sibling Text nodes: "START PLAYING" + "🎲" → "START PLAYING 🎲".
+  // Maestro full-match regex requires a trailing .* to match the combined element.
+  // The preflight must accept tapOn: "START PLAYING.*" without false-failing.
+  const tmpDir = mkdtempSync(join(process.cwd(), 'store', 'ios', 'screenshots', 'preflight-test-'));
+  try {
+    writeFileSync(
+      join(tmpDir, 'regex-tap.yaml'),
+      [
+        'appId: com.timfong888.wouldyourather',
+        'name: Regex tap test',
+        '---',
+        '- extendedWaitUntil:',
+        '    visible: "Would You Rather?"',
+        '    timeout: 90000',
+        '- tapOn: "START PLAYING.*"',
+      ].join('\n'),
+    );
+    const r = spawnSync(process.execPath, [SCRIPT], {
+      env: { ...process.env, MAESTRO_SCREENSHOTS_DIR: tmpDir },
+      encoding: 'utf8',
+    });
+    assert.strictEqual(
+      r.status,
+      0,
+      `preflight should pass tapOn "START PLAYING.*" — stdout:\n${r.stdout}\nstderr:\n${r.stderr}`,
+    );
+  } finally {
+    rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('preflight validates and passes a valid unquoted openLink', () => {
+  // openLink: would-you-rather:///game/hl-1 (no quotes) must be extracted and validated,
+  // not silently skipped. A valid ID must pass, not trigger a false failure.
+  const dir = mkdtempSync(join(process.cwd(), 'store', 'ios', 'screenshots', 'route-test-'));
+  try {
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(
+      join(dir, 'unquoted-valid.yaml'),
+      [
+        'appId: com.timfong888.wouldyourather',
+        'name: Unquoted valid openLink test',
+        '---',
+        '- launchApp:',
+        '    clearState: true',
+        '- openLink: would-you-rather:///game/hl-1',
+      ].join('\n'),
+    );
+    const r = spawnSync(process.execPath, [SCRIPT], {
+      env: { ...process.env, MAESTRO_SCREENSHOTS_DIR: dir },
+      encoding: 'utf8',
+    });
+    assert.strictEqual(
+      r.status,
+      0,
+      `preflight should pass for unquoted valid openLink — output:\n${r.stdout}${r.stderr}`,
+    );
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
