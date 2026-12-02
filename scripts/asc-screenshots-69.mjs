@@ -16,6 +16,7 @@
 import { createPrivateKey, sign, createHash } from 'node:crypto';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 const SCREENSHOT_DIR = 'store/ios/screenshots/iphone-6.9';
 const DISPLAY_TYPE = 'APP_IPHONE_69';
@@ -66,6 +67,29 @@ async function ascApi(method, path, body, token) {
   return res.json();
 }
 
+/** List all screenshots in a set. Returns array of { id, fileName, state, checksum }. */
+export async function readScreenshotSet(ascApiFunc, setId) {
+  const res = await ascApiFunc('GET',
+    `/v1/appScreenshotSets/${setId}/appScreenshots` +
+    '?limit=20&fields[appScreenshots]=fileName,assetDeliveryState,sourceFileChecksum');
+  return (res.data ?? []).map((s) => ({
+    id: s.id,
+    fileName: s.attributes?.fileName ?? null,
+    state: s.attributes?.assetDeliveryState?.state ?? s.attributes?.assetDeliveryState ?? null,
+    checksum: s.attributes?.sourceFileChecksum ?? null,
+  }));
+}
+
+/** Delete every screenshot in a set (REPLACE mode). Idempotent: 404 is not an error. */
+export async function deleteAllScreenshots(ascApiFunc, setId) {
+  const shots = await readScreenshotSet(ascApiFunc, setId);
+  for (const s of shots) {
+    await ascApiFunc('DELETE', `/v1/appScreenshots/${s.id}`);
+    console.log(`  deleted: ${s.id} (${s.fileName ?? 'unknown'})`);
+  }
+  return shots.length;
+}
+
 async function run() {
   const {
     ASC_KEY_ID: keyId,
@@ -73,9 +97,11 @@ async function run() {
     ASC_PRIVATE_KEY: privateKeyPem,
     APP_ID: appId,
     APPLY: applyEnv = 'false',
+    REPLACE: replaceEnv = 'false',
   } = process.env;
 
   const apply = applyEnv === 'true';
+  const replace = replaceEnv === 'true';
 
   for (const [k, v] of Object.entries({ keyId, issuerId, privateKeyPem, appId })) {
     if (!v) { console.error(`Missing env var for ${k}`); process.exit(2); }
@@ -122,6 +148,8 @@ async function run() {
     console.log(`  ${f.name}  ${f.data.length} bytes`);
   }
 
+  if (replace) console.log(`Mode       : REPLACE (delete existing set, then re-upload)`);
+
   if (!apply) {
     console.log('\nDRY RUN — no API calls made (set APPLY=true to upload).');
     return;
@@ -154,6 +182,11 @@ async function run() {
     console.log(`  created set id: ${setId}`);
   } else {
     console.log(`  found set id: ${setId}`);
+    if (replace) {
+      console.log('Step 2b: REPLACE mode — deleting existing screenshots…');
+      const deleted = await deleteAllScreenshots((m, p, b) => ascApi(m, p, b, token), setId);
+      console.log(`  deleted ${deleted} screenshot(s).`);
+    }
   }
 
   const uploaded = [];
@@ -205,6 +238,14 @@ async function run() {
   for (const u of uploaded) {
     console.log(`  ${u.file}  ${u.bytes} bytes  id:${u.screenshotId}`);
   }
+
+  console.log('\nRead-back:');
+  const shots = await readScreenshotSet((m, p, b) => ascApi(m, p, b, token), setId);
+  for (const s of shots) {
+    console.log(`  ${s.fileName ?? s.id}  state:${s.state ?? '(unknown)'}  checksum:${s.checksum ?? '(pending)'}`);
+  }
 }
 
-run().catch(e => { console.error(e.message); process.exit(1); });
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  run().catch(e => { console.error(e.message); process.exit(1); });
+}

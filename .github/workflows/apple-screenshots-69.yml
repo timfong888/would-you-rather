@@ -18,6 +18,11 @@ on:
         type: boolean
         required: true
         default: false
+      replace:
+        description: 'Replace mode: delete existing set before uploading (requires apply=true)'
+        type: boolean
+        required: false
+        default: false
 
 permissions:
   contents: read
@@ -43,4 +48,5 @@ jobs:
           ASC_PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}
           APP_ID: ${{ inputs.app_id }}
           APPLY: ${{ inputs.apply }}
+          REPLACE: ${{ inputs.replace }}
         run: node scripts/asc-screenshots-69.mjs
