@@ -9,7 +9,7 @@ import { createPrivateKey, sign } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 
 const EDITABLE_STATES = [
-  'PREPARE_FOR_SUBMISSION', 'WAITING_FOR_REVIEW',
+  'PREPARE_FOR_SUBMISSION',
   'DEVELOPER_REJECTED', 'REJECTED', 'METADATA_REJECTED',
 ];
 
