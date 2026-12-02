@@ -259,6 +259,39 @@ function makeOpenLinkFlow(openLinkUrl: string): { dir: string } {
   return { dir };
 }
 
+function makeUnquotedOpenLinkFlow(url: string): { dir: string } {
+  const dir = mkdtempSync(join(process.cwd(), 'store', 'ios', 'screenshots', 'route-test-'));
+  writeFileSync(
+    join(dir, 'unquoted-link.yaml'),
+    [
+      'appId: com.timfong888.wouldyourather',
+      'name: Unquoted openLink test',
+      '---',
+      '- launchApp:',
+      '    clearState: true',
+      `- openLink: ${url}`,
+    ].join('\n'),
+  );
+  return { dir };
+}
+
+function makeTapOnFlow(tapSelector: string): { dir: string } {
+  const dir = mkdtempSync(join(process.cwd(), 'store', 'ios', 'screenshots', 'preflight-test-'));
+  writeFileSync(
+    join(dir, 'tap-test.yaml'),
+    [
+      'appId: com.timfong888.wouldyourather',
+      'name: Tap test',
+      '---',
+      '- extendedWaitUntil:',
+      '    visible: "Would You Rather?"',
+      '    timeout: 90000',
+      `- tapOn: "${tapSelector}"`,
+    ].join('\n'),
+  );
+  return { dir };
+}
+
 test('preflight passes for a valid question ID in openLink', () => {
   const { dir } = makeOpenLinkFlow('would-you-rather:///game/hl-1?cat=high-life&idx=0');
   try {
@@ -411,20 +444,8 @@ test('preflight fails for game route with extra path segments', () => {
 
 test('preflight detects and fails an unquoted openLink with a bad question ID', () => {
   // openLink: would-you-rather:///game/hl-9999 (unquoted) must not be silently skipped
-  const dir = mkdtempSync(join(process.cwd(), 'store', 'ios', 'screenshots', 'route-test-'));
+  const { dir } = makeUnquotedOpenLinkFlow('would-you-rather:///game/hl-9999');
   try {
-    mkdirSync(dir, { recursive: true });
-    writeFileSync(
-      join(dir, 'unquoted-link.yaml'),
-      [
-        'appId: com.timfong888.wouldyourather',
-        'name: Unquoted openLink test',
-        '---',
-        '- launchApp:',
-        '    clearState: true',
-        '- openLink: would-you-rather:///game/hl-9999',
-      ].join('\n'),
-    );
     const r = spawnSync(process.execPath, [SCRIPT], {
       env: { ...process.env, MAESTRO_SCREENSHOTS_DIR: dir },
       encoding: 'utf8',
@@ -462,6 +483,45 @@ test('preflight passes for double-slash form of a valid game link', () => {
       encoding: 'utf8',
     });
     assert.strictEqual(r.status, 0, `should pass for double-slash form — output:\n${r.stdout}${r.stderr}`);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('preflight passes tapOn with trailing .* (regex tap matches iOS merged text nodes)', () => {
+  // iOS accessibility merges sibling Text nodes: "START PLAYING" + "🎲" → "START PLAYING 🎲".
+  // Maestro full-match regex requires a trailing .* to match the combined element.
+  // The preflight must accept tapOn: "START PLAYING.*" without false-failing.
+  const { dir } = makeTapOnFlow('START PLAYING.*');
+  try {
+    const r = spawnSync(process.execPath, [SCRIPT], {
+      env: { ...process.env, MAESTRO_SCREENSHOTS_DIR: dir },
+      encoding: 'utf8',
+    });
+    assert.strictEqual(
+      r.status,
+      0,
+      `preflight should pass tapOn "START PLAYING.*" — stdout:\n${r.stdout}\nstderr:\n${r.stderr}`,
+    );
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('preflight validates and passes a valid unquoted openLink', () => {
+  // openLink: would-you-rather:///game/hl-1 (no quotes) must be extracted and validated,
+  // not silently skipped. A valid ID must pass, not trigger a false failure.
+  const { dir } = makeUnquotedOpenLinkFlow('would-you-rather:///game/hl-1');
+  try {
+    const r = spawnSync(process.execPath, [SCRIPT], {
+      env: { ...process.env, MAESTRO_SCREENSHOTS_DIR: dir },
+      encoding: 'utf8',
+    });
+    assert.strictEqual(
+      r.status,
+      0,
+      `preflight should pass for unquoted valid openLink — output:\n${r.stdout}${r.stderr}`,
+    );
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
