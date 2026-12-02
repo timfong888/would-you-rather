@@ -62,6 +62,18 @@ test('pngDimensions: reads arbitrary dimensions correctly', () => {
 
 // --- Dry-run integration tests ---
 
+// Create a self-contained temp directory with 6 minimal valid 1320×2868 PNGs so
+// dry-run tests do not depend on files committed to the repo.  The dir lives
+// inside store/ios/screenshots/ so it passes the script's repo-root safety check.
+function setupTestScreenshots(): string {
+  const dir = mkdtempSync(join(process.cwd(), 'store', 'ios', 'screenshots', 'test-'));
+  _tempDirs.push(dir);
+  for (const name of ['01-question', '02-share', '03-match', '04-categories', '05-kids', '06-paywall']) {
+    writeFileSync(join(dir, `${name}.png`), makePngBuf(1320, 2868));
+  }
+  return dir;
+}
+
 function dryRunResult(extraEnv: Record<string, string> = {}) {
   return spawnSync(
     process.execPath,
@@ -74,6 +86,7 @@ function dryRunResult(extraEnv: Record<string, string> = {}) {
         ASC_PRIVATE_KEY: pem,
         APP_ID: '6836653723',
         APPLY: 'false',
+        SCREENSHOT_DIR: setupTestScreenshots(),
         ...extraEnv,
       } as unknown as NodeJS.ProcessEnv,
       encoding: 'utf8',

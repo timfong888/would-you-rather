@@ -17,7 +17,7 @@ import { createPrivateKey, sign, createHash } from 'node:crypto';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
-const SCREENSHOT_DIR = 'store/ios/screenshots/iphone-6.9';
+const SCREENSHOT_DIR = process.env.SCREENSHOT_DIR ?? 'store/ios/screenshots/iphone-6.9';
 const DISPLAY_TYPE = 'APP_IPHONE_69';
 const EXPECTED_WIDTH = 1320;
 const EXPECTED_HEIGHT = 2868;
