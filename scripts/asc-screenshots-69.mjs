@@ -197,6 +197,11 @@ async function run() {
       console.error(`${name}: not a valid PNG`);
       process.exit(2);
     }
+    // Reject truncated stubs (signature+IHDR only); a real screenshot is always several KB.
+    if (data.length < 1024) {
+      console.error(`${name}: file is too small (${data.length} bytes) — capture has not run yet`);
+      process.exit(2);
+    }
     if (dims.width !== EXPECTED_WIDTH || dims.height !== EXPECTED_HEIGHT) {
       console.error(`${name}: expected ${EXPECTED_WIDTH}×${EXPECTED_HEIGHT}, got ${dims.width}×${dims.height}`);
       process.exit(2);
