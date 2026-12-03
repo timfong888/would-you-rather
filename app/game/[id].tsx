@@ -417,11 +417,15 @@ export default function GameScreen() {
   const pctFor = (label: 'A' | 'B'): number | undefined =>
     confirmed && result.kind === 'percent' ? (label === 'A' ? result.a : result.b) : undefined;
 
-  const pageTitle = `Would You Rather: ${question.optionA} — or — ${question.optionB}?`;
-  const truncatedTitle = pageTitle.length > 100
-    ? `Would You Rather? ${category ? `[${category.label}]` : ''} — Play Now`
-    : pageTitle;
-  const pageDescription = `Would you rather ${question.optionA.toLowerCase()} — or — ${question.optionB.toLowerCase()}? Cast your vote and see how others answered.`;
+  const rawQuestionTitle = `Would You Rather ${question.optionA} or ${question.optionB}?`;
+  const questionTitlePart = rawQuestionTitle.length > 60
+    ? rawQuestionTitle.slice(0, rawQuestionTitle.lastIndexOf(' ', 59) || 59) + '…'
+    : rawQuestionTitle;
+  const truncatedTitle = `${questionTitlePart} | Would You Rather`;
+  const rawDescription = `Would you rather ${question.optionA.toLowerCase()} or ${question.optionB.toLowerCase()}? Pick a side and see how others voted.`;
+  const pageDescription = rawDescription.length > 155
+    ? rawDescription.slice(0, rawDescription.lastIndexOf(' ', 154) || 154) + '…'
+    : rawDescription;
 
   return (
     <ScrollView
