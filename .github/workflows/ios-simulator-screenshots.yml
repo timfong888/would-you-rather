@@ -16,12 +16,18 @@ name: iOS App Store screenshots (iPhone 6.9")
 # See store/ios/storyboard.json shot 06-paywall note.
 on:
   workflow_dispatch:
+  workflow_call:  # Called by submission workflows (apple-screenshots-69.yml when apply=true)
+  issues:
+    types: [labeled]   # capture-screenshots label on an issue
+  issue_comment:
+    types: [created]   # /capture comment, checked against commenter write permission
 
 permissions:
   contents: read
 
+# Single global slot: a newer request cancels the running one regardless of trigger.
 concurrency:
-  group: ios-screenshots-${{ github.workflow }}-${{ github.ref }}
+  group: ios-screenshots
   cancel-in-progress: true
 
 env:
@@ -29,12 +35,47 @@ env:
   MAESTRO_VERSION: 2.12.1
   MAESTRO_SHA256: 54dbb0716425626604973cbb374c585ca30272375d9ce15177a1152765ddd9d7
   EXPO_PUBLIC_DEPLOY_ENV: development
+  # Run 7 failure: IOSDriverTimeoutException — simulator home screen visible, driver not ready
+  # in time on the macOS CI runner. 90 s is well above Maestro's default ~30 s.
+  MAESTRO_DRIVER_STARTUP_TIMEOUT: "90000"
 
 jobs:
+  # Authorization gate: filters trigger-specific conditions before the expensive build.
+  # - workflow_dispatch / workflow_call: always pass through.
+  # - issues.labeled: only the 'capture-screenshots' label proceeds.
+  # - issue_comment: only '/capture' comments from users with write access proceed.
+  # Downstream jobs (preflight, screenshots) are skipped automatically when gate is skipped.
+  gate:
+    name: Gate — authorize trigger
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    if: >
+      github.event_name == 'workflow_dispatch' ||
+      github.event_name == 'workflow_call' ||
+      (github.event_name == 'issues' && github.event.label.name == 'capture-screenshots') ||
+      (github.event_name == 'issue_comment' && contains(github.event.comment.body, '/capture'))
+    steps:
+      - name: Check commenter has write access
+        if: github.event_name == 'issue_comment'
+        env:
+          ASSOC: ${{ github.event.comment.author_association }}
+        run: |
+          case "$ASSOC" in
+            OWNER|MEMBER|COLLABORATOR)
+              echo "author_association=$ASSOC — authorized"
+              ;;
+            *)
+              echo "ERROR: author_association=$ASSOC — OWNER, MEMBER, or COLLABORATOR required"
+              exit 1
+              ;;
+          esac
+
   # Fast gate: validates every Maestro assertion text exists in app source.
   # Runs on ubuntu-latest in <1 min so a stale assertion fails before the
   # 60-min macOS build starts.
   preflight:
+    needs: [gate]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
@@ -231,11 +272,11 @@ jobs:
           retention-days: 7
 
   # Commits the 6 composed PNGs to screenshots/auto and opens/updates a PR to main.
-  # Runs only on a workflow_dispatch from main; uses contents: write on this job only.
+  # Runs for any trigger from the default branch, plus workflow_call (called by submission workflows).
   publish-screenshots:
     name: Publish screenshots to repo
     needs: screenshots
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' || github.event_name == 'workflow_call'
     runs-on: ubuntu-latest
 
     permissions:

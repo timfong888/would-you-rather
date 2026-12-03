@@ -28,10 +28,26 @@ permissions:
   contents: read
 
 jobs:
+  # Capture fresh screenshots before an apply run so the upload always uses current art.
+  # Skipped for dry-run dispatches (apply=false). Requires write permissions so
+  # ios-simulator-screenshots.yml can commit to screenshots/auto and merge to main.
+  capture:
+    name: Capture screenshots (apply only)
+    if: inputs.apply
+    permissions:
+      contents: write
+      pull-requests: write
+    uses: ./.github/workflows/ios-simulator-screenshots.yml
+
   upload:
+    needs: [capture]
     runs-on: ubuntu-latest
     # Key-holding job: runs only from main (GitHub environment branch rule, #246).
-    if: github.actor == 'timfong888'
+    # always() lets this run even when capture was skipped (dry run).
+    if: >
+      always() &&
+      github.actor == 'timfong888' &&
+      (!inputs.apply || needs.capture.result == 'success')
     environment: apple-ops
     timeout-minutes: 15
     steps:
