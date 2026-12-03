@@ -60,40 +60,6 @@ jobs:
             }
             console.log(`Found ${findings.length} vulnerability(ies) >= MEDIUM`);
 
-            // Ensure label exists
-            try {
-              await github.rest.issues.getLabel({
-                owner: context.repo.owner, repo: context.repo.repo, name: 'osv-vulnerability',
-              });
-            } catch {
-              await github.rest.issues.createLabel({
-                owner: context.repo.owner, repo: context.repo.repo,
-                name: 'osv-vulnerability', color: 'e11d48', description: 'Flagged by OSV-Scanner',
-              });
-            }
-
-            const { data: open } = await github.rest.issues.listForRepo({
-              owner: context.repo.owner, repo: context.repo.repo,
-              state: 'open', labels: 'osv-vulnerability', per_page: 100,
-            });
-            for (const f of findings) {
-              const title = `OSV: ${f.id} in ${f.name}@${f.version} [${f.sev}]`;
-              if (open.some(i => i.title === title)) {
-                console.log('Already open:', title);
-                continue;
-              }
-              await github.rest.issues.create({
-                owner: context.repo.owner, repo: context.repo.repo,
-                title,
-                body: [
-                  `**Package:** \`${f.name}@${f.version}\` (${f.ecosystem})`,
-                  `**Severity:** ${f.sev}`,
-                  `**ID:** [${f.id}](https://osv.dev/vulnerability/${f.id})`,
-                  `**Summary:** ${f.summary}`,
-                  '',
-                  `*Found by OSV-Scanner on ${new Date().toISOString().slice(0, 10)}.*`,
-                ].join('\n'),
-                labels: ['osv-vulnerability'],
-              });
-              console.log('Opened issue:', title);
-            }
+            // One issue per package@version (not one per GHSA)
+            const { openOsvIssues } = await import(`${process.env.GITHUB_WORKSPACE}/.github/scripts/osv-open-issues.mjs`);
+            await openOsvIssues({ github, context, findings });
