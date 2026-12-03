@@ -2,7 +2,7 @@
 
 **Tranche rule (Tim, 2026-12-03, #238):** positions 1-5 are free; tranche 1 (positions 6-20) unlocks for $1.99; tranche 2 (positions 21-end) unlocks for an additional $1.99 per category. `wyr_premium_all` opens tranche 1 of **every** category, adult and kids alike. This supersedes D22 (#255: single purchase, no tranches).
 
-Created in App Store Connect by hand, or by the **Apple IAP create** workflow (`.github/workflows/apple-iap-create.yml`, input `store/ios/iap-products.json`): dry run by default, writes only with `apply=true` and `confirm=CREATE-IAPS`, run only with Tim's go. The create workflow skips ids that exist. Prices are the ones Tim approved on 2026-11-18. Product ids match `lib/tranche-rule.ts` and the RevenueCat Test Store catalog exactly.
+Created in App Store Connect by hand, or by the **Apple IAP create** workflow (`.github/workflows/apple-iap-create.yml`, input `store/ios/iap-products.json`): dry run by default, writes only with `apply=true` and `confirm=CREATE-9-IAPS`, run only with Tim's go. The create workflow skips ids that exist. Prices are the ones Tim approved on 2026-11-18. Product ids match `lib/tranche-rule.ts` and the RevenueCat Test Store catalog exactly.
 
 **Status as of 2026-12-03:** 17 tranche-1 products EXIST in App Store Connect (`READY_TO_SUBMIT`). 13 tranche-2 products (all categories with >20 questions) are NEW — not yet created. `kids-family` is free and has no product. Midnight Secrets and Deep Desires are excluded from iOS v1 (Tim, 2026-11-18); their products are not listed.
 
