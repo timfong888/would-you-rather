@@ -331,9 +331,9 @@ export const SEO_PAGES: SeoPageDef[] = [
   },
   {
     slug: 'christmas-would-you-rather-questions-for-kids',
-    title: 'Christmas Would You Rather Questions for Kids',
+    title: 'Christmas Would You Rather Questions for Kids (Ages 4–11)',
     description:
-      '18 Christmas would you rather questions for kids: elves or reindeer, snowman or snowball fight. Festive, free and ready to play at the table or by the tree.',
+      '18 Christmas would you rather questions for kids ages 4–11: elves or reindeer, snowman or snowball fight. Festive, free and grouped by age.',
     headline: 'Christmas "Would You Rather" Questions for Kids',
     subheadline: 'Elves or reindeer? Sledding or skating? Eighteen festive questions for the most wonderful (and most waiting) time of the year.',
     ctaLabel: 'Play a Christmas Question →',
@@ -342,22 +342,51 @@ export const SEO_PAGES: SeoPageDef[] = [
     audienceType: 'Families with children',
     ages: { min: 4, max: 11 },
     bestFor: 'Ages 4–11 · Christmas Eve · holiday travel · school parties',
+    updated: '2026-12-03',
     answerQuestion: "What are good Christmas \"would you rather\" questions for kids?",
     answer:
-      "Good Christmas \"would you rather\" questions for kids are festive and easy to picture: be one of Santa's elves or one of his reindeer, build a snowman or have a snowball fight, open one present a day or all at once. They fill December's waiting time, from car rides to Christmas Eve, and work for school parties too.",
+      "Good Christmas \"would you rather\" questions for kids are festive and easy to picture: be one of Santa's elves or one of his reindeer, build a snowman or have a snowball fight, open one present a day or all at once. They work for ages 4 to 11 — younger kids enjoy the simpler picks (snowman or snowball fight, decorate the tree or cookies), while older kids debate the trickier ones (live at the North Pole or a gingerbread house). Great for Christmas Eve waiting, holiday car trips and school parties.",
     faq: [
-      { q: "How can families use Christmas \"would you rather\" questions?", a: "Play one question each night in December as a small advent tradition, or use them on holiday car trips and while waiting for relatives to arrive." },
-      { q: "Are Christmas \"would you rather\" questions good for a class party?", a: "Yes. Read a question aloud and have children vote by standing on the elf side or the reindeer side of the room. It takes seconds and gets everyone moving." },
+      {
+        q: "How can families use Christmas \"would you rather\" questions?",
+        a: "Play one question each night in December as a small advent tradition, or use them on holiday car trips and while waiting for relatives to arrive. Each question takes under a minute, so a single one can fill a quiet moment, or you can run through five or six in a row.",
+      },
+      {
+        q: "What age are these Christmas questions good for?",
+        a: "Ages 4 to 11. For little kids (ages 4–6), the simpler picks work best: build a snowman or have a snowball fight, decorate the tree or decorate cookies. For older kids (ages 7–11), try the bigger scenarios: live at the North Pole or in a giant gingerbread house, have snow every day in December or Christmas lights on every house. Both groups play the same list, but the \"why?\" gets longer as kids get older.",
+      },
+      {
+        q: "Are these good for a classroom Christmas party?",
+        a: "Yes. Read a question aloud and have children vote by standing on the \"elf\" side or the \"reindeer\" side of the room. It takes under a minute, needs nothing, and gets everyone moving. All 18 questions are written for ages 4 to 11 with no brand names or scary themes, so they suit school settings.",
+      },
+      {
+        q: "Is there a printable Christmas would you rather list for kids?",
+        a: "This page prints from any browser: tap File → Print or press Ctrl+P (Cmd+P on Mac). All 18 questions load without an account or install, and the page is free.",
+      },
     ],
     intro: [
-      'December is full of waiting: for the cookies to bake, for relatives to arrive, for Christmas morning. These questions fill the gaps with something better than "are we there yet?"',
-      'They are all about the season: snow, Santa\'s workshop, gingerbread, presents, hot chocolate. Grandparents and kids can play them together.',
+      'December is full of waiting: for the cookies to bake, for relatives to arrive, for Christmas morning. These 18 questions fill the gaps with something better than "are we there yet?"',
+      'They are all about the season: snow, Santa\'s workshop, gingerbread, presents, hot chocolate. Each one has two choices kids genuinely want, so the follow-up "why?" turns a two-second pick into a real conversation. Ages 4 to 11 — grandparents and little kids can play the same questions together.',
     ],
     tips: [
-      { title: 'An advent question', body: 'Play one question a night in December. It becomes a small tradition the kids remind you about.' },
-      { title: 'Class party', body: 'Teachers: read one aloud and have kids vote by standing on the "elf" side or the "reindeer" side of the room.' },
+      {
+        title: 'An advent question',
+        body: 'Play one question a night in December. It becomes a small tradition the kids remind you about.',
+      },
+      {
+        title: 'Class party',
+        body: 'Teachers: read one aloud and have kids vote by standing on the "elf" side or the "reindeer" side of the room. Fast, clean and no materials needed.',
+      },
+      {
+        title: 'For little kids (ages 4–6)',
+        body: 'Start with the simpler picks: snowman or snowball fight, decorate the tree or decorate cookies. No scenario-building needed — kids can picture these immediately.',
+      },
+      {
+        title: 'For older kids (ages 7–11)',
+        body: 'The bigger scenarios work better here: North Pole vs gingerbread house, riding in Santa\'s sleigh vs driving a snowplow. Ask "why?" — older kids will argue for minutes.',
+      },
     ],
-    listHeading: '18 Christmas Questions',
+    listHeading: '18 Christmas "Would You Rather" Questions for Kids',
     questionTag: 'christmas',
     categoryIds: ['holiday-table'],
     limit: 18,
