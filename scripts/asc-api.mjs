@@ -1,9 +1,11 @@
 #!/usr/bin/env node
 // Read-only App Store Connect API helper. Used by .github/workflows/apple-ops.yml.
 // Env: ASC_KEY_ID, ASC_ISSUER_ID, ASC_PRIVATE_KEY (.p8 contents). Never printed.
-// Usage: node scripts/asc-api.mjs <app|builds|prerelease|bundle-ids|iap|build-icon|versions|iap-images|iap-screenshots> --app <ascAppId>
+// Usage: node scripts/asc-api.mjs <app|builds|prerelease|bundle-ids|iap|build-icon|versions|iap-images|iap-screenshots|listing> --app <ascAppId>
 // GET requests only. Nothing here writes to App Store Connect. URLs in responses are hidden.
 import { createPrivateKey, sign } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { diffListing, printDiff } from './lib/ascListing.mjs';
 
 const { ASC_KEY_ID, ASC_ISSUER_ID, ASC_PRIVATE_KEY } = process.env;
 for (const [k, v] of Object.entries({ ASC_KEY_ID, ASC_ISSUER_ID, ASC_PRIVATE_KEY })) {
@@ -34,7 +36,7 @@ async function get(path) {
 const [cmd, ...rest] = process.argv.slice(2);
 const appId = rest[rest.indexOf('--app') + 1];
 if (!cmd || (cmd !== 'bundle-ids' && !appId)) {
-  console.error('Usage: asc-api.mjs <app|builds|prerelease|bundle-ids|iap|build-icon|versions|iap-images|iap-screenshots> --app <ascAppId>');
+  console.error('Usage: asc-api.mjs <app|builds|prerelease|bundle-ids|iap|build-icon|versions|iap-images|iap-screenshots|listing> --app <ascAppId>');
   process.exit(2);
 }
 
@@ -71,7 +73,7 @@ const perIap = {
     '?fields[inAppPurchaseAppStoreReviewScreenshots]=fileName,fileSize,assetDeliveryState',
 };
 paths.uploads = paths.prerelease; // 'uploads' kept as the workflow's option name (buildUploads has no list endpoint)
-if (!paths[cmd] && !perIap[cmd]) { console.error(`Unknown command ${cmd}`); process.exit(2); }
+if (!paths[cmd] && !perIap[cmd] && cmd !== 'listing') { console.error(`Unknown command ${cmd}`); process.exit(2); }
 
 // Hide URLs (they can carry tokens) and reduce iconAssetToken to presence and size.
 function clean(v, key) {
@@ -120,6 +122,68 @@ async function getAll(firstPath) {
     if (u.origin !== 'https://api.appstoreconnect.apple.com') { console.log('WARNING: next page is on another host; not followed.'); return { first, rows: all, failed: null }; }
     res = await get(u.pathname + u.search);
   }
+}
+
+if (cmd === 'listing') {
+  const repo = JSON.parse(readFileSync('store/ios/listing-final.json', 'utf8'));
+  let allOk = true;
+
+  function logStep(label, res, safePath) {
+    console.log(`HTTP ${res.status}  [${label}]  path=${safePath}`);
+    if (res.status >= 400) {
+      allOk = false;
+      if (res.body?.errors) {
+        for (const e of res.body.errors) console.log(`  ERROR ${e.status} ${e.code}: ${scrub(e.title)} - ${scrub(e.detail)}`);
+      }
+    }
+    return res.status < 400;
+  }
+
+  // 1. appInfo id — no sort parameter (not supported by this endpoint)
+  const aiListRes = await get(`/v1/apps/${appId}/appInfos?limit=1`);
+  logStep('appInfos', aiListRes, `/v1/apps/<id>/appInfos`);
+  const appInfoId = aiListRes.body.data?.[0]?.id;
+
+  // 2. en-US appInfoLocalization (name, subtitle, privacyPolicyUrl)
+  let aiLocRes = { status: 200, body: { data: [] } };
+  if (appInfoId) {
+    aiLocRes = await get(
+      `/v1/appInfos/${appInfoId}/appInfoLocalizations` +
+      '?filter[locale]=en-US&fields[appInfoLocalizations]=name,subtitle,privacyPolicyUrl',
+    );
+    logStep('appInfoLocalizations', aiLocRes, `/v1/appInfos/<id>/appInfoLocalizations`);
+  }
+
+  // 3. iOS version + copyright — sort is not supported by appStoreVersions; filter to iOS platform
+  const verRes = await get(
+    `/v1/apps/${appId}/appStoreVersions` +
+    '?limit=1&filter[platform]=IOS&fields[appStoreVersions]=versionString,copyright',
+  );
+  logStep('appStoreVersions', verRes, `/v1/apps/<id>/appStoreVersions`);
+  const verData = verRes.body.data?.[0];
+  const versionId = verData?.id;
+  const copyright = verData?.attributes?.copyright ?? '';
+
+  // 4. en-US appStoreVersionLocalization (description, keywords, etc.)
+  let verLocRes = { status: 200, body: { data: [] } };
+  if (versionId) {
+    verLocRes = await get(
+      `/v1/appStoreVersions/${versionId}/appStoreVersionLocalizations` +
+      '?filter[locale]=en-US&fields[appStoreVersionLocalizations]=description,keywords,promotionalText,supportUrl,marketingUrl,whatsNew',
+    );
+    logStep('appStoreVersionLocalizations', verLocRes, `/v1/appStoreVersions/<id>/appStoreVersionLocalizations`);
+  }
+
+  const aiLoc = aiLocRes.body.data?.[0]?.attributes ?? {};
+  const verLoc = verLocRes.body.data?.[0]?.attributes ?? {};
+  const live = {
+    appInfo: { name: aiLoc.name, subtitle: aiLoc.subtitle, privacyPolicyUrl: aiLoc.privacyPolicyUrl },
+    version: { copyright, ...verLoc },
+  };
+
+  console.log(`version: ${verData?.attributes?.versionString ?? '?'}  appInfoId: ${appInfoId ?? '?'}`);
+  console.log(printDiff(diffListing(live, repo)));
+  process.exit(allOk ? 0 : 1);
 }
 
 if (perIap[cmd]) {
