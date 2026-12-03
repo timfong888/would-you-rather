@@ -1,11 +1,11 @@
 name: Icon compile and verify (macOS)
 
-# Dispatched by the orchestrator to verify the split-path .icon bundle.
+# Dispatched to verify the two-bubbles .icon bundle (concept E, selected in #392).
 # No secrets required. Renders all appearance variants and commits the PNGs to
-# this branch so the orchestrator can read them without downloading artifacts.
+# this branch so the reviewer can inspect them without downloading artifacts.
 #
 # SCHEMA NOTE: The .icon JSON schema used here is unverified against Apple's
-# official docs — see design/icon/split-path/split-path.icon/SCHEMA_NOTE.md.
+# official docs — see design/icon/two-bubbles/two-bubbles.icon/icon.json.
 # If actool rejects the bundle, the xcassets fallback step runs instead.
 
 on:
@@ -34,6 +34,15 @@ jobs:
         with:
           fetch-depth: 0
 
+      - name: Refuse to run on the default branch
+        run: |
+          CURRENT_BRANCH="$(git rev-parse --abbrev-ref HEAD)"
+          if [ "$CURRENT_BRANCH" = "main" ] || [ "$CURRENT_BRANCH" = "master" ]; then
+            echo "::error::This workflow must not be dispatched from the default branch ($CURRENT_BRANCH). Re-dispatch from a feature branch."
+            exit 1
+          fi
+          echo "Branch: $CURRENT_BRANCH — OK"
+
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
@@ -42,20 +51,32 @@ jobs:
       - name: Install Python image libs
         run: pip3 install cairosvg Pillow
 
-      - name: Render split-path layers to PNG
+      - name: Render two-bubbles layers to PNG
         run: |
           python3 - << 'PYEOF'
           import os, cairosvg, json
           from PIL import Image
 
-          icon_dir = "design/icon/split-path/split-path.icon"
-          out_dir = "design/icon/split-path/split-path.icon/_renders"
+          icon_dir = "design/icon/two-bubbles/two-bubbles.icon"
+          out_dir = "design/icon/two-bubbles/two-bubbles.icon/_renders"
           os.makedirs(out_dir, exist_ok=True)
 
           appearances = {
-              "default": {"Background": "Background.svg", "Fork": "Fork.svg", "LeftDot": "LeftDot.svg", "RightDot": "RightDot.svg"},
-              "dark":    {"Background": "Background-dark.svg", "Fork": "Fork.svg", "LeftDot": "LeftDot.svg", "RightDot": "RightDot.svg"},
-              "tinted":  {"Background": "Background-tinted.svg", "Fork": "Fork.svg", "LeftDot": "LeftDot-tinted.svg", "RightDot": "RightDot-tinted.svg"},
+              "default": {
+                  "Background": "Background.svg",
+                  "BubbleCoral": "BubbleCoral.svg",
+                  "BubbleTeal": "BubbleTeal.svg",
+              },
+              "dark": {
+                  "Background": "Background-dark.svg",
+                  "BubbleCoral": "BubbleCoral.svg",
+                  "BubbleTeal": "BubbleTeal.svg",
+              },
+              "tinted": {
+                  "Background": "Background-tinted.svg",
+                  "BubbleCoral": "BubbleCoral.svg",
+                  "BubbleTeal": "BubbleTeal-tinted.svg",
+              },
           }
 
           sizes = [1024, 180, 60]
@@ -71,10 +92,9 @@ jobs:
                   else:
                       composite = Image.alpha_composite(composite, img)
 
-              # Save at each size
               for size in sizes:
                   resized = composite.resize((size, size), Image.LANCZOS).convert("RGB")
-                  out_path = os.path.join(out_dir, f"split-path-layered-{appearance}-{size}.png")
+                  out_path = os.path.join(out_dir, f"two-bubbles-layered-{appearance}-{size}.png")
                   resized.save(out_path, "PNG")
                   print(f"  {out_path}")
 
@@ -85,12 +105,11 @@ jobs:
         id: actool
         run: |
           set -e
-          ICON_DIR="design/icon/split-path/split-path.icon"
+          ICON_DIR="design/icon/two-bubbles/two-bubbles.icon"
           RENDERS="${ICON_DIR}/_renders"
           XCASSETS="build_tmp/AppIcon.xcassets/AppIcon.appiconset"
           mkdir -p "$XCASSETS"
 
-          # Build a minimal Contents.json for a universal 1024x1024 icon
           cat > "$XCASSETS/Contents.json" << 'JSON'
           {
             "images": [
@@ -102,9 +121,9 @@ jobs:
           }
           JSON
 
-          cp "${RENDERS}/split-path-layered-default-1024.png" "$XCASSETS/default-1024.png"
-          cp "${RENDERS}/split-path-layered-dark-1024.png"    "$XCASSETS/dark-1024.png"
-          cp "${RENDERS}/split-path-layered-tinted-1024.png"  "$XCASSETS/tinted-1024.png"
+          cp "${RENDERS}/two-bubbles-layered-default-1024.png" "$XCASSETS/default-1024.png"
+          cp "${RENDERS}/two-bubbles-layered-dark-1024.png"    "$XCASSETS/dark-1024.png"
+          cp "${RENDERS}/two-bubbles-layered-tinted-1024.png"  "$XCASSETS/tinted-1024.png"
 
           cat > build_tmp/AppIcon.xcassets/Contents.json << 'JSON'
           { "info": { "version": 1, "author": "xcode" } }
@@ -126,7 +145,7 @@ jobs:
       - name: Report actool outcome
         run: |
           if [ "${{ steps.actool.outputs.actool_failed }}" = "true" ]; then
-            echo "::notice::actool compile skipped/failed — schema unverified. Python-rendered PNGs are the preview. See SCHEMA_NOTE.md."
+            echo "::notice::actool compile skipped/failed — schema unverified. Python-rendered PNGs are the preview."
           else
             echo "::notice::actool compile succeeded."
           fi
@@ -136,9 +155,9 @@ jobs:
         run: |
           git config user.name  "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add design/icon/split-path/split-path.icon/_renders/
+          git add design/icon/two-bubbles/two-bubbles.icon/_renders/
           git diff --cached --quiet && echo "Nothing to commit" && exit 0
-          git commit -m "312: [icon] add layered .icon bundle rendered previews
+          git commit -m "312: [icon] add two-bubbles .icon bundle rendered previews
 
           Rendered by icon-compile-verify workflow on $(date -u +%Y-%m-%dT%H:%M:%SZ).
           Appearances: default, dark, tinted × sizes 1024, 180, 60.
@@ -150,6 +169,6 @@ jobs:
       - name: Upload renders as artifact
         uses: actions/upload-artifact@v4
         with:
-          name: split-path-layered-renders
-          path: design/icon/split-path/split-path.icon/_renders/
+          name: two-bubbles-layered-renders
+          path: design/icon/two-bubbles/two-bubbles.icon/_renders/
           retention-days: 30

@@ -67,6 +67,7 @@ function AppLayout() {
             color: colors.text,
           },
           headerShadowVisible: false,
+          headerBackVisible: true,
           headerLeft: () => <BrandMark size={28} />,
           headerRight: () => <HeaderActions />,
           contentStyle: {
