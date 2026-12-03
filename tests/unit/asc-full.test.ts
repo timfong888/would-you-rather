@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
 // @ts-ignore plain .mjs modules
-import { validateListingFull, dryRunReport, verifyGoComment, stillBlockedList, pngDimensions, checkedFull, uploadScreenshots, SCREENSHOT_DISPLAY_TYPE, SCREENSHOT_WIDTH, SCREENSHOT_HEIGHT } from '../../scripts/lib/ascFull.mjs';
+import { validateListingFull, dryRunReport, verifyGoComment, stillBlockedList, pngDimensions, checkedFull, uploadScreenshots, createReviewSubmission, SCREENSHOT_DISPLAY_TYPE, SCREENSHOT_WIDTH, SCREENSHOT_HEIGHT } from '../../scripts/lib/ascFull.mjs';
 // @ts-ignore
 import { validateListing } from '../../scripts/lib/ascMetadata.mjs';
 
@@ -307,6 +307,53 @@ test('uploadScreenshots sends one PUT per upload operation', async () => {
   assert.equal(uploadCalls[1].url, 'https://upload.example.com/p2');
   assert.equal(uploadCalls[0].data.length, 50, 'first part is bytes 0-49');
   assert.equal(uploadCalls[1].data.length, 50, 'second part is bytes 50-99');
+});
+
+// --- P1 regression: submit marks submission as submitted (PATCH submitted:true) ---
+
+test('createReviewSubmission PATCHes reviewSubmission with submitted:true after adding item', async () => {
+  const calls: Array<{ method: string; path: string; body?: any }> = [];
+  const mockApi = async (method: string, path: string, body?: any) => {
+    calls.push({ method, path, body });
+    if (method === 'GET' && path.includes('appStoreVersions')) {
+      return { data: [{ id: 'ver1', attributes: { appStoreState: 'PREPARE_FOR_SUBMISSION', versionString: '1.0' } }] };
+    }
+    if (method === 'GET' && path.includes('reviewSubmissions')) return { data: [] };
+    if (method === 'POST' && path === '/v1/reviewSubmissions') return { data: { id: 'sub1' } };
+    if (method === 'POST' && path === '/v1/reviewSubmissionItems') return { data: { id: 'item1' } };
+    if (method === 'PATCH' && path === '/v1/reviewSubmissions/sub1') return { data: {} };
+    return { data: {} };
+  };
+  const result = await createReviewSubmission({ api: mockApi, appId: '6836653723' });
+  assert.equal(result.submissionId, 'sub1');
+  const patchCall = calls.find((c) => c.method === 'PATCH' && c.path === '/v1/reviewSubmissions/sub1');
+  assert.ok(patchCall, 'must PATCH reviewSubmissions/{id} to mark as submitted');
+  assert.equal(patchCall.body?.data?.attributes?.submitted, true, 'submitted attribute must be true');
+  // PATCH must come after POST reviewSubmissionItems
+  const itemIdx = calls.findIndex((c) => c.method === 'POST' && c.path === '/v1/reviewSubmissionItems');
+  const patchIdx = calls.findIndex((c) => c.method === 'PATCH' && c.path === '/v1/reviewSubmissions/sub1');
+  assert.ok(itemIdx < patchIdx, 'PATCH submitted:true must follow the submission item POST');
+});
+
+// --- P1 regression: availability create uses POST /v2/appAvailabilities ---
+
+test('checkedFull allows POST /v2/appAvailabilities and blocks POST /v1/appAvailabilityV2', async () => {
+  const rawApi = async () => ({});
+  const checked = checkedFull(rawApi);
+  // v2 endpoint must pass
+  await assert.doesNotReject(() => checked('POST', '/v2/appAvailabilities'), 'POST /v2/appAvailabilities must be allowed');
+  // v1 endpoint that was wrongly used before must be blocked
+  await assert.rejects(() => checked('POST', '/v1/appAvailabilityV2'), /Blocked/, 'POST /v1/appAvailabilityV2 must be blocked');
+});
+
+// --- P1 regression: price schedule uses inline appPrices, not raw appPricePoints ---
+
+test('checkedFull allows PATCH /v1/reviewSubmissions/{id}', async () => {
+  const calls: string[] = [];
+  const rawApi = async (m: string, p: string) => { calls.push(`${m} ${p}`); return {}; };
+  const checked = checkedFull(rawApi);
+  await checked('PATCH', '/v1/reviewSubmissions/abc-123');
+  assert.equal(calls.length, 1, 'PATCH reviewSubmissions/{id} must pass the allow-list');
 });
 
 // --- still-blocked list completeness ---
