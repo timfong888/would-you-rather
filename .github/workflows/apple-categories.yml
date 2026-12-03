@@ -1,0 +1,75 @@
+name: Apple categories
+
+# Manual only. Reads or sets the App Store category on the app info record.
+# list / list-subcategories: read-only lookups that confirm valid category IDs.
+# set-categories: PATCH appInfos relationships to set primaryCategory, primarySubcategoryOne,
+#   secondaryCategory (and their subcategories). Reads target IDs from
+#   store/ios/listing-final.json categories section. DRY RUN unless apply=true,
+#   and apply is refused unless categories.approved is true in the committed file.
+# Never submits for review, releases, or changes pricing.
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: What to do
+        type: choice
+        required: true
+        default: list
+        options:
+          - list
+          - list-subcategories
+          - set-categories
+      app_id:
+        description: ASC app id (required for set-categories)
+        type: string
+        required: false
+        default: '6836653723'
+      category_id:
+        description: Category id for list-subcategories (e.g. GAMES)
+        type: string
+        required: false
+        default: 'GAMES'
+      apply:
+        description: Write to App Store Connect (leave off for a dry run)
+        type: boolean
+        required: true
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  categories:
+    runs-on: ubuntu-latest
+    # Key-holding job: runs only from main (GitHub environment branch rule, #246).
+    if: github.actor == 'timfong888'
+    environment: apple-ops
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 20
+      - name: Run categories action
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}
+          ACTION: ${{ inputs.action }}
+          APP_ID: ${{ inputs.app_id }}
+          CATEGORY_ID: ${{ inputs.category_id }}
+          APPLY: ${{ inputs.apply }}
+        run: |
+          if [ "$ACTION" = "list" ]; then
+            node scripts/asc-categories.mjs list
+          elif [ "$ACTION" = "list-subcategories" ]; then
+            node scripts/asc-categories.mjs list-subcategories --category "$CATEGORY_ID"
+          elif [ "$ACTION" = "set-categories" ]; then
+            if [ "$APPLY" = "true" ]; then
+              node scripts/asc-categories.mjs set-categories --app "$APP_ID" --apply
+            else
+              node scripts/asc-categories.mjs set-categories --app "$APP_ID"
+            fi
+          fi

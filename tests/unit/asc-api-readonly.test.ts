@@ -8,7 +8,7 @@ import { join } from 'node:path';
 
 const { privateKey } = generateKeyPairSync('ec', { namedCurve: 'P-256' });
 const pem = privateKey.export({ type: 'pkcs8', format: 'pem' }).toString();
-const ACTIONS = ['app', 'builds', 'prerelease', 'uploads', 'bundle-ids', 'iap', 'build-icon', 'versions', 'iap-images', 'iap-screenshots'];
+const ACTIONS = ['app', 'builds', 'prerelease', 'uploads', 'bundle-ids', 'iap', 'build-icon', 'versions', 'iap-images', 'iap-screenshots', 'listing'];
 
 function run(action: string, extraEnv: Record<string, string> = {}) {
   const log = join(mkdtempSync(join(tmpdir(), 'asc-')), 'req.log');
@@ -61,7 +61,7 @@ test('asc-api iap-screenshots queries each IAP review screenshot', () => {
 
 test('apple-ops workflow lists every new action', () => {
   const wf = readFileSync('.github/workflows/apple-ops.yml', 'utf8');
-  for (const a of ['build-icon', 'versions', 'iap-images', 'iap-screenshots']) assert.match(wf, new RegExp(`- ${a}\\n`));
+  for (const a of ['build-icon', 'versions', 'iap-images', 'iap-screenshots', 'listing']) assert.match(wf, new RegExp(`- ${a}\\n`));
 });
 
 test('asc-api imports no network or process modules besides fetch and crypto', () => {
@@ -70,7 +70,7 @@ test('asc-api imports no network or process modules besides fetch and crypto', (
   assert.doesNotMatch(src, banned);
   assert.doesNotMatch(src, /\bprocess\.binding\b|\bchild_process\b|\beval\s*\(|new Function\s*\(/);
   const imports = [...src.matchAll(/^import .* from '([^']+)'/gm)].map((m) => m[1]);
-  assert.deepEqual(imports, ['node:crypto']);
+  assert.deepEqual(imports, ['node:crypto', 'node:fs', './lib/ascListing.mjs']);
 });
 
 test('apple-ops workflow pins actions by sha and does not persist credentials', () => {
@@ -99,4 +99,21 @@ test('asc-api versions prints the build each version selected', () => {
   const { r } = run('versions');
   assert.match(r.stdout, /"buildId": "b1"/);
   assert.match(r.stdout, /"appStoreState": "PREPARE_FOR_SUBMISSION"/);
+});
+
+test('listing: none of the 4 request paths contains a sort parameter', () => {
+  const src = readFileSync('scripts/asc-api.mjs', 'utf8');
+  const start = src.indexOf("if (cmd === 'listing')");
+  const end = src.indexOf("\nif (perIap[cmd])", start);
+  assert.ok(start > 0, 'listing block not found');
+  const block = src.slice(start, end);
+  assert.doesNotMatch(block, /[?&]sort=/, 'sort= found in a listing GET path');
+});
+
+test('listing: prints HTTP status for each step and exits 0 on success', () => {
+  const { r, calls } = run('listing');
+  assert.equal(r.status, 0, r.stderr + r.stdout);
+  assert.match(r.stdout, /HTTP 200.*\[appInfos\]/);
+  assert.match(r.stdout, /HTTP 200.*\[appStoreVersions\]/);
+  assert.ok(calls.every((c) => c.method === 'GET'), 'non-GET call found in listing');
 });

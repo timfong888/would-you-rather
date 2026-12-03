@@ -1,0 +1,33 @@
+# Shot 06: native paywall — "Free to start. Unlock what you like."
+# Opens /unlock/high-life directly. The paywall renders the upgrade offer.
+#
+# PRICE NOTE: RevenueCat cannot fetch prices from a plain CI simulator build
+# (no credentials, no App Store entitlement). The price button may show a
+# loading/unavailable state. For a production screenshot with real prices either:
+#   a) Run from Xcode with store/ios/Screenshots.storekit set in the scheme, or
+#   b) Use a TestFlight build on an iPhone with a sandbox account.
+# See store/ios/storyboard.json shot 06-paywall note.
+#
+# Navigation: tap START PLAYING to prime the navigation stack, then deep-link
+# to the paywall.
+# Selectors use single-quoted YAML scalars with .*TEXT.* (iOS merges sibling Text nodes).
+appId: com.timfong888.wouldyourather
+name: Screenshot 06 — paywall
+---
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible: '.*Would You Rather\?.*'
+    timeout: 90000
+- waitForAnimationToEnd
+# Prime: navigate to any game screen so expo-router's navigator is fully initialised
+- tapOn: '.*START PLAYING.*'
+- extendedWaitUntil:
+    visible: '.*WOULD YOU RATHER\.\.\..*'
+    timeout: 30000
+- openLink: "would-you-rather:///unlock/high-life"
+- waitForAnimationToEnd
+- extendedWaitUntil:
+    visible: '.*MORE DILEMMAS.*|.*Unlock.*|.*UNLOCK.*'
+    timeout: 60000
+- waitForAnimationToEnd
