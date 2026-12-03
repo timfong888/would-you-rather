@@ -48,11 +48,15 @@ function getClient(): PostHog | null {
     captureAppLifecycleEvents: false,
     // No client IP property, no GeoIP lookup from the request IP (web and native share this client).
     ...POSTHOG_PRIVACY_OPTIONS,
-    // On web posthog-react-native finds no async-storage/expo-file-system and throws "No storage
-    // available", so nothing was ever sent. Memory persistence needs no storage and keeps PostHog
-    // from writing its own ids anywhere (kids routes: nothing of PostHog's to purge). Identity
-    // comes from our own persisted visitor id via identify() at session start.
-    ...(Platform.OS === 'web' ? { persistence: 'memory' as const } : {}),
+    // Memory persistence: PostHog must never write state to AsyncStorage or localStorage.
+    // On web, posthog-react-native found no storage and threw; we set 'memory' to avoid that.
+    // On native, @react-native-async-storage/async-storage is now available (added for theme
+    // persistence in #416), so PostHog would happily persist distinct_id, OptedOut, and queued
+    // events in AsyncStorage. That would break the kids-route storage-clearing invariant
+    // (clearKidsStorage only covers localStorage) and cause OptedOut to survive cold starts,
+    // leaving analytics silently off after any kids-route visit. 'memory' applies to all platforms.
+    // Identity comes from our own persisted visitor id via identify() at session start.
+    persistence: 'memory' as const,
   });
   if (_needsOptIn) {
     // A kids route opted the previous client out (persisted); this visit is on an allowed page.
