@@ -24,9 +24,9 @@ export const ALLOWED_EXTRA = [
   ['GET',   /^\/v1\/apps\/\d+\/appPriceSchedule$/],
   ['GET',   /^\/v1\/apps\/\d+\/appPricePoints$/],
   ['POST',  /^\/v1\/appPriceSchedules$/],
-  // availability (US-only territories)
+  // availability (US-only territories) — read is v1, create is v2
   ['GET',   /^\/v1\/apps\/\d+\/appAvailabilityV2$/],
-  ['POST',  /^\/v1\/appAvailabilityV2$/],
+  ['POST',  /^\/v2\/appAvailabilities$/],
   ['GET',   /^\/v1\/territories$/],
   // IAP attachment to version
   ['GET',   /^\/v1\/apps\/\d+\/inAppPurchasesV2(\?.*)?$/],
@@ -41,6 +41,7 @@ export const ALLOWED_EXTRA = [
   ['GET',   /^\/v1\/apps\/\d+\/reviewSubmissions(\?.*)?$/],
   ['POST',  /^\/v1\/reviewSubmissions$/],
   ['POST',  /^\/v1\/reviewSubmissionItems$/],
+  ['PATCH', /^\/v1\/reviewSubmissions\/[\w-]+$/],
 ];
 
 /**
@@ -208,7 +209,23 @@ export async function syncFullMetadata({ api, appId, listing, apply }) {
         const ptRes = await api('GET', `/v1/apps/${appId}/appPricePoints?filter[territory]=USA&filter[customerPrice]=0.00&limit=1`);
         const pt = ptRes.data?.[0];
         if (!pt) throw new Error('Could not find free price point for USA — verify territory code or price point API');
-        await api('POST', '/v1/appPriceSchedules', { data: { type: 'appPriceSchedules', relationships: { app: { data: { type: 'apps', id: appId } }, baseTerritory: { data: { type: 'territories', id: 'USA' } }, manualPrices: { data: [{ type: 'appPricePoints', id: pt.id }] } } } });
+        // manualPrices must reference appPrices (AppPriceInlineCreate), not appPricePoints directly.
+        await api('POST', '/v1/appPriceSchedules', {
+          data: {
+            type: 'appPriceSchedules',
+            relationships: {
+              app: { data: { type: 'apps', id: appId } },
+              baseTerritory: { data: { type: 'territories', id: 'USA' } },
+              manualPrices: { data: [{ type: 'appPrices', id: '$1' }] },
+            },
+          },
+          included: [{
+            type: 'appPrices',
+            id: '$1',
+            attributes: { startDate: null },
+            relationships: { appPricePoint: { data: { type: 'appPricePoints', id: pt.id } } },
+          }],
+        });
         log.push({ target: 'appPriceSchedule', action: 'created', priceTier: 0, territory: 'USA' });
       } else {
         log.push({ target: 'appPriceSchedule', action: 'exists', note: 'schedule present — verify price is free in ASC UI' });
@@ -224,7 +241,8 @@ export async function syncFullMetadata({ api, appId, listing, apply }) {
       const av = avRes.data;
       const territoryData = listing.territories.map((t) => ({ type: 'territories', id: t }));
       if (!av) {
-        await api('POST', '/v1/appAvailabilityV2', { data: { type: 'appAvailabilityV2', attributes: { availableInNewTerritories: false }, relationships: { app: { data: { type: 'apps', id: appId } }, availableTerritories: { data: territoryData } } } });
+        // Availability is read from v1 but created via v2 endpoint.
+        await api('POST', '/v2/appAvailabilities', { data: { type: 'appAvailabilities', attributes: { availableInNewTerritories: false }, relationships: { app: { data: { type: 'apps', id: appId } }, availableTerritories: { data: territoryData } } } });
       } else {
         log.push({ target: 'appAvailability', action: 'exists', note: 'availability record exists — verify territories in ASC UI; API update skipped (would remove storefronts)' });
       }
@@ -356,6 +374,9 @@ export async function createReviewSubmission({ api, appId }) {
 
   // Add the app store version as a submission item
   await api('POST', '/v1/reviewSubmissionItems', { data: { type: 'reviewSubmissionItems', relationships: { reviewSubmission: { data: { type: 'reviewSubmissions', id: subId } }, appStoreVersion: { data: { type: 'appStoreVersions', id: ver.id } } } } });
+
+  // Mark the submission as submitted — moves it to WAITING_FOR_REVIEW
+  await api('PATCH', `/v1/reviewSubmissions/${subId}`, { data: { type: 'reviewSubmissions', id: subId, attributes: { submitted: true } } });
 
   return { submissionId: subId, versionId: ver.id, versionString: ver.attributes?.versionString };
 }

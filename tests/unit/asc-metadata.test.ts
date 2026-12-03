@@ -90,13 +90,16 @@ test('the workflow is dry run by default and manual only', () => {
 });
 
 test('whatsNew 409 STATE_ERROR is skipped; other version-loc fields still written', async () => {
-  // Simulates the first-version case where Apple rejects whatsNew with 409.
+  // Uses a local fixture with non-null whatsNew to exercise the 409 fallback path.
+  // Production listing-final.json has whatsNew: null (correct for v1.0), but this test
+  // must verify the retry behaviour which only triggers when whatsNew is present.
+  const listingWith = { ...listing, version: { ...listing.version, whatsNew: "New in this version" } };
   const patchBodies: any[] = [];
   let patchVersionLocCall = 0;
   const api = async (method: string, path: string, body?: any) => {
     if (method === 'GET' && /appInfos$/.test(path)) return { data: [{ id: 'i1', attributes: { appStoreState: 'PREPARE_FOR_SUBMISSION' } }] };
-    if (method === 'GET' && /appInfoLocalizations$/.test(path)) return { data: [{ id: 'il1', attributes: { locale: 'en-US', name: listing.appInfo.name, subtitle: listing.appInfo.subtitle, privacyPolicyUrl: listing.appInfo.privacyPolicyUrl } }] };
-    if (method === 'GET' && /appStoreVersions\?|appStoreVersions$/.test(path)) return { data: [{ id: 'v1', attributes: { appStoreState: 'PREPARE_FOR_SUBMISSION', versionString: '1.0', copyright: listing.version.copyright } }] };
+    if (method === 'GET' && /appInfoLocalizations$/.test(path)) return { data: [{ id: 'il1', attributes: { locale: 'en-US', name: listingWith.appInfo.name, subtitle: listingWith.appInfo.subtitle, privacyPolicyUrl: listingWith.appInfo.privacyPolicyUrl } }] };
+    if (method === 'GET' && /appStoreVersions\?|appStoreVersions$/.test(path)) return { data: [{ id: 'v1', attributes: { appStoreState: 'PREPARE_FOR_SUBMISSION', versionString: '1.0', copyright: listingWith.version.copyright } }] };
     if (method === 'GET' && /appStoreVersionLocalizations$/.test(path)) return { data: [{ id: 'vl1', attributes: { locale: 'en-US', description: 'old', keywords: '', promotionalText: '', supportUrl: '', marketingUrl: '', whatsNew: null } }] };
     if (method === 'PATCH' && /appStoreVersionLocalizations/.test(path)) {
       patchVersionLocCall++;
@@ -106,7 +109,7 @@ test('whatsNew 409 STATE_ERROR is skipped; other version-loc fields still writte
     }
     return { data: {} };
   };
-  await syncListing({ api, appId: '1', listing, apply: true });
+  await syncListing({ api, appId: '1', listing: listingWith, apply: true });
   assert.equal(patchVersionLocCall, 2, 'should retry the PATCH after dropping whatsNew');
   // First attempt included whatsNew; retry must not.
   assert.ok('whatsNew' in patchBodies[0].data.attributes, 'first attempt should include whatsNew');
