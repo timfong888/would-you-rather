@@ -26,6 +26,14 @@ name: Screenshot 01 — question screen
     timeout: 30000
 # Deep-link to the specific question for the marketing screenshot
 - openLink: "would-you-rather:///game/hl-1?cat=high-life&idx=0"
+# iOS 18+ shows "Open in 'Would You Rather'?" when openLink fires for a custom
+# scheme from within the same app. Dismiss it so navigation can proceed.
+# The when: condition is intentional — older iOS versions do not show the dialog.
+- runFlow:
+    when:
+      visible: "Open"
+    commands:
+      - tapOn: "Open"
 - waitForAnimationToEnd
 - extendedWaitUntil:
     visible: '.*Have a private yacht with a full crew, available to you for life.*'

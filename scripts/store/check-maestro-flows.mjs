@@ -33,8 +33,53 @@ const corpus = CORPUS_PATHS
   .map(p => { try { return readFileSync(join(ROOT, p), 'utf8'); } catch { return ''; } })
   .join('\n');
 
+/**
+ * Strip conditional `runFlow:` blocks (those that contain a `when:` child) from a
+ * Maestro YAML before assertion extraction. These blocks are optional guards whose
+ * text is NOT app corpus — e.g., a step that dismisses an iOS system dialog only
+ * when it appears. Any assertion text inside (such as "Open") would otherwise be
+ * checked against the app source and incorrectly fail.
+ *
+ * Algorithm: for each `- runFlow:` line, look ahead within its indented block for
+ * a `when:` key. If found, skip the entire `runFlow:` block including `commands:`.
+ */
+function stripWhenConditions(yaml) {
+  const lines = yaml.split('\n');
+  const out = [];
+  let skipUntilIndent = -1;
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    // If we're inside a skip zone, continue until indentation returns to the start level.
+    if (skipUntilIndent >= 0) {
+      const indent = line.trim() === '' ? Infinity : line.match(/^([ \t]*)/)[1].length;
+      if (line.trim() === '' || indent > skipUntilIndent) continue;
+      skipUntilIndent = -1;
+    }
+    // Detect `- runFlow:` and look ahead for a `when:` child.
+    const runFlowMatch = line.match(/^([ \t]*)-[ \t]+runFlow:\s*$/);
+    if (runFlowMatch) {
+      const baseIndent = runFlowMatch[1].length;
+      let hasWhen = false;
+      for (let j = i + 1; j < lines.length; j++) {
+        const peek = lines[j];
+        if (peek.trim() === '') continue;
+        const peekIndent = peek.match(/^([ \t]*)/)[1].length;
+        if (peekIndent <= baseIndent) break;        // exited the runFlow block
+        if (/^[ \t]+when:\s*$/.test(peek)) { hasWhen = true; break; }
+      }
+      if (hasWhen) {
+        skipUntilIndent = baseIndent; // skip the entire runFlow block
+        continue;
+      }
+    }
+    out.push(line);
+  }
+  return out.join('\n');
+}
+
 /** Pull every visible:/tapOn: string out of a Maestro YAML. */
 function extractAssertions(yaml) {
+  const stripped = stripWhenConditions(yaml);
   const out = [];
   // Handle double-quoted, single-quoted, and unquoted scalar values.
   const patterns = [
@@ -44,7 +89,7 @@ function extractAssertions(yaml) {
   ];
   for (const re of patterns) {
     let m;
-    while ((m = re.exec(yaml)) !== null) {
+    while ((m = re.exec(stripped)) !== null) {
       const v = m[1].trim();
       if (v) out.push(v);
     }
