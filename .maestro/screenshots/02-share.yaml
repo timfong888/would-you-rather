@@ -3,32 +3,33 @@
 # see if they pick the same." — the share CTA the marketing shot needs.
 #
 # Navigation: tap START PLAYING to prime the navigation stack, then deep-link to hl-1.
+# Selectors use single-quoted YAML scalars with .*TEXT.* (iOS merges sibling Text nodes).
 appId: com.timfong888.wouldyourather
 name: Screenshot 02 — share screen
 ---
 - launchApp:
     clearState: true
 - extendedWaitUntil:
-    visible: "Would You Rather?"
+    visible: '.*Would You Rather\?.*'
     timeout: 90000
 - waitForAnimationToEnd
 # Prime: navigate to any game screen so expo-router's navigator is fully initialised
-- tapOn: "START PLAYING.*"
+- tapOn: '.*START PLAYING.*'
 - extendedWaitUntil:
-    visible: "WOULD YOU RATHER..."
+    visible: '.*WOULD YOU RATHER\.\.\..*'
     timeout: 30000
 # Deep-link to the specific question
 - openLink: "would-you-rather:///game/hl-1?cat=high-life&idx=0"
 - waitForAnimationToEnd
 - extendedWaitUntil:
-    visible: "Have a private yacht with a full crew, available to you for life"
+    visible: '.*Have a private yacht with a full crew, available to you for life.*'
     timeout: 60000
-- tapOn: "Have a private yacht with a full crew, available to you for life"
+- tapOn: '.*Have a private yacht with a full crew, available to you for life.*'
 - extendedWaitUntil:
-    visible: "CONFIRM PREFERENCE"
+    visible: '.*CONFIRM PREFERENCE.*'
     timeout: 10000
-- tapOn: "CONFIRM PREFERENCE"
+- tapOn: '.*CONFIRM PREFERENCE.*'
 - extendedWaitUntil:
-    visible: "New question"
+    visible: '.*New question.*'
     timeout: 15000
 - waitForAnimationToEnd

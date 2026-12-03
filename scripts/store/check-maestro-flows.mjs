@@ -94,21 +94,35 @@ const idSets = buildIdSets();
  * True if the assertion text will match a string in the corpus under Maestro's
  * full-match regex semantics.
  * Handles:
- *   pipe alternatives  "THE HIGH LIFE|High Life"  → split on | and check each
- *   trailing .*        "Have a private yacht.*"   → prefix match against corpus strings
- *   exact selector     "Have a private yacht…"    → must NOT be a truncated prefix of a
- *                                                   longer corpus string; must appear in corpus
+ *   pipe alternatives      "THE HIGH LIFE|High Life"       → split on | and check each
+ *   leading+trailing .*    ".*Have a private yacht.*"      → substring search in corpus
+ *   trailing .* only       "Have a private yacht.*"        → prefix match in corpus
+ *   exact selector         "Have a private yacht, available…" → must NOT be a truncated
+ *                                                              prefix; must appear in corpus
+ *
+ * Regex metacharacters in the plain text are unescaped before lookup (\? → ?, \. → .).
  */
 function existsInCorpus(text) {
   for (const alt of text.split('|')) {
-    const hasWildcard = /\.\*$/.test(alt);
-    const plain = alt.replace(/\.\*$/, '').replace(/\\\./g, '.').trim();
+    const hasLeadingWildcard = /^\.\*/.test(alt);
+    const hasTrailingWildcard = /\.\*$/.test(alt);
+    // Strip leading/trailing .* and unescape common regex metacharacters for corpus lookup.
+    const plain = alt
+      .replace(/^\.\*/, '')
+      .replace(/\.\*$/, '')
+      .replace(/\\([.?*+[\](){}^$|\\])/g, '$1')
+      .trim();
     if (plain.length === 0) continue;
 
-    if (hasWildcard) {
-      // With wildcard: Maestro prefix-matches; a corpus string must start with plain.
-      if ([...corpusStringSet].some(s => s.startsWith(plain))) return true;
-      // Fallback: JSX/computed text not in corpusStringSet (e.g. "WOULD YOU RATHER.*")
+    if (hasLeadingWildcard || hasTrailingWildcard) {
+      if (hasLeadingWildcard) {
+        // .*TEXT.* or .*TEXT: Maestro matches the element if it CONTAINS plain.
+        if ([...corpusStringSet].some(s => s.includes(plain))) return true;
+      } else {
+        // TEXT.*: Maestro prefix-matches — element text must START WITH plain.
+        if ([...corpusStringSet].some(s => s.startsWith(plain))) return true;
+      }
+      // Fallback: JSX/computed text not extracted into corpusStringSet.
       if (corpus.includes(plain)) return true;
     } else {
       // Without wildcard: Maestro requires a full match.
