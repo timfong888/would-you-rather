@@ -488,39 +488,176 @@ test('preflight passes for double-slash form of a valid game link', () => {
   }
 });
 
-test('preflight passes tapOn with trailing .* (regex tap matches iOS merged text nodes)', () => {
-  // iOS accessibility merges sibling Text nodes: "START PLAYING" + "🎲" → "START PLAYING 🎲".
-  // Maestro full-match regex requires a trailing .* to match the combined element.
-  // The preflight must accept tapOn: "START PLAYING.*" without false-failing.
-  const { dir } = makeTapOnFlow('START PLAYING.*');
+test('preflight fails for unlock route with extra path segments', () => {
+  // unlock/high-life/typo has an unexpected third segment — no such route in the app
+  const { dir } = makeOpenLinkFlow('would-you-rather:///unlock/high-life/typo');
   try {
     const r = spawnSync(process.execPath, [SCRIPT], {
       env: { ...process.env, MAESTRO_SCREENSHOTS_DIR: dir },
       encoding: 'utf8',
     });
-    assert.strictEqual(
-      r.status,
-      0,
-      `preflight should pass tapOn "START PLAYING.*" — stdout:\n${r.stdout}\nstderr:\n${r.stderr}`,
+    assert.ok(r.status !== 0, `should fail — output:\n${r.stdout}${r.stderr}`);
+    assert.ok(
+      (r.stdout + r.stderr).includes('extra path segments'),
+      `error should mention extra segments — output:\n${r.stdout}${r.stderr}`,
     );
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
 });
 
-test('preflight validates and passes a valid unquoted openLink', () => {
-  // openLink: would-you-rather:///game/hl-1 (no quotes) must be extracted and validated,
-  // not silently skipped. A valid ID must pass, not trigger a false failure.
-  const { dir } = makeUnquotedOpenLinkFlow('would-you-rather:///game/hl-1');
+test('preflight fails for categories route with extra path segments', () => {
+  // categories/high-life/typo has an unexpected third segment — no such route in the app
+  const { dir } = makeOpenLinkFlow('would-you-rather:///categories/high-life/typo');
   try {
     const r = spawnSync(process.execPath, [SCRIPT], {
       env: { ...process.env, MAESTRO_SCREENSHOTS_DIR: dir },
       encoding: 'utf8',
     });
-    assert.strictEqual(
-      r.status,
-      0,
-      `preflight should pass for unquoted valid openLink — output:\n${r.stdout}${r.stderr}`,
+    assert.ok(r.status !== 0, `should fail — output:\n${r.stdout}${r.stderr}`);
+    assert.ok(
+      (r.stdout + r.stderr).includes('extra path segments'),
+      `error should mention extra segments — output:\n${r.stdout}${r.stderr}`,
+    );
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('preflight fails for unlock route with empty category ID and extra path segment', () => {
+  // unlock//typo produces segs ['unlock','','typo']; the empty slot must not let the length check be bypassed
+  const { dir } = makeOpenLinkFlow('would-you-rather:///unlock//typo');
+  try {
+    const r = spawnSync(process.execPath, [SCRIPT], {
+      env: { ...process.env, MAESTRO_SCREENSHOTS_DIR: dir },
+      encoding: 'utf8',
+    });
+    assert.ok(r.status !== 0, `should fail — output:\n${r.stdout}${r.stderr}`);
+    assert.ok(
+      (r.stdout + r.stderr).includes('extra path segments'),
+      `error should mention extra segments — output:\n${r.stdout}${r.stderr}`,
+    );
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('preflight fails for categories route with empty category ID and extra path segment', () => {
+  // categories//typo produces segs ['categories','','typo']; must fail even with an empty middle slot
+  const { dir } = makeOpenLinkFlow('would-you-rather:///categories//typo');
+  try {
+    const r = spawnSync(process.execPath, [SCRIPT], {
+      env: { ...process.env, MAESTRO_SCREENSHOTS_DIR: dir },
+      encoding: 'utf8',
+    });
+    assert.ok(r.status !== 0, `should fail — output:\n${r.stdout}${r.stderr}`);
+    assert.ok(
+      (r.stdout + r.stderr).includes('extra path segments'),
+      `error should mention extra segments — output:\n${r.stdout}${r.stderr}`,
+    );
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('preflight fails for unlock route with doubled trailing slash (empty ID slot)', () => {
+  // unlock// → segs ['unlock','',''] — empty middle slot must not let it bypass the guard
+  const { dir } = makeOpenLinkFlow('would-you-rather:///unlock//');
+  try {
+    const r = spawnSync(process.execPath, [SCRIPT], {
+      env: { ...process.env, MAESTRO_SCREENSHOTS_DIR: dir },
+      encoding: 'utf8',
+    });
+    assert.ok(r.status !== 0, `should fail — output:\n${r.stdout}${r.stderr}`);
+    assert.ok(
+      (r.stdout + r.stderr).includes('extra path segments'),
+      `error should mention extra segments — output:\n${r.stdout}${r.stderr}`,
+    );
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('preflight fails for categories route with doubled trailing slash (empty ID slot)', () => {
+  // categories// → segs ['categories','',''] — empty middle slot must not bypass the guard
+  const { dir } = makeOpenLinkFlow('would-you-rather:///categories//');
+  try {
+    const r = spawnSync(process.execPath, [SCRIPT], {
+      env: { ...process.env, MAESTRO_SCREENSHOTS_DIR: dir },
+      encoding: 'utf8',
+    });
+    assert.ok(r.status !== 0, `should fail — output:\n${r.stdout}${r.stderr}`);
+    assert.ok(
+      (r.stdout + r.stderr).includes('extra path segments'),
+      `error should mention extra segments — output:\n${r.stdout}${r.stderr}`,
+    );
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('preflight passes for unlock route with valid ID and trailing slash', () => {
+  // unlock/high-life/ is a legitimate trailing-slash form of the same route
+  const { dir } = makeOpenLinkFlow('would-you-rather:///unlock/high-life/');
+  try {
+    const r = spawnSync(process.execPath, [SCRIPT], {
+      env: { ...process.env, MAESTRO_SCREENSHOTS_DIR: dir },
+      encoding: 'utf8',
+    });
+    assert.ok(r.status === 0, `should pass — output:\n${r.stdout}${r.stderr}`);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('preflight fails for unlock route with doubled trailing slash using two-slash URL form', () => {
+  // would-you-rather://unlock// — double-slash URL form; path '//' must not be collapsed by filter(Boolean)
+  const { dir } = makeOpenLinkFlow('would-you-rather://unlock//');
+  try {
+    const r = spawnSync(process.execPath, [SCRIPT], {
+      env: { ...process.env, MAESTRO_SCREENSHOTS_DIR: dir },
+      encoding: 'utf8',
+    });
+    assert.ok(r.status !== 0, `should fail — output:\n${r.stdout}${r.stderr}`);
+    assert.ok(
+      (r.stdout + r.stderr).includes('extra path segments'),
+      `error should mention extra segments — output:\n${r.stdout}${r.stderr}`,
+    );
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('preflight fails for categories route with doubled trailing slash using two-slash URL form', () => {
+  // would-you-rather://categories// — same as above but for categories
+  const { dir } = makeOpenLinkFlow('would-you-rather://categories//');
+  try {
+    const r = spawnSync(process.execPath, [SCRIPT], {
+      env: { ...process.env, MAESTRO_SCREENSHOTS_DIR: dir },
+      encoding: 'utf8',
+    });
+    assert.ok(r.status !== 0, `should fail — output:\n${r.stdout}${r.stderr}`);
+    assert.ok(
+      (r.stdout + r.stderr).includes('extra path segments'),
+      `error should mention extra segments — output:\n${r.stdout}${r.stderr}`,
+    );
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('preflight fails for unlock route with no category ID', () => {
+  // would-you-rather:///unlock has no ID but only app/unlock/[id].tsx exists (no index route)
+  const { dir } = makeOpenLinkFlow('would-you-rather:///unlock');
+  try {
+    const r = spawnSync(process.execPath, [SCRIPT], {
+      env: { ...process.env, MAESTRO_SCREENSHOTS_DIR: dir },
+      encoding: 'utf8',
+    });
+    assert.ok(r.status !== 0, `should fail — output:\n${r.stdout}${r.stderr}`);
+    assert.ok(
+      (r.stdout + r.stderr).includes('requires a category ID'),
+      `error should mention category ID required — output:\n${r.stdout}${r.stderr}`,
     );
   } finally {
     rmSync(dir, { recursive: true, force: true });

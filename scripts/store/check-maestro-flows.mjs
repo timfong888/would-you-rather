@@ -168,7 +168,7 @@ function validateOpenLink(url, file) {
   // follow the scheme; fold it back into the path as the route segment.
   let segs;
   if (parsed.hostname && !parsed.hostname.includes('.')) {
-    segs = [parsed.hostname, ...path.replace(/^\/+/, '').split('/').filter(Boolean)];
+    segs = [parsed.hostname, ...path.replace(/^\//, '').split('/')];
   } else {
     segs = path.replace(/^\/+/, '').split('/');
   }
@@ -201,13 +201,28 @@ function validateOpenLink(url, file) {
     console.log(`OK   ${file}: openLink ${route}/${qid} (question ID verified)`);
   }
 
-  if ((route === 'unlock' || route === 'categories') && segs[1]) {
-    const catId = segs[1];
-    if (!idSets.categoryIds.has(catId)) {
-      console.error(`FAIL ${file}: openLink ${route}/${catId} — category ID not found in constants/questions.ts`);
+  if (route === 'unlock' || route === 'categories') {
+    // Allow exactly one trailing slash on a real ID (e.g. unlock/high-life/) but reject
+    // everything else with 3+ segments, including unlock// whose segs are ['unlock','',''].
+    const hasOnlyAllowedTrailingSlash = segs.length === 3 && segs[1] && segs[2] === '';
+    if (segs.length > 2 && !hasOnlyAllowedTrailingSlash) {
+      console.error(`FAIL ${file}: openLink ${route}/${segs[1]} has unexpected extra path segments in "${url}"`);
       return false;
     }
-    console.log(`OK   ${file}: openLink ${route}/${catId} (category ID verified)`);
+    if (!segs[1] && route === 'unlock') {
+      console.error(`FAIL ${file}: openLink unlock/ requires a category ID in "${url}"`);
+      return false;
+    }
+    if (segs[1]) {
+      // A category ID was supplied — validate it.
+      const catId = segs[1];
+      if (!idSets.categoryIds.has(catId)) {
+        console.error(`FAIL ${file}: openLink ${route}/${catId} — category ID not found in constants/questions.ts`);
+        return false;
+      }
+      console.log(`OK   ${file}: openLink ${route}/${catId} (category ID verified)`);
+    }
+    // categories with no ID is valid (index screen); unlock requires a category ID.
   }
 
   return true;
