@@ -32,8 +32,9 @@ export const ALLOWED_EXTRA = [
   ['GET',   /^\/v1\/apps\/\d+\/inAppPurchasesV2(\?.*)?$/],
   ['GET',   /^\/v1\/appStoreVersions\/[\w-]+\/inAppPurchasesV2(\?.*)?$/],
   ['POST',  /^\/v1\/appStoreVersions\/[\w-]+\/relationships\/inAppPurchasesV2$/],
-  // screenshots
-  ['GET',   /^\/v1\/appStoreVersions\/[\w-]+\/appScreenshotSets(\?.*)?$/],
+  // screenshots (sets live under localizations, not directly on the version)
+  ['GET',   /^\/v1\/appStoreVersions\/[\w-]+\/appStoreVersionLocalizations(\?.*)?$/],
+  ['GET',   /^\/v1\/appStoreVersionLocalizations\/[\w-]+\/appScreenshotSets(\?.*)?$/],
   ['POST',  /^\/v1\/appScreenshotSets$/],
   ['POST',  /^\/v1\/appScreenshots$/],
   ['PATCH', /^\/v1\/appScreenshots\/[\w-]+$/],
@@ -172,15 +173,15 @@ export async function syncFullMetadata({ api, appId, listing, apply }) {
     const detailRes = await api('GET', `/v1/appStoreVersions/${ver.id}/appStoreReviewDetail`);
     const detail = detailRes.data;
     if (!detail) {
-      log.push({ target: 'appStoreReviewDetail', action: apply ? 'create' : 'would create', fields: ['notesText'] });
-      if (apply) await api('POST', '/v1/appStoreReviewDetails', { data: { type: 'appStoreReviewDetails', attributes: { notesText: listing.reviewNotes }, relationships: { appStoreVersion: { data: { type: 'appStoreVersions', id: ver.id } } } } });
+      log.push({ target: 'appStoreReviewDetail', action: apply ? 'create' : 'would create', fields: ['notes'] });
+      if (apply) await api('POST', '/v1/appStoreReviewDetails', { data: { type: 'appStoreReviewDetails', attributes: { notes: listing.reviewNotes }, relationships: { appStoreVersion: { data: { type: 'appStoreVersions', id: ver.id } } } } });
     } else {
-      const current = detail.attributes?.notesText ?? null;
+      const current = detail.attributes?.notes ?? null;
       if (current !== listing.reviewNotes) {
-        log.push({ target: 'appStoreReviewDetail', action: apply ? 'update' : 'would update', fields: ['notesText'] });
-        if (apply) await api('PATCH', `/v1/appStoreReviewDetails/${detail.id}`, { data: { type: 'appStoreReviewDetails', id: detail.id, attributes: { notesText: listing.reviewNotes } } });
+        log.push({ target: 'appStoreReviewDetail', action: apply ? 'update' : 'would update', fields: ['notes'] });
+        if (apply) await api('PATCH', `/v1/appStoreReviewDetails/${detail.id}`, { data: { type: 'appStoreReviewDetails', id: detail.id, attributes: { notes: listing.reviewNotes } } });
       } else {
-        log.push({ target: 'appStoreReviewDetail', action: 'no-change', fields: ['notesText'] });
+        log.push({ target: 'appStoreReviewDetail', action: 'no-change', fields: ['notes'] });
       }
     }
   }
@@ -239,10 +240,25 @@ export async function syncFullMetadata({ api, appId, listing, apply }) {
     if (apply) {
       const avRes = await api('GET', `/v1/apps/${appId}/appAvailabilityV2`);
       const av = avRes.data;
-      const territoryData = listing.territories.map((t) => ({ type: 'territories', id: t }));
       if (!av) {
         // Availability is read from v1 but created via v2 endpoint.
-        await api('POST', '/v2/appAvailabilities', { data: { type: 'appAvailabilities', attributes: { availableInNewTerritories: false }, relationships: { app: { data: { type: 'apps', id: appId } }, availableTerritories: { data: territoryData } } } });
+        // v2 AppAvailabilityV2CreateRequest requires inline territoryAvailabilities in `included`.
+        const taResources = listing.territories.map((t, i) => ({
+          type: 'territoryAvailabilities', id: `$ta-${i}`,
+          attributes: { available: true },
+          relationships: { territory: { data: { type: 'territories', id: t } } },
+        }));
+        await api('POST', '/v2/appAvailabilities', {
+          data: {
+            type: 'appAvailabilities',
+            attributes: { availableInNewTerritories: false },
+            relationships: {
+              app: { data: { type: 'apps', id: appId } },
+              territoryAvailabilities: { data: taResources.map((r) => ({ type: r.type, id: r.id })) },
+            },
+          },
+          included: taResources,
+        });
       } else {
         log.push({ target: 'appAvailability', action: 'exists', note: 'availability record exists — verify territories in ASC UI; API update skipped (would remove storefronts)' });
       }
@@ -293,11 +309,16 @@ export async function uploadScreenshots({ api, upload, appId, files }) {
   const ver = versions.find((x) => EDITABLE_STATES.includes(x.attributes?.appStoreState));
   if (!ver) throw new Error('No editable iOS version found');
 
-  // Find or create the screenshot set for APP_IPHONE_69
-  const setRes = await api('GET', `/v1/appStoreVersions/${ver.id}/appScreenshotSets?filter[screenshotDisplayType]=${SCREENSHOT_DISPLAY_TYPE}`);
+  // Screenshot sets live under appStoreVersionLocalizations, not directly on appStoreVersions.
+  const locRes = await api('GET', `/v1/appStoreVersions/${ver.id}/appStoreVersionLocalizations?filter[locale]=en-US&fields[appStoreVersionLocalizations]=locale`);
+  const loc = locRes.data?.[0];
+  if (!loc) throw new Error(`No en-US appStoreVersionLocalization found for version ${ver.id}`);
+
+  // Find or create the screenshot set for APP_IPHONE_69 under the en-US localization.
+  const setRes = await api('GET', `/v1/appStoreVersionLocalizations/${loc.id}/appScreenshotSets?filter[screenshotDisplayType]=${SCREENSHOT_DISPLAY_TYPE}`);
   let setId = setRes.data?.[0]?.id;
   if (!setId) {
-    const created = await api('POST', '/v1/appScreenshotSets', { data: { type: 'appScreenshotSets', attributes: { screenshotDisplayType: SCREENSHOT_DISPLAY_TYPE }, relationships: { appStoreVersion: { data: { type: 'appStoreVersions', id: ver.id } } } } });
+    const created = await api('POST', '/v1/appScreenshotSets', { data: { type: 'appScreenshotSets', attributes: { screenshotDisplayType: SCREENSHOT_DISPLAY_TYPE }, relationships: { appStoreVersionLocalization: { data: { type: 'appStoreVersionLocalizations', id: loc.id } } } } });
     setId = created.data?.id;
     if (!setId) throw new Error('Failed to create appScreenshotSet');
   }

@@ -6,7 +6,7 @@
     "name": "Would You Rather? Family Fun",
     "subtitle": "Icebreaker questions & games",
     "privacyPolicyUrl": "https://www.wouldyourather.fyi/privacy",
-    "primaryCategory": "ENTERTAINMENT",
+    "primaryCategory": null,
     "secondaryCategory": null
   },
   "version": {
@@ -20,8 +20,6 @@
   },
   "reviewNotes": "No sign-in is needed. Open a category and play. Categories show a paywall after the free questions; purchases use in-app purchase. Use a sandbox account to test: the all-categories pack, or any single category. Restore Purchases is on the paywall screen.\n\nKids & Family: any purchase screen opened from Kids & Family content shows a \"Grown-ups only\" gate first (solve a three-number sum). The app is not in the Kids Category.",
   "ageRatingDeclaration": {
-    "madeForKids": false,
-    "kidsAgeBand": null,
     "profanityOrCrudeHumor": "INFREQUENT_OR_MILD",
     "alcoholTobaccoOrDrugUseOrReferences": "INFREQUENT_OR_MILD",
     "matureOrSuggestiveThemes": "INFREQUENT_OR_MILD",
@@ -30,11 +28,10 @@
     "gamblingSimulated": "NONE",
     "sexualContentOrNudity": "NONE",
     "sexualContentGraphicAndNudity": "NONE",
-    "realisticViolence": "NONE",
-    "cartoonOrFantasyViolence": "NONE",
+    "violenceRealistic": "NONE",
+    "violenceCartoonOrFantasy": "NONE",
     "unrestrictedWebAccess": false,
-    "medicalOrTreatmentInformation": "NONE",
-    "ageRatingOverride": "NONE"
+    "medicalOrTreatmentInformation": "NONE"
   },
   "releaseType": "MANUAL",
   "territories": [

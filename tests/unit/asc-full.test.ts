@@ -65,9 +65,9 @@ test('no repeated words across name, subtitle and keywords (case-insensitive)', 
   assert.deepEqual(kwRepeats, [], `keywords repeat name/subtitle words: ${kwRepeats.join(', ')}`);
 });
 
-test('primaryCategory is ENTERTAINMENT', () => {
-  assert.equal(listing.appInfo.primaryCategory, 'ENTERTAINMENT');
-  assert.equal(listing.appInfo.secondaryCategory, null, 'secondaryCategory is null — Tim decides');
+test('primaryCategory is null — categories managed by apple-categories.yml', () => {
+  assert.equal(listing.appInfo.primaryCategory, null, 'primaryCategory must be null — managed by apple-categories.yml');
+  assert.equal(listing.appInfo.secondaryCategory, null, 'secondaryCategory must be null — managed by apple-categories.yml');
 });
 
 test('releaseType is MANUAL', () => {
@@ -95,13 +95,15 @@ test('reviewNotes are present and within 4000 chars', () => {
 test('ageRatingDeclaration matches section 5.1 audit', () => {
   const ard = listing.ageRatingDeclaration;
   assert.ok(ard, 'ageRatingDeclaration must be present');
-  assert.equal(ard.madeForKids, false);
-  assert.equal(ard.kidsAgeBand, null);
+  // madeForKids and kidsAgeBand are not ageRatingDeclarations PATCH attributes — omitted
+  assert.equal(ard.madeForKids, undefined, 'madeForKids is not an ageRatingDeclarations attribute');
+  assert.equal(ard.kidsAgeBand, undefined, 'kidsAgeBand is not an ageRatingDeclarations attribute');
   assert.equal(ard.profanityOrCrudeHumor, 'INFREQUENT_OR_MILD', '5.1: gross-out questions');
   assert.equal(ard.alcoholTobaccoOrDrugUseOrReferences, 'INFREQUENT_OR_MILD', '5.1: hl-16/17 questions');
   assert.equal(ard.matureOrSuggestiveThemes, 'INFREQUENT_OR_MILD', '5.1: Moral Compass dilemmas');
   assert.equal(ard.sexualContentOrNudity, 'NONE');
-  assert.equal(ard.realisticViolence, 'NONE');
+  assert.equal(ard.violenceRealistic, 'NONE', 'ASC API field name');
+  assert.equal(ard.violenceCartoonOrFantasy, 'NONE', 'ASC API field name');
   assert.equal(ard.gamblingAndContests, 'NONE');
   assert.equal(ard.unrestrictedWebAccess, false);
 });
@@ -282,6 +284,9 @@ test('uploadScreenshots sends one PUT per upload operation', async () => {
   const mockApi = async (method: string, path: string) => {
     if (method === 'GET' && path.includes('appStoreVersions?')) {
       return { data: [{ id: 'ver1', attributes: { appStoreState: 'PREPARE_FOR_SUBMISSION' } }] };
+    }
+    if (method === 'GET' && path.includes('appStoreVersionLocalizations?')) {
+      return { data: [{ id: 'loc1' }] };
     }
     if (method === 'GET' && path.includes('appScreenshotSets')) return { data: [] };
     if (method === 'POST' && path === '/v1/appScreenshotSets') return { data: { id: 'set1' } };
