@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <!-- Teal bubble desaturated for tinted/mono appearance. -->
+  <circle cx="644" cy="490" r="256" fill="#707070"/>
+  <polygon points="644,730 564,760 724,870" fill="#707070"/>
+</svg>

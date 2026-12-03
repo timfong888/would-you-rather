@@ -1,0 +1,29 @@
+{
+  "info": {
+    "version": 1,
+    "author": "would-you-rather-agent"
+  },
+  "layers": [
+    {
+      "name": "Background",
+      "files": {
+        "universal": "Background.svg",
+        "dark": "Background-dark.svg",
+        "tinted": "Background-tinted.svg"
+      }
+    },
+    {
+      "name": "BubbleCoral",
+      "files": {
+        "universal": "BubbleCoral.svg"
+      }
+    },
+    {
+      "name": "BubbleTeal",
+      "files": {
+        "universal": "BubbleTeal.svg",
+        "tinted": "BubbleTeal-tinted.svg"
+      }
+    }
+  ]
+}

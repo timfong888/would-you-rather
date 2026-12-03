@@ -6,13 +6,18 @@ interface BrandMarkProps {
 }
 
 /**
- * Split-path brand mark — a miniature version of the app icon (Y-fork on indigo).
+ * Two-bubbles brand mark (concept E) — coral and teal speech bubbles on deep navy.
  * Decorative only: hidden from VoiceOver and screen readers.
  */
 export default function BrandMark({ size = 28 }: BrandMarkProps) {
   const u = size / 28;
 
   const webA11y = Platform.OS === 'web' ? { 'aria-hidden': true } : {};
+
+  // Bubble geometry: mirrors the 1024×1024 icon canvas (circles at x=380 and x=644, r=256).
+  // At 28 px: radius ≈ 7 u, left-centre ≈ 10.4 u, right-centre ≈ 17.6 u.
+  const r = 7 * u;
+  const topOffset = 7 * u;
 
   return (
     <View
@@ -27,75 +32,34 @@ export default function BrandMark({ size = 28 }: BrandMarkProps) {
         style={{
           position: 'absolute',
           top: 0, left: 0, right: 0, bottom: 0,
-          backgroundColor: '#1A237E',
+          backgroundColor: '#0D1B2A',
           borderRadius: 5 * u,
         }}
       />
 
-      {/* Stem: vertical bar from bottom-centre up to fork point */}
+      {/* Coral bubble (left / behind) */}
       <View
         style={{
           position: 'absolute',
-          width: 2.5 * u,
-          height: 8 * u,
-          backgroundColor: '#FFFFFF',
-          borderRadius: 1.5 * u,
-          bottom: 3 * u,
-          left: (size / 2) - (1.25 * u),
-        }}
-      />
-
-      {/* Left arm: angled from fork point toward upper-left */}
-      <View
-        style={{
-          position: 'absolute',
-          width: 2.5 * u,
-          height: 9 * u,
-          backgroundColor: '#FFFFFF',
-          borderRadius: 1.5 * u,
-          bottom: 9 * u,
-          left: (size / 2) - (8 * u),
-          transform: [{ rotate: '-35deg' }],
-        }}
-      />
-
-      {/* Right arm: angled from fork point toward upper-right */}
-      <View
-        style={{
-          position: 'absolute',
-          width: 2.5 * u,
-          height: 9 * u,
-          backgroundColor: '#FFFFFF',
-          borderRadius: 1.5 * u,
-          bottom: 9 * u,
-          right: (size / 2) - (8 * u),
-          transform: [{ rotate: '35deg' }],
-        }}
-      />
-
-      {/* Left dot: coral */}
-      <View
-        style={{
-          position: 'absolute',
-          width: 5.5 * u,
-          height: 5.5 * u,
+          width: r * 2,
+          height: r * 2,
+          borderRadius: r,
           backgroundColor: '#FF6B6B',
-          borderRadius: (5.5 * u) / 2,
-          top: 1.5 * u,
-          left: 1.5 * u,
+          left: 10.4 * u - r,
+          top: topOffset,
         }}
       />
 
-      {/* Right dot: teal */}
+      {/* Teal bubble (right / in front — drawn after coral so it renders on top) */}
       <View
         style={{
           position: 'absolute',
-          width: 5.5 * u,
-          height: 5.5 * u,
+          width: r * 2,
+          height: r * 2,
+          borderRadius: r,
           backgroundColor: '#4ECDC4',
-          borderRadius: (5.5 * u) / 2,
-          top: 1.5 * u,
-          right: 1.5 * u,
+          left: 17.6 * u - r,
+          top: topOffset,
         }}
       />
     </View>
