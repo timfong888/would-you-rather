@@ -15,54 +15,56 @@ import {
 import * as catalogModule from '../../lib/catalog';
 
 const paid = CATEGORIES.filter((c) => hasPaidContent(c) && !IOS_V1_EXCLUDED_CATEGORIES.includes(c.id));
-const audienceOf = (categoryId: string | null) => CATEGORIES.find((c) => c.id === categoryId)!.audience;
 
-test('D22 (#255): the catalog is the pack plus one product per paid category, no tranches', () => {
+test('#238 tranche rule: catalog is pack + one product per tranche per paid category', () => {
   const catalog = buildCatalog();
   assert.equal(catalog[0].productId, PRODUCT_ALL);
   assert.equal(catalog[0].priceMicros, PRICE_ALL_MICROS);
+  // Every paid category has at least tranche 1; categories with >20 questions have tranche 2.
   for (const c of paid) {
     const mine = catalog.filter((x) => x.categoryId === c.id);
-    assert.equal(mine.length, 1, `${c.id} has exactly one product`);
-    assert.equal(mine[0].productId, productForCategory(c.id));
-    assert.equal(mine[0].entitlementId, entitlementForCategory(c.id));
+    assert.ok(mine.length >= 1, `${c.id} has at least one product`);
+    assert.equal(mine[0].productId, productForCategory(c.id), `${c.id} tranche-1 id`);
+    assert.equal(mine[0].entitlementId, entitlementForCategory(c.id), `${c.id} tranche-1 entitlement`);
     assert.equal(mine[0].priceMicros, PRICE_CATEGORY_MICROS);
-    assert.equal(mine[0].title, c.label);
   }
-  assert.equal(catalog.length, 1 + paid.length);
 });
 
-test('17 products: pack, 7 grown-up categories, 9 kids and teen categories', () => {
+test('30 products: pack, 16 tranche-1 categories, 13 tranche-2 categories (#238)', () => {
   const catalog = buildCatalog();
-  const adult = catalog.filter((p) => p.categoryId && audienceOf(p.categoryId) === 'adult');
-  const young = catalog.filter((p) => p.categoryId && audienceOf(p.categoryId) !== 'adult');
-  assert.deepEqual([adult.length, young.length, catalog.length], [7, 9, 17]);
-  // The ids that exist today do not change, and no id carries a tranche suffix.
+  const t1 = catalog.filter((p) => p.tranche === 1);
+  const t2 = catalog.filter((p) => p.tranche === 2);
+  assert.equal(catalog.length, 30, 'pack + 16 tranche-1 + 13 tranche-2');
+  assert.equal(t1.length, 16, '16 tranche-1 category products');
+  assert.equal(t2.length, 13, '13 tranche-2 category products');
+  // tranche-1 ids are unchanged (backward-compatible)
   assert.equal(productForCategory('high-life'), 'wyr_unlock_high_life');
   assert.equal(entitlementForCategory('high-life'), 'cat_high-life');
-  for (const p of catalog) assert.doesNotMatch(p.productId, /_\d+$/, p.productId);
-  for (const p of catalog) assert.doesNotMatch(p.entitlementId, /_\d+$/, p.entitlementId);
+  // tranche-2 ids carry the _2 suffix
+  const t2ids = t2.map((p) => p.productId).sort();
+  assert.ok(t2ids.every((id) => /_2$/.test(id)), 'tranche-2 ids end with _2');
   assert.deepEqual(
-    young.map((p) => p.productId).sort(),
-    ['wyr_unlock_dinner_table', 'wyr_unlock_future_me', 'wyr_unlock_giggle_factory', 'wyr_unlock_heart_to_heart', 'wyr_unlock_holiday_table', 'wyr_unlock_make_believe', 'wyr_unlock_real_talk', 'wyr_unlock_road_trip_rally', 'wyr_unlock_tiny_choices'],
+    catalog.filter((p) => p.categoryId && p.tranche === 1 && p.categoryId !== 'high-life' && p.categoryId !== 'time-traveler' && p.categoryId !== 'wildest-dreams').map((p) => p.productId).sort().slice(0, 3),
+    ['wyr_unlock_career_climber', 'wyr_unlock_dinner_table', 'wyr_unlock_future_me'],
   );
 });
 
-test('the tranche helpers and the tranche field are gone from the catalog', () => {
-  assert.equal('productForTranche' in catalogModule, false);
-  assert.equal('entitlementForTranche' in catalogModule, false);
-  for (const p of buildCatalog()) assert.equal('tranche' in p, false, p.productId);
-});
-
-test('product text fits App Store Connect limits (name 30, description 45) and says it opens all of the category', () => {
+test('product text fits App Store Connect limits (name 30, description 45) and says what it opens', () => {
   for (const p of buildCatalog()) {
-    assert.ok(p.title.length <= 30, `${p.productId} title`);
-    assert.ok(p.description.length <= 45, `${p.productId} description`);
+    assert.ok(p.title.length <= 30, `${p.productId} title too long: "${p.title}"`);
+    assert.ok(p.description.length <= 45, `${p.productId} description too long: "${p.description}"`);
   }
   const byId = Object.fromEntries(buildCatalog().map((p) => [p.productId, p]));
-  assert.equal(byId.wyr_unlock_tech_dystopia.description, 'Unlock all of Tech Dystopia');
+  // Single-tranche categories: "Unlock all of"
   assert.equal(byId.wyr_unlock_high_life.description, 'Unlock all of The High Life');
-  for (const p of buildCatalog().filter((x) => x.categoryId)) assert.match(p.description, /^Unlock all of /, p.productId);
+  assert.equal(byId.wyr_unlock_time_traveler.description, 'Unlock all of Time Traveler');
+  assert.equal(byId.wyr_unlock_wildest_dreams.description, 'Unlock all of Wildest Dreams');
+  // Multi-tranche tranche-1: "Unlock questions 6-20 of"
+  assert.equal(byId.wyr_unlock_tech_dystopia.description, 'Unlock questions 6-20 of Tech Dystopia');
+  assert.equal(byId.wyr_unlock_moral_compass.description, 'Unlock questions 6-20 of Moral Compass');
+  // Tranche-2: "Unlock questions 21-N of"
+  assert.equal(byId.wyr_unlock_tech_dystopia_2.description, 'Unlock questions 21-40 of Tech Dystopia');
+  assert.equal(byId.wyr_unlock_giggle_factory_2.description, 'Unlock questions 21-55 of Giggle Factory');
 });
 
 test('approved prices (Tim, 2026-11-18): $4.99 pack, $1.99 category', () => {

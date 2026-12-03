@@ -1,7 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { canPlayCategory, paywallEntry, paywallLateUnlock, questionGate } from '../../lib/access';
+import { canPlayCategory, openTranchesFor, paywallEntry, paywallLateUnlock, questionGate, restoreOpensTranche } from '../../lib/access';
 import type { AccessState } from '../../lib/access';
+import { CATEGORIES } from '../../constants/questions';
 
 const base: AccessState = { ownerAccess: false, entitlements: new Set(), testUnlocks: new Set(), testUnlockEnabled: false };
 
@@ -73,6 +74,57 @@ test('paywallEntry: decides only after load and nav; entitled visitors go to the
   }
   assert.equal(e(true, true, true), 'to-category');
   assert.equal(e(true, true, false), 'track-view');
+});
+
+// ---- Tranche rule (#238): iOS path and web path both fail on D22 ----
+
+const cat = (id: string) => CATEGORIES.find((c) => c.id === id)!;
+
+test('iOS path (#238): premium_all opens tranche 1 only — fails on D22 which opens everything', () => {
+  const withPack = { ...base, entitlements: new Set(['premium_all']) };
+  // moral-compass has 40 questions → 2 tranches; premium_all must open k=1 only, not k=2.
+  const access = openTranchesFor(withPack, cat('moral-compass'));
+  assert.ok(access instanceof Set, 'premium_all yields a Set, not true (D22 would yield true)');
+  assert.ok((access as Set<number>).has(1), 'tranche 1 is open');
+  assert.equal((access as Set<number>).has(2), false, 'tranche 2 is not opened by premium_all');
+});
+
+test('iOS path (#238): premium_all opens tranche 1 of kids category — fails on D22 which blocked kids', () => {
+  const withPack = { ...base, entitlements: new Set(['premium_all']) };
+  // tiny-choices is a kids category; D22 blocked premium_all for kids.
+  const access = openTranchesFor(withPack, cat('tiny-choices'));
+  assert.ok(access instanceof Set, 'premium_all yields a Set for kids category');
+  assert.ok((access as Set<number>).has(1), 'tranche 1 of kids category is open with premium_all');
+});
+
+test('web path (#238): tranche-2 entitlement opens only tranche 2, not tranche 1', () => {
+  const withT2 = { ...base, entitlements: new Set(['cat_moral-compass_2']) };
+  const access = openTranchesFor(withT2, cat('moral-compass'));
+  assert.ok(access instanceof Set);
+  assert.equal((access as Set<number>).has(1), false, 'tranche 1 not opened by cat_moral-compass_2');
+  assert.ok((access as Set<number>).has(2), 'tranche 2 is opened by cat_moral-compass_2');
+});
+
+test('web path (#238): tranche-1 and tranche-2 entitlements together open both tranches', () => {
+  const withBoth = { ...base, entitlements: new Set(['cat_moral-compass', 'cat_moral-compass_2']) };
+  const access = openTranchesFor(withBoth, cat('moral-compass'));
+  assert.ok(access instanceof Set);
+  assert.ok((access as Set<number>).has(1));
+  assert.ok((access as Set<number>).has(2));
+});
+
+test('#238: premium_all restore succeeds for any category tranche 1 (not just adult)', () => {
+  assert.equal(restoreOpensTranche(['premium_all'], cat('moral-compass'), 1), true, 'adult tranche 1');
+  assert.equal(restoreOpensTranche(['premium_all'], cat('tiny-choices'), 1), true, 'kids tranche 1');
+  assert.equal(restoreOpensTranche(['premium_all'], cat('moral-compass'), 2), false, 'premium_all does not restore tranche 2');
+});
+
+test('#238: web free unlock opens tranche 1 only via test unlock (bare category id)', () => {
+  const webFree = { ...base, testUnlocks: new Set(['moral-compass']), testUnlockEnabled: true };
+  const access = openTranchesFor(webFree, cat('moral-compass'));
+  assert.ok(access instanceof Set);
+  assert.ok((access as Set<number>).has(1), 'web free unlock opens tranche 1');
+  assert.equal((access as Set<number>).has(2), false, 'web free unlock does not open tranche 2');
 });
 
 test('paywallLateUnlock: entitlements arriving after the timeout send an idle visitor to the category (Sinatra P2)', () => {

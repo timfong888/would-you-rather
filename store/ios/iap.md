@@ -2,7 +2,7 @@
 
 **Tranche rule (Tim, 2026-12-03, #238):** positions 1-5 are free; tranche 1 (positions 6-20) unlocks for $1.99; tranche 2 (positions 21-end) unlocks for an additional $1.99 per category. `wyr_premium_all` opens tranche 1 of **every** category, adult and kids alike. This supersedes D22 (#255: single purchase, no tranches).
 
-Created in App Store Connect by hand, or by the **Apple IAP create** workflow (`.github/workflows/apple-iap-create.yml`, input `store/ios/iap-products.json`): dry run by default, writes only with `apply=true` and `confirm=CREATE-9-IAPS`, run only with Tim's go. The create workflow skips ids that exist. Prices are the ones Tim approved on 2026-11-18. Product ids match `lib/tranche-rule.ts` and the RevenueCat Test Store catalog exactly.
+Created in App Store Connect by hand, or by the **Apple IAP create** workflow (`.github/workflows/apple-iap-create.yml`, input `store/ios/iap-products.json`): dry run by default, writes only with `apply=true` and `confirm=CREATE-13-IAPS`, run only with Tim's go. The create workflow skips ids that exist. Prices are the ones Tim approved on 2026-11-18. Product ids match `lib/tranche-rule.ts` and the RevenueCat Test Store catalog exactly.
 
 **Status as of 2026-12-03:** 17 tranche-1 products EXIST in App Store Connect (`READY_TO_SUBMIT`). 13 tranche-2 products (all categories with >20 questions) are NEW — not yet created. `kids-family` is free and has no product. Midnight Secrets and Deep Desires are excluded from iOS v1 (Tim, 2026-11-18); their products are not listed.
 
@@ -13,9 +13,9 @@ All products are **Non-Consumable**, USD $1.99 (pack: $4.99). Localization: Engl
 | # | Product ID | Display name | Description | Price |
 |---|---|---|---|---|
 | 1 | `wyr_premium_all` | All Grown-up Categories | Opens questions 6-20 of every category, plus future ones | $4.99 |
-| 2 | `wyr_unlock_high_life` | The High Life | Unlock questions 6-20 of The High Life | $1.99 |
-| 3 | `wyr_unlock_time_traveler` | Time Traveler | Unlock questions 6-20 of Time Traveler | $1.99 |
-| 4 | `wyr_unlock_wildest_dreams` | Wildest Dreams | Unlock questions 6-20 of Wildest Dreams | $1.99 |
+| 2 | `wyr_unlock_high_life` | The High Life | Unlock all of The High Life | $1.99 |
+| 3 | `wyr_unlock_time_traveler` | Time Traveler | Unlock all of Time Traveler | $1.99 |
+| 4 | `wyr_unlock_wildest_dreams` | Wildest Dreams | Unlock all of Wildest Dreams | $1.99 |
 | 5 | `wyr_unlock_moral_compass` | Moral Compass | Unlock questions 6-20 of Moral Compass | $1.99 |
 | 6 | `wyr_unlock_social_blunders` | Social Blunders | Unlock questions 6-20 of Social Blunders | $1.99 |
 | 7 | `wyr_unlock_career_climber` | Career Climber | Unlock questions 6-20 of Career Climber | $1.99 |
@@ -53,7 +53,7 @@ For App Store Connect: use the **Apple IAP create** workflow with `apply=true` a
 **Tim's action required before tranche 2 can be sold:** create the 13 NEW products in App Store Connect (dry-run the create workflow first, then `apply=true`). Until then, tranche 2 questions remain locked but the app will not show a purchase button for them.
 
 ## Text changes after creation
-The create workflow never changes a product that already exists. Text edits to existing products go through the **Apple IAP text update** workflow (`.github/workflows/apple-iap-update.yml`, `scripts/asc-iap-update.mjs`, #252): dry run by default (prints each product's text before and after; D22 #255 changes the text of the 8 existing products to "Unlock all of <category>"), writes only with `apply=true` and `confirm=UPDATE-IAP-TEXT`, run only with Tim's go. It changes the en-US name and description only (never price, availability or review state) and skips products that are in review or approved.
+The create workflow never changes a product that already exists. Text edits to existing products go through the **Apple IAP text update** workflow (`.github/workflows/apple-iap-update.yml`, `scripts/asc-iap-update.mjs`, #252): dry run by default, writes only with `apply=true` and `confirm=UPDATE-IAP-TEXT`, run only with Tim's go. Under the tranche rule (#238), multi-tranche tranche-1 descriptions change to "Unlock questions 6-20 of <category>"; single-tranche descriptions stay "Unlock all of <category>". It changes the en-US name and description only (never price, availability or review state) and skips products that are in review or approved.
 
 ## Review screenshot (required per product)
 Apple wants a screenshot of the purchase screen for each product, used for review only. They are in `store/ios/iap-review/<productId>.png` (1290x2796, iPhone 6.7"): each category's own paywall at $1.99, and for `wyr_premium_all` the paywall framed on "Or unlock every category · $4.99". They are rendered from the same paywall component in a browser at iPhone size (`scripts/render-iap-review-screenshots.mjs`; no free unlock, approved prices), not captured on an iPhone. If App Review asks for a device capture, replace the files with screenshots from a TestFlight build and re-run the upload with replace=true. Uploaded by the **Apple IAP review screenshots** workflow (`.github/workflows/apple-iap-review-screenshot.yml`): dry run by default, writes only with `apply=true` and `confirm=UPLOAD-IAP-SCREENSHOTS`. Never submits for review.

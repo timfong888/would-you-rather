@@ -5,6 +5,7 @@
  */
 import { ENTITLEMENT_ALL, entitlementForCategory, isCategoryEntitled } from './catalog';
 import { getTranches, type Access, type CategoryDef } from '../constants/questions';
+import { isPremiumAllTranche, trancheEntitlementId } from './tranche-rule';
 
 export interface AccessState {
   /** Owner code redeemed (web and native dev builds only, lib/ownerAccessPolicy.ts). */
@@ -24,22 +25,35 @@ export function canPlayCategory(state: AccessState, id: string): boolean {
 }
 
 /**
- * What the player may open in a category. Owner access, a test unlock and `premium_all` open everything. Otherwise
- * `cat_<id>` (the product the category sells, D22 #255) opens every question after the free ones. `premium_all` and
- * the all-categories test unlock never open kids or teen. The web free unlock stores the bare category id and opens
- * the whole category, the same as a purchase.
+ * What the player may open in a category.
+ * premium_all opens tranche 1 of every category, adult and kids alike (Tim, 2026-12-03, #238).
+ * Per-tranche entitlements (cat_<id> for k=1, cat_<id>_2 for k=2) open the specific tranche.
+ * The web free unlock (bare category id in testUnlocks) opens tranche 1 only.
+ * Owner access opens everything.
  */
 export function openTranchesFor(state: AccessState, category: CategoryDef): Access {
   if (state.ownerAccess) return true;
-  // premium_all and the all-categories test unlock open grown-up categories only (kids spec 3.4, 3.1).
-  if (category.audience === 'adult') {
-    if (state.entitlements.has(ENTITLEMENT_ALL)) return true;
-    if (state.testUnlockEnabled && state.testUnlocks.has(ENTITLEMENT_ALL)) return true;
-  }
+
   const owned = new Set<number>();
-  const key = entitlementForCategory(category.id);
-  const bought = state.entitlements.has(key) || (state.testUnlockEnabled && (state.testUnlocks.has(key) || state.testUnlocks.has(category.id)));
-  if (bought) for (const t of getTranches(category)) owned.add(t.k);
+  const hasPremiumAll =
+    state.entitlements.has(ENTITLEMENT_ALL) ||
+    (state.testUnlockEnabled && state.testUnlocks.has(ENTITLEMENT_ALL));
+
+  for (const t of getTranches(category)) {
+    if (hasPremiumAll && isPremiumAllTranche(t.k)) {
+      owned.add(t.k);
+      continue;
+    }
+    const entId = trancheEntitlementId(category.id, t.k);
+    const ownedViaEnt = state.entitlements.has(entId);
+    // Web free unlock uses bare category id; tranche-1 entitlement = cat_<id> which is also checked via entId.
+    // The web free unlock only reaches tranche 1 (t.k === 1).
+    const ownedViaTest =
+      state.testUnlockEnabled &&
+      (state.testUnlocks.has(entId) || (t.k === 1 && state.testUnlocks.has(category.id)));
+    if (ownedViaEnt || ownedViaTest) owned.add(t.k);
+  }
+
   return owned;
 }
 
@@ -51,13 +65,13 @@ export function holdsAnyTranche(entitlements: Iterable<string>, categoryId: stri
 }
 
 /**
- * A restore counts as success only when the restored entitlements open what the paywall offers: the category's own
- * entitlement, or `premium_all` for a grown-up category (never for kids or teen).
+ * A restore counts as success when the restored entitlements open what the paywall offered:
+ * premium_all for tranche 1 of any category (Tim, 2026-12-03, #238), or the category's tranche-specific entitlement.
  */
-export function restoreOpensTranche(entitlements: Iterable<string>, category: CategoryDef, _k = 1): boolean {
+export function restoreOpensTranche(entitlements: Iterable<string>, category: CategoryDef, k = 1): boolean {
   const list = [...entitlements];
-  if (category.audience === 'adult' && list.includes(ENTITLEMENT_ALL)) return true;
-  return list.includes(entitlementForCategory(category.id));
+  if (k === 1 && list.includes(ENTITLEMENT_ALL)) return true;
+  return list.includes(trancheEntitlementId(category.id, k));
 }
 
 /**

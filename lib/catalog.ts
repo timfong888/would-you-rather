@@ -1,16 +1,23 @@
 /**
- * Product catalog and access rule, shared by the app, the tests and
- * scripts/revenuecat/sync-catalog.ts. Pure: no React Native imports.
+ * Product catalog, shared by the app, the tests and scripts/revenuecat/sync-catalog.ts.
+ * Pure: no React Native imports.
  *
- * Tim's decisions: one all-categories pack plus an unlock per category (2026-11-18, issue #54); one product per
- * category with no tranches (2026-11-25, D22, #255). Prices: pack $4.99, single category $1.99.
+ * Tim's decisions (2026-12-03, #238): tranche rule — 0-5 free / 6-20 tranche 1 / 21-end tranche 2.
+ * premium_all opens tranche 1 of every category, adult and kids alike.
+ * Supersedes D22 (#255: single purchase, no tranches).
  *
  * Identifiers are identical in RevenueCat (Test Store), App Store Connect and
  * Google Play, so changing one is a catalog migration, not a code tweak.
  */
-import { CATEGORIES, hasPaidContent } from '@/constants/questions';
+import { CATEGORIES, hasPaidContent, getCategoryQuestions } from '@/constants/questions';
 import { IOS_V1_EXCLUDED_CATEGORIES } from '@/constants/iosV1';
 import type { CategoryDef, CategoryId } from '@/constants/questions';
+import {
+  computeTranches,
+  trancheProductId,
+  trancheEntitlementId,
+  type TrancheSpec,
+} from './tranche-rule';
 
 /** Entitlement that opens every paid category, including ones added later. */
 export const ENTITLEMENT_ALL = 'premium_all';
@@ -27,12 +34,14 @@ export const FALLBACK_PRICE_CATEGORY = '$1.99';
 /** RevenueCat offering that holds every package. One offering, one package per product. */
 export const OFFERING_ID = 'default';
 
+/** Tranche-1 entitlement for a category (delegates to trancheEntitlementId so both stay in sync). */
 export function entitlementForCategory(id: CategoryId | string): string {
-  return `cat_${id}`;
+  return trancheEntitlementId(String(id), 1);
 }
 
+/** Tranche-1 product id for a category (delegates to trancheProductId so both stay in sync). */
 export function productForCategory(id: CategoryId | string): string {
-  return `wyr_unlock_${String(id).replace(/-/g, '_')}`;
+  return trancheProductId(String(id), 1);
 }
 
 /**
@@ -45,8 +54,9 @@ export function paidCategories(categories: CategoryDef[] = CATEGORIES): Category
 }
 
 /**
- * The whole rule: a category is open if the all-categories entitlement is
- * active OR that category's own entitlement is.
+ * A category is "entitled" when the entitlement set contains premium_all (tranche 1 of every
+ * category) or the category's own tranche-1 entitlement. Used for binary category-level access
+ * checks (can the player enter this category at all?); per-question access uses openTranchesFor.
  */
 export function isCategoryEntitled(active: ReadonlySet<string> | readonly string[], id: CategoryId | string): boolean {
   const set = active instanceof Set ? active : new Set(active as readonly string[]);
@@ -61,12 +71,25 @@ export interface CatalogProduct {
   priceMicros: number;
   /** null for the all-categories pack. */
   categoryId: CategoryId | null;
+  /** 1-based tranche number; 0 for the all-categories pack. */
+  tranche: number;
+}
+
+function trancheTitle(label: string, t: TrancheSpec, trancheCount: number): string {
+  if (trancheCount === 1) return label;
+  return t.k === 1 ? label : `${label}: Part ${t.k}`;
+}
+
+function trancheDescription(label: string, t: TrancheSpec, trancheCount: number): string {
+  if (trancheCount === 1) return `Unlock all of ${label}`;
+  if (t.k === 1) return `Unlock questions 6-20 of ${label}`;
+  return `Unlock questions 21-${t.last} of ${label}`;
 }
 
 /**
- * Every product to create, derived from the question bank so it cannot drift: the pack plus one product per paid
- * category (D22, #255). A category product opens every question after the free ones. Grown-up, kids and teen share
- * the rule; the pack opens grown-up categories only.
+ * Every product derived from the question bank so it cannot drift: the pack plus one product per
+ * paid tranche per category (#238). Three single-tranche categories (high-life, time-traveler,
+ * wildest-dreams) have one product; 13 categories with >20 questions have two.
  */
 export function buildCatalog(categories: CategoryDef[] = CATEGORIES): CatalogProduct[] {
   const products: CatalogProduct[] = [
@@ -77,17 +100,23 @@ export function buildCatalog(categories: CategoryDef[] = CATEGORIES): CatalogPro
       description: 'All grown-up categories, plus future ones',
       priceMicros: PRICE_ALL_MICROS,
       categoryId: null,
+      tranche: 0,
     },
   ];
   for (const c of paidCategories(categories)) {
-    products.push({
-      productId: productForCategory(c.id),
-      entitlementId: entitlementForCategory(c.id),
-      title: c.label,
-      description: `Unlock all of ${c.label}`,
-      priceMicros: PRICE_CATEGORY_MICROS,
-      categoryId: c.id,
-    });
+    const n = getCategoryQuestions(c.id).length;
+    const tranches = computeTranches(n);
+    for (const t of tranches) {
+      products.push({
+        productId: trancheProductId(c.id, t.k),
+        entitlementId: trancheEntitlementId(c.id, t.k),
+        title: trancheTitle(c.label, t, tranches.length),
+        description: trancheDescription(c.label, t, tranches.length),
+        priceMicros: PRICE_CATEGORY_MICROS,
+        categoryId: c.id,
+        tranche: t.k,
+      });
+    }
   }
   return products;
 }

@@ -21,15 +21,22 @@ const adult = CATEGORIES.filter((c) => c.audience === 'adult');
 const FORTY = ['moral-compass', 'social-blunders', 'career-climber', 'tech-dystopia'];
 const base: AccessState = { ownerAccess: false, entitlements: new Set(), testUnlocks: new Set(), testUnlockEnabled: false };
 
-test('the plan table: nine grown-up categories, 5 free, one paid part from question 6 to the end (D22, #255)', () => {
+test('the plan table: nine grown-up categories, 5 free, tranche rule (#238) governs the paid parts', () => {
   assert.equal(adult.length, 9);
   assert.equal(FREE_QUESTION_COUNT, 5);
   for (const c of adult) {
     const n = getCategoryQuestions(c.id).length;
     assert.equal(getFreeQuestionCount(c), 5, c.id);
     assert.equal(getLockedQuestionCount(c), n - 5, c.id);
-    assert.deepEqual(getTranches(c), [{ k: 1, first: 6, last: n }], c.id);
     assert.equal(n, FORTY.includes(c.id) ? 40 : 20, c.id);
+    const tranches = getTranches(c);
+    if (FORTY.includes(c.id)) {
+      assert.equal(tranches.length, 2, `${c.id} two tranches`);
+      assert.deepEqual(tranches[0], { k: 1, first: 6, last: 20 }, c.id);
+      assert.deepEqual(tranches[1], { k: 2, first: 21, last: 40 }, c.id);
+    } else {
+      assert.deepEqual(tranches, [{ k: 1, first: 6, last: n }], c.id);
+    }
   }
 });
 
@@ -53,39 +60,54 @@ test('with nothing owned, exactly the first 5 are playable in every grown-up cat
   }
 });
 
-test('openTranchesFor: cat_<id> opens the whole category; another category\'s entitlement opens nothing here', () => {
+test('openTranchesFor: cat_<id> opens tranche 1; both entitlements open all 40; another category opens nothing', () => {
   const td = adult.find((c) => c.id === 'tech-dystopia')!;
   assert.deepEqual([...(openTranchesFor(base, td) as Set<number>)], []);
-  const bought = openTranchesFor({ ...base, entitlements: new Set(['cat_tech-dystopia']) }, td);
-  assert.equal(getAccessibleQuestions(td, bought).length, 40);
-  assert.equal(isQuestionLocked(td, 39, bought), false);
+  const bought1 = openTranchesFor({ ...base, entitlements: new Set(['cat_tech-dystopia']) }, td);
+  assert.equal(getAccessibleQuestions(td, bought1).length, 20, 'cat_tech-dystopia opens tranche 1 → 20 questions');
+  assert.equal(isQuestionLocked(td, 19, bought1), false, 'Q20 is open');
+  assert.equal(isQuestionLocked(td, 20, bought1), true, 'Q21 locked (tranche 2)');
+  const bought2 = openTranchesFor({ ...base, entitlements: new Set(['cat_tech-dystopia', 'cat_tech-dystopia_2']) }, td);
+  assert.equal(getAccessibleQuestions(td, bought2).length, 40, 'both tranches → all 40 questions');
+  assert.equal(isQuestionLocked(td, 39, bought2), false);
   assert.deepEqual([...(openTranchesFor({ ...base, entitlements: new Set(['cat_high-life']) }, td) as Set<number>)], []);
 });
 
-test('premium_all, owner access and the all-pack test unlock open every grown-up category; the bare id of the web unlock opens the category', () => {
+test('premium_all yields Set({1}) for all adult categories (#238); owner access and test-pack also yield Set({1}); web unlock opens tranche 1', () => {
   for (const c of adult) {
-    assert.equal(openTranchesFor({ ...base, entitlements: new Set([ENTITLEMENT_ALL]) }, c), true, c.id);
+    const premiumAll = openTranchesFor({ ...base, entitlements: new Set([ENTITLEMENT_ALL]) }, c);
+    assert.ok(premiumAll instanceof Set, `${c.id}: premium_all returns Set`);
+    assert.ok((premiumAll as Set<number>).has(1), `${c.id}: tranche 1 open`);
     assert.equal(openTranchesFor({ ...base, ownerAccess: true }, c), true, c.id);
-    assert.equal(openTranchesFor({ ...base, testUnlocks: new Set([ENTITLEMENT_ALL]), testUnlockEnabled: true }, c), true, c.id);
+    // test pack (testUnlocks has ENTITLEMENT_ALL) also opens tranche 1
+    const testPack = openTranchesFor({ ...base, testUnlocks: new Set([ENTITLEMENT_ALL]), testUnlockEnabled: true }, c);
+    assert.ok(testPack instanceof Set, `${c.id}: test pack returns Set`);
+    assert.ok((testPack as Set<number>).has(1), `${c.id}: test pack opens tranche 1`);
+    // web bare-id unlock opens tranche 1 only
     const web = openTranchesFor({ ...base, testUnlocks: new Set([c.id]), testUnlockEnabled: true }, c);
-    assert.equal(getAccessibleQuestions(c, web).length, getCategoryQuestions(c.id).length, c.id);
+    assert.ok(web instanceof Set, `${c.id}: web unlock returns Set`);
+    assert.ok((web as Set<number>).has(1), `${c.id}: web unlock opens tranche 1`);
     assert.deepEqual([...(openTranchesFor({ ...base, testUnlocks: new Set([c.id]), testUnlockEnabled: false }, c) as Set<number>)], [], c.id);
   }
 });
 
-test('kids and teen: 5 free, one paid part each, premium_all never opens them', () => {
+test('kids and teen: 5 free, tranche rule applies; premium_all opens their tranche 1 (#238)', () => {
   const young = CATEGORIES.filter((c) => c.audience !== 'adult');
   assert.equal(young.length, 9);
   for (const c of young) {
     const n = getCategoryQuestions(c.id).length;
     assert.equal(getFreeQuestionCount(c), 5, c.id);
-    assert.deepEqual(getTranches(c), [{ k: 1, first: 6, last: n }], c.id);
-    assert.equal(trancheSize(getTranches(c)[0]), n - 5, c.id);
+    const tranches = getTranches(c);
+    assert.equal(tranches[0].first, 6, c.id);
+    assert.equal(tranches[tranches.length - 1].last, n, c.id);
     const setOf = (a: unknown) => a as ReadonlySet<number>;
     assert.equal(setOf(openTranchesFor(base, c)).size, 0, c.id);
-    assert.equal(getAccessibleQuestions(c, openTranchesFor({ ...base, entitlements: new Set([`cat_${c.id}`]) }, c)).length, n, c.id);
-    assert.equal(setOf(openTranchesFor({ ...base, entitlements: new Set(['premium_all']) }, c)).size, 0, `premium_all: ${c.id}`);
-    assert.equal(setOf(openTranchesFor({ ...base, testUnlockEnabled: true, testUnlocks: new Set(['premium_all']) }, c)).size, 0, `test all: ${c.id}`);
+    // cat_<id> = tranche 1 entitlement; for multi-tranche kids (>20q), this opens q6-q20
+    const t1access = openTranchesFor({ ...base, entitlements: new Set([`cat_${c.id}`]) }, c);
+    assert.ok((t1access as Set<number>).has(1), `${c.id}: cat_<id> opens tranche 1`);
+    // premium_all opens kids tranche 1 (#238)
+    const packAccess = setOf(openTranchesFor({ ...base, entitlements: new Set(['premium_all']) }, c));
+    assert.ok(packAccess.has(1), `premium_all opens kids tranche 1: ${c.id}`);
     assert.equal(openTranchesFor({ ...base, ownerAccess: true }, c), true, `owner: ${c.id}`);
     assert.equal(getAccessibleQuestions(c, false).length, 5, c.id);
   }

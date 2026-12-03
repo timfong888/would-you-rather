@@ -1,6 +1,7 @@
 import { KIDS_QUESTIONS } from './kidsQuestions';
 import { TEEN_QUESTIONS } from './teenQuestions';
 import { isCategoryAvailable } from './platformFilter';
+import { computeTranches } from '../lib/tranche-rule';
 
 export type CategoryId =
   | 'high-life'
@@ -1577,14 +1578,12 @@ export interface Tranche {
 }
 
 /**
- * A category sells as one product (D22, #255): after the free questions, one purchase opens every remaining
- * question. So there is exactly one paid part, `k` 1, from the first locked position to the last question.
- * It is still called a tranche in the access helpers below, which keeps the screens unchanged.
+ * Tranches for a category per Tim's rule (2026-12-03, #238):
+ *   positions 1-5 free / 6-20 tranche 1 / 21-end tranche 2 (when the category has >20 questions).
+ * Delegates to lib/tranche-rule.ts so iOS and web share one rule.
  */
 export function getTranches(category: CategoryDef): Tranche[] {
-  const n = getCategoryQuestions(category.id).length;
-  const first = getFreeQuestionCount(category) + 1;
-  return first <= n ? [{ k: 1, first, last: n }] : [];
+  return computeTranches(getCategoryQuestions(category.id).length).map(({ k, first, last }) => ({ k, first, last }));
 }
 
 /**
@@ -1624,9 +1623,9 @@ export function isTrancheSellable(category: CategoryDef): boolean {
   return category.audience === 'adult' || SELLABLE_YOUNG_TRANCHES;
 }
 
-/** The all-categories pack (`premium_all`) opens grown-up categories only, so only grown-up paywalls may offer it. */
+/** The all-categories pack (`premium_all`) opens tranche 1 of every sellable category, so every category paywall may offer it (Tim, 2026-12-03, #238). */
 export function offersAllCategoriesPack(category: CategoryDef): boolean {
-  return category.audience === 'adult';
+  return isTrancheSellable(category);
 }
 
 /** The first paid tranche the player does not own yet, or undefined when nothing locked remains. */
