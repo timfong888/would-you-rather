@@ -60,11 +60,13 @@ until Unit 4 shows parents buy the written unlock.
 | Dinner Table | 47 | 6-20 (15), 21-47 (27) | 2 |
 | Holiday Table | 33 | 6-20 (15), 21-33 (13) | 2 |
 
-Product ids: tranche 1 `wyr_unlock_<category>` / `cat_<id>`, tranche k >= 2 `wyr_unlock_<category>_<k>` / `cat_<id>_<k>`. `wyr_premium_all` does **not** open kids or teen tranches, and neither does the all-categories test unlock; owner access does. **Since F5b (`SELLABLE_YOUNG_TRANCHES = true`) a kids or teen paywall sells the $1.99 category product** and the web free unlock opens them like any category; the "unlock every category" link is still never shown on them. With the switch off the button reads "MORE AVAILABLE SOON". Spec §3.4 and the rest of this section below describe the superseded 12-tranche version.
+**Tranche rule (Tim, 2026-12-03, #238) — supersedes D22:** positions 1-5 are free; tranche 1 (6-20) costs $1.99; tranche 2 (21-end) costs an additional $1.99. `wyr_premium_all` opens tranche 1 of **every** category, adult and kids alike (not just adult). iOS and web share the same rule (`lib/tranche-rule.ts`). D22 (#255: "no tranches, one purchase") is superseded by this decision.
 
-**The 12 tranches (superseded)** (paid questions per category; free 8 first): Tiny Choices 22 (1); Make-Believe 33 (20, 13); Giggle Factory 47
-(20, 27); Road Trip Rally 22 (1); Dinner Table 39 (20, 19); Heart to Heart 22 (1); Future Me 22 (1); Real Talk 22 (1); Holiday Table
-25 (1). Product count after Unit 4 in this superseded version: 8 today, plus 12 tranches, plus the With kids pack = 21; the current design (D22, #255, Tim 2026-11-25: "I don't want tranches if it's avoidable") is 17 products, one per category: the pack, 7 grown-up categories (8 of the 17 exist today with the pack) and 9 kids and teen categories. 9 are new. A purchase opens every question after the free 5. The tranche text above is superseded.
+Product ids: tranche 1 `wyr_unlock_<category>` / `cat_<id>`, tranche 2 `wyr_unlock_<category>_2` / `cat_<id>_2`. See `store/ios/iap.md` for the full product table; 17 tranche-1 products EXIST in App Store Connect; 13 tranche-2 products are NEW and require Tim's action to create.
+
+**The superseded D22 design (2026-11-25)** was: one product per category, one purchase opens every question after the free 5. This is now replaced by the tranche rule above.
+
+**The earlier 12-tranche design (also superseded):** free 8 first; 12 tranche products (20 questions each). Both are superseded.
 
 **Rule.** Every payments change is its own PR. They are never batched, none is auto-merged, and each goes to Tim's queue with a link and
 one line on what a user would notice. No App Store Connect product, and no RevenueCat product, is created without asking the orchestrator

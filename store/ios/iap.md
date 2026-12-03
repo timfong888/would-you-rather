@@ -1,30 +1,56 @@
-# In-app products (draft for Tim's review)
+# In-app products
 
-Created in App Store Connect by hand, or by the **Apple IAP create** workflow (`.github/workflows/apple-iap-create.yml`, input `store/ios/iap-products.json`): dry run by default, writes only with `apply=true` and `confirm=CREATE-9-IAPS`, run only with Tim's go. Either way this is the approval step for prices. As of 2026-11-25 the first 8 exist in App Store Connect (never approved, `READY_TO_SUBMIT`); the 9 kids and teen products below do not (#252, D22 #255). The create workflow skips ids that exist, so the dry run shows 8 SKIP and 9 WOULD CREATE. Prices are the ones Tim approved on 2026-11-18. Product ids match `lib/catalog.ts` and the RevenueCat Test Store catalog exactly.
+**Tranche rule (Tim, 2026-12-03, #238):** positions 1-5 are free; tranche 1 (positions 6-20) unlocks for $1.99; tranche 2 (positions 21-end) unlocks for an additional $1.99 per category. `wyr_premium_all` opens tranche 1 of **every** category, adult and kids alike. This supersedes D22 (#255: single purchase, no tranches).
 
-All 17 are **Non-Consumable**: the pack and one product per paid category (D22, #255: no tranches, one purchase opens every question after the free 5), 7 grown-up and 9 kids and teen. Price tier: USD $4.99 for the pack, USD $1.99 for each category. Localization: English (US). Family Sharing: off (decide).
+Created in App Store Connect by hand, or by the **Apple IAP create** workflow (`.github/workflows/apple-iap-create.yml`, input `store/ios/iap-products.json`): dry run by default, writes only with `apply=true` and `confirm=CREATE-IAPS`, run only with Tim's go. The create workflow skips ids that exist. Prices are the ones Tim approved on 2026-11-18. Product ids match `lib/tranche-rule.ts` and the RevenueCat Test Store catalog exactly.
 
-| # | Product ID | Reference name | Display name (max 30) | Description (max 45) | Price |
-|---|---|---|---|---|---|
-| 1 | `wyr_premium_all` | All Categories | All Grown-up Categories | All grown-up categories, plus future ones | $4.99 |
-| 2 | `wyr_unlock_high_life` | Unlock The High Life | The High Life | Unlock all of The High Life | $1.99 |
-| 3 | `wyr_unlock_moral_compass` | Unlock Moral Compass | Moral Compass | Unlock all of Moral Compass | $1.99 |
-| 4 | `wyr_unlock_social_blunders` | Unlock Social Blunders | Social Blunders | Unlock all of Social Blunders | $1.99 |
-| 5 | `wyr_unlock_time_traveler` | Unlock Time Traveler | Time Traveler | Unlock all of Time Traveler | $1.99 |
-| 6 | `wyr_unlock_career_climber` | Unlock Career Climber | Career Climber | Unlock all of Career Climber | $1.99 |
-| 7 | `wyr_unlock_tech_dystopia` | Unlock Tech Dystopia | Tech Dystopia | Unlock all of Tech Dystopia | $1.99 |
-| 8 | `wyr_unlock_wildest_dreams` | Unlock Wildest Dreams | Wildest Dreams | Unlock all of Wildest Dreams | $1.99 |
-| 9 | `wyr_unlock_tiny_choices` | Unlock Tiny Choices | Tiny Choices | Unlock all of Tiny Choices | $1.99 |
-| 10 | `wyr_unlock_make_believe` | Unlock Make-Believe | Make-Believe | Unlock all of Make-Believe | $1.99 |
-| 11 | `wyr_unlock_giggle_factory` | Unlock Giggle Factory | Giggle Factory | Unlock all of Giggle Factory | $1.99 |
-| 12 | `wyr_unlock_road_trip_rally` | Unlock Road Trip Rally | Road Trip Rally | Unlock all of Road Trip Rally | $1.99 |
-| 13 | `wyr_unlock_dinner_table` | Unlock Dinner Table | Dinner Table | Unlock all of Dinner Table | $1.99 |
-| 14 | `wyr_unlock_heart_to_heart` | Unlock Heart to Heart | Heart to Heart | Unlock all of Heart to Heart | $1.99 |
-| 15 | `wyr_unlock_future_me` | Unlock Future Me | Future Me | Unlock all of Future Me | $1.99 |
-| 16 | `wyr_unlock_real_talk` | Unlock Real Talk | Real Talk | Unlock all of Real Talk | $1.99 |
-| 17 | `wyr_unlock_holiday_table` | Unlock Holiday Table | Holiday Table | Unlock all of Holiday Table | $1.99 |
+**Status as of 2026-12-03:** 17 tranche-1 products EXIST in App Store Connect (`READY_TO_SUBMIT`). 13 tranche-2 products (all categories with >20 questions) are NEW — not yet created. `kids-family` is free and has no product. Midnight Secrets and Deep Desires are excluded from iOS v1 (Tim, 2026-11-18); their products are not listed.
 
-(`kids-family` is free and has no product. **Midnight Secrets and Deep Desires have no product**: they are left out of iOS v1 (Tim, 2026-11-18). The pack covers the 7 grown-up categories that ship, plus questions added to them later; it does not open kids or teen categories.) Kids and teen category products are sold since F5b (`SELLABLE_YOUNG_TRANCHES = true`, #255); their review screenshots (device shots) are still to come.
+All products are **Non-Consumable**, USD $1.99 (pack: $4.99). Localization: English (US). Family Sharing: off.
+
+### Tranche 1 products (EXISTING in App Store Connect)
+
+| # | Product ID | Display name | Description | Price |
+|---|---|---|---|---|
+| 1 | `wyr_premium_all` | All Grown-up Categories | Opens questions 6-20 of every category, plus future ones | $4.99 |
+| 2 | `wyr_unlock_high_life` | The High Life | Unlock questions 6-20 of The High Life | $1.99 |
+| 3 | `wyr_unlock_time_traveler` | Time Traveler | Unlock questions 6-20 of Time Traveler | $1.99 |
+| 4 | `wyr_unlock_wildest_dreams` | Wildest Dreams | Unlock questions 6-20 of Wildest Dreams | $1.99 |
+| 5 | `wyr_unlock_moral_compass` | Moral Compass | Unlock questions 6-20 of Moral Compass | $1.99 |
+| 6 | `wyr_unlock_social_blunders` | Social Blunders | Unlock questions 6-20 of Social Blunders | $1.99 |
+| 7 | `wyr_unlock_career_climber` | Career Climber | Unlock questions 6-20 of Career Climber | $1.99 |
+| 8 | `wyr_unlock_tech_dystopia` | Tech Dystopia | Unlock questions 6-20 of Tech Dystopia | $1.99 |
+| 9 | `wyr_unlock_tiny_choices` | Tiny Choices | Unlock questions 6-20 of Tiny Choices | $1.99 |
+| 10 | `wyr_unlock_make_believe` | Make-Believe | Unlock questions 6-20 of Make-Believe | $1.99 |
+| 11 | `wyr_unlock_giggle_factory` | Giggle Factory | Unlock questions 6-20 of Giggle Factory | $1.99 |
+| 12 | `wyr_unlock_road_trip_rally` | Road Trip Rally | Unlock questions 6-20 of Road Trip Rally | $1.99 |
+| 13 | `wyr_unlock_dinner_table` | Dinner Table | Unlock questions 6-20 of Dinner Table | $1.99 |
+| 14 | `wyr_unlock_heart_to_heart` | Heart to Heart | Unlock questions 6-20 of Heart to Heart | $1.99 |
+| 15 | `wyr_unlock_future_me` | Future Me | Unlock questions 6-20 of Future Me | $1.99 |
+| 16 | `wyr_unlock_real_talk` | Real Talk | Unlock questions 6-20 of Real Talk | $1.99 |
+| 17 | `wyr_unlock_holiday_table` | Holiday Table | Unlock questions 6-20 of Holiday Table | $1.99 |
+
+### Tranche 2 products (NEW — Tim must create before selling)
+
+For App Store Connect: use the **Apple IAP create** workflow with `apply=true` after Tim confirms. Each is `wyr_unlock_<slug>_2`, $1.99.
+
+| # | Product ID | Display name | Positions | Price |
+|---|---|---|---|---|
+| 18 | `wyr_unlock_moral_compass_2` | Moral Compass: Part 2 | 21-40 | $1.99 |
+| 19 | `wyr_unlock_social_blunders_2` | Social Blunders: Part 2 | 21-40 | $1.99 |
+| 20 | `wyr_unlock_career_climber_2` | Career Climber: Part 2 | 21-40 | $1.99 |
+| 21 | `wyr_unlock_tech_dystopia_2` | Tech Dystopia: Part 2 | 21-40 | $1.99 |
+| 22 | `wyr_unlock_tiny_choices_2` | Tiny Choices: Part 2 | 21-30 | $1.99 |
+| 23 | `wyr_unlock_make_believe_2` | Make-Believe: Part 2 | 21-41 | $1.99 |
+| 24 | `wyr_unlock_giggle_factory_2` | Giggle Factory: Part 2 | 21-55 | $1.99 |
+| 25 | `wyr_unlock_road_trip_rally_2` | Road Trip Rally: Part 2 | 21-30 | $1.99 |
+| 26 | `wyr_unlock_dinner_table_2` | Dinner Table: Part 2 | 21-47 | $1.99 |
+| 27 | `wyr_unlock_heart_to_heart_2` | Heart to Heart: Part 2 | 21-30 | $1.99 |
+| 28 | `wyr_unlock_future_me_2` | Future Me: Part 2 | 21-30 | $1.99 |
+| 29 | `wyr_unlock_real_talk_2` | Real Talk: Part 2 | 21-30 | $1.99 |
+| 30 | `wyr_unlock_holiday_table_2` | Holiday Table: Part 2 | 21-33 | $1.99 |
+
+**Tim's action required before tranche 2 can be sold:** create the 13 NEW products in App Store Connect (dry-run the create workflow first, then `apply=true`). Until then, tranche 2 questions remain locked but the app will not show a purchase button for them.
 
 ## Text changes after creation
 The create workflow never changes a product that already exists. Text edits to existing products go through the **Apple IAP text update** workflow (`.github/workflows/apple-iap-update.yml`, `scripts/asc-iap-update.mjs`, #252): dry run by default (prints each product's text before and after; D22 #255 changes the text of the 8 existing products to "Unlock all of <category>"), writes only with `apply=true` and `confirm=UPDATE-IAP-TEXT`, run only with Tim's go. It changes the en-US name and description only (never price, availability or review state) and skips products that are in review or approved.
