@@ -1,6 +1,8 @@
-import React, { createContext, useContext, useState, useCallback, useMemo } from 'react';
+import React, { createContext, useContext, useState, useCallback, useMemo, useEffect } from 'react';
 import { Platform } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { LIGHT_COLORS, DARK_COLORS, type ThemeColors } from '@/constants/theme';
+import { readTheme, writeTheme } from '@/lib/themeStorage';
 
 interface ThemeContextValue {
   isDark: boolean;
@@ -14,37 +16,57 @@ const ThemeContext = createContext<ThemeContextValue>({
   toggleTheme: () => {},
 });
 
-const STORAGE_KEY = 'wyr_theme_dark';
+const WEB_STORAGE_KEY = 'wyr_theme_dark';
 
-function loadIsDark(): boolean {
-  if (Platform.OS === 'web' && typeof localStorage !== 'undefined') {
+function loadIsDarkWeb(): boolean {
+  if (typeof localStorage !== 'undefined') {
     try {
-      return localStorage.getItem(STORAGE_KEY) === 'true';
+      return localStorage.getItem(WEB_STORAGE_KEY) === 'true';
     } catch {}
   }
   return false;
 }
 
-function saveIsDark(value: boolean) {
-  if (Platform.OS === 'web' && typeof localStorage !== 'undefined') {
-    try {
-      localStorage.setItem(STORAGE_KEY, value ? 'true' : 'false');
-    } catch {}
-  }
-}
-
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
-  const [isDark, setIsDark] = useState(() => loadIsDark());
+  // Web: load synchronously from localStorage (no flash).
+  // Native: start false, overwrite from AsyncStorage before first paint.
+  const [isDark, setIsDark] = useState<boolean>(() =>
+    Platform.OS === 'web' ? loadIsDarkWeb() : false
+  );
+  // On native, hold children until AsyncStorage has been read so there is no
+  // light-then-dark flash on cold start. Web is always immediately ready.
+  const [themeReady, setThemeReady] = useState<boolean>(Platform.OS === 'web');
+
+  useEffect(() => {
+    if (Platform.OS === 'web') return;
+    readTheme(AsyncStorage).then((saved) => {
+      setIsDark(saved);
+      setThemeReady(true);
+    });
+  }, []);
 
   const toggleTheme = useCallback(() => {
     setIsDark((prev) => {
       const next = !prev;
-      saveIsDark(next);
+      if (Platform.OS === 'web') {
+        if (typeof localStorage !== 'undefined') {
+          try {
+            localStorage.setItem(WEB_STORAGE_KEY, next ? 'true' : 'false');
+          } catch {}
+        }
+      } else {
+        writeTheme(next, AsyncStorage).catch(() => {});
+      }
       return next;
     });
   }, []);
 
   const colors = useMemo(() => (isDark ? DARK_COLORS : LIGHT_COLORS), [isDark]);
+
+  // On native, suppress children until the saved preference is loaded. The
+  // native splash screen (managed by expo-router) remains visible during this
+  // window, so the user never sees a light flash before dark mode applies.
+  if (!themeReady) return null;
 
   return (
     <ThemeContext.Provider value={{ isDark, colors, toggleTheme }}>
