@@ -39,6 +39,6 @@ test('every workflow that reads ASC_PRIVATE_KEY names environment: apple-ops on 
     assert.equal((text.match(/^    environment: apple-ops$/gm) ?? []).length, 1, f);
     const jobs = text.split(/^jobs:\n/m)[1] ?? '';
     const header = jobs.split(/^    steps:/m)[0];
-    assert.match(header, /^    environment: apple-ops$/m, `${f}: environment is on the job that holds the job`);
+    assert.match(header, /^    environment: apple-ops$/m, `${f}: environment is on the job that holds the key`);
   }
 });

@@ -42,7 +42,7 @@ async function ascGet(path, token) {
 }
 
 async function ascPost(path, body, token) {
-  assertCannotPublish(body);
+  assertCannotPublish(path, body);
   const res = await fetch(`https://api.appstoreconnect.apple.com${path}`, {
     method: 'POST',
     headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
@@ -53,7 +53,7 @@ async function ascPost(path, body, token) {
 }
 
 async function ascPatch(path, body, token) {
-  assertCannotPublish(body);
+  assertCannotPublish(path, body);
   const res = await fetch(`https://api.appstoreconnect.apple.com${path}`, {
     method: 'PATCH',
     headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },

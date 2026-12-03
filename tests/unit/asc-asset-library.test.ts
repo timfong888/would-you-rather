@@ -4,6 +4,8 @@ import { spawnSync } from 'node:child_process';
 import { generateKeyPairSync } from 'node:crypto';
 import { mkdtempSync, writeFileSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
+// @ts-ignore plain .mjs module
+import { buildReserveBody, buildCommitBody, assertCannotPublish } from '../../scripts/lib/ascAssetLibrary.mjs';
 
 // Temp dirs created within the repo so the path-traversal guard passes.
 const _tempDirs: string[] = [];
@@ -12,38 +14,6 @@ process.on('exit', () => { for (const d of _tempDirs) { try { rmSync(d, { recurs
 // EC key for subprocess JWT signing (same approach as asc-api-readonly.test.ts).
 const { privateKey } = generateKeyPairSync('ec', { namedCurve: 'P-256' });
 const pem = privateKey.export({ type: 'pkcs8', format: 'pem' }).toString();
-
-// Inline pure functions matching scripts/lib/ascAssetLibrary.mjs for unit tests.
-// Intentionally duplicated here so tests do not depend on runtime import semantics.
-function buildReserveBody({ libraryId, fileName, fileSize, category, referenceName }: {
-  libraryId: string; fileName: string; fileSize: number; category: string; referenceName: string;
-}) {
-  return {
-    data: {
-      type: 'appAssetLibraryImages',
-      attributes: {
-        fileName,
-        fileSize,
-        category,
-        ...(referenceName ? { referenceName } : {}),
-      },
-      relationships: {
-        assetLibrary: { data: { type: 'appAssetLibraries', id: libraryId } },
-      },
-    },
-  };
-}
-
-function buildCommitBody({ imageId }: { imageId: string }) {
-  return { data: { type: 'appAssetLibraryImages', id: imageId, attributes: { uploaded: true } } };
-}
-
-function assertCannotPublish(body: unknown): void {
-  const str = JSON.stringify(body);
-  if (str.includes('reviewSubmissions') || str.includes('appAssetLibraryPlacements')) {
-    throw new Error('SAFETY: request body references a publish path. Aborting.');
-  }
-}
 
 // Minimal 1×1 RGB PNG bytes (no alpha channel).
 const minPng = Buffer.from(
@@ -123,15 +93,23 @@ test('buildCommitBody: sets uploaded:true with correct type and id', () => {
 // --- Unit: safety guard ---
 
 test('assertCannotPublish: accepts safe commit body', () => {
-  assert.doesNotThrow(() => assertCannotPublish(buildCommitBody({ imageId: 'x' })));
+  assert.doesNotThrow(() => assertCannotPublish('/v1/appAssetLibraryImages/x', buildCommitBody({ imageId: 'x' })));
 });
 
-test('assertCannotPublish: throws on reviewSubmissions reference', () => {
-  assert.throws(() => assertCannotPublish({ data: { type: 'reviewSubmissions' } }), /SAFETY/);
+test('assertCannotPublish: throws on reviewSubmissions in body', () => {
+  assert.throws(() => assertCannotPublish('/v1/appAssetLibraryImages', { data: { type: 'reviewSubmissions' } }), /SAFETY/);
 });
 
-test('assertCannotPublish: throws on appAssetLibraryPlacements reference', () => {
-  assert.throws(() => assertCannotPublish({ endpoint: '/v1/appAssetLibraryPlacements' }), /SAFETY/);
+test('assertCannotPublish: throws on appAssetLibraryPlacements in body', () => {
+  assert.throws(() => assertCannotPublish('/v1/appAssetLibraryImages', { endpoint: '/v1/appAssetLibraryPlacements' }), /SAFETY/);
+});
+
+test('assertCannotPublish: throws on reviewSubmissions path', () => {
+  assert.throws(() => assertCannotPublish('/v1/reviewSubmissions', { data: { type: 'x' } }), /SAFETY/);
+});
+
+test('assertCannotPublish: throws on appAssetLibraryPlacements path', () => {
+  assert.throws(() => assertCannotPublish('/v1/appAssetLibraryPlacements', { data: { type: 'x' } }), /SAFETY/);
 });
 
 // --- Dry-run integration: subprocess, no real API calls ---

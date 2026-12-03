@@ -30,13 +30,17 @@ export function buildCommitBody({ imageId }) {
   };
 }
 
-// Safety guard: throws if body references a publish path.
+// Safety guard: throws if path or body references a publish path.
 // An uploaded+committed asset lands in PREPARE_FOR_SUBMISSION and cannot go
 // live without a placement + review submission — operations deliberately absent
 // from the asset-library workflow.
-export function assertCannotPublish(body) {
-  const str = JSON.stringify(body);
-  if (str.includes('reviewSubmissions') || str.includes('appAssetLibraryPlacements')) {
-    throw new Error('SAFETY: request body references a publish path. Aborting.');
+export function assertCannotPublish(path, body) {
+  const pathStr = String(path);
+  const bodyStr = JSON.stringify(body);
+  if (
+    pathStr.includes('reviewSubmissions') || pathStr.includes('appAssetLibraryPlacements') ||
+    bodyStr.includes('reviewSubmissions') || bodyStr.includes('appAssetLibraryPlacements')
+  ) {
+    throw new Error('SAFETY: request references a publish path. Aborting.');
   }
 }
