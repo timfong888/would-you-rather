@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <!-- Left-pointing chevron arrow: thick, pointing upper-left -->
+  <!-- Shaft: rectangle rotated/angled from center toward upper-left -->
+  <!-- Using a filled polygon for bold arrow shape -->
+  <polygon points="
+    512,580
+    512,460
+    280,230
+    190,320
+    390,520
+    190,520
+    190,640
+    390,640
+    280,738
+    370,830
+    512,700
+    512,580
+  " fill="#FF8F00"/>
+</svg>

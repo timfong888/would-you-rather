@@ -89,3 +89,29 @@ test('the workflow is dry run by default and manual only', () => {
   assert.match(wf, /apply:[\s\S]*?default: false/);
   assert.doesNotMatch(wf, /\n  (push|pull_request|schedule):/);
 });
+
+test('whatsNew 409 STATE_ERROR is skipped; other version-loc fields still written', async () => {
+  // Simulates the first-version case where Apple rejects whatsNew with 409.
+  const patchBodies: any[] = [];
+  let patchVersionLocCall = 0;
+  const api = async (method: string, path: string, body?: any) => {
+    if (method === 'GET' && /appInfos$/.test(path)) return { data: [{ id: 'i1', attributes: { appStoreState: 'PREPARE_FOR_SUBMISSION' } }] };
+    if (method === 'GET' && /appInfoLocalizations$/.test(path)) return { data: [{ id: 'il1', attributes: { locale: 'en-US', name: listing.appInfo.name, subtitle: listing.appInfo.subtitle, privacyPolicyUrl: listing.appInfo.privacyPolicyUrl } }] };
+    if (method === 'GET' && /appStoreVersions\?|appStoreVersions$/.test(path)) return { data: [{ id: 'v1', attributes: { appStoreState: 'PREPARE_FOR_SUBMISSION', versionString: '1.0', copyright: listing.version.copyright } }] };
+    if (method === 'GET' && /appStoreVersionLocalizations$/.test(path)) return { data: [{ id: 'vl1', attributes: { locale: 'en-US', description: 'old', keywords: '', promotionalText: '', supportUrl: '', marketingUrl: '', whatsNew: null } }] };
+    if (method === 'PATCH' && /appStoreVersionLocalizations/.test(path)) {
+      patchVersionLocCall++;
+      patchBodies.push(structuredClone(body));
+      if (patchVersionLocCall === 1) throw new Error(`PATCH /v1/appStoreVersionLocalizations/vl1 -> HTTP 409: STATE_ERROR Attribute 'whatsNew' cannot be edited at this time`);
+      return { data: {} };
+    }
+    return { data: {} };
+  };
+  await syncListing({ api, appId: '1', listing, apply: true });
+  assert.equal(patchVersionLocCall, 2, 'should retry the PATCH after dropping whatsNew');
+  // First attempt included whatsNew; retry must not.
+  assert.ok('whatsNew' in patchBodies[0].data.attributes, 'first attempt should include whatsNew');
+  assert.ok(!('whatsNew' in patchBodies[1].data.attributes), 'retry must not include whatsNew');
+  // Other fields (description, keywords) must still be in the retry body.
+  assert.ok('description' in patchBodies[1].data.attributes || 'keywords' in patchBodies[1].data.attributes, 'retry must still write other fields');
+});
