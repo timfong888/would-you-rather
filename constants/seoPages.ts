@@ -333,7 +333,7 @@ export const SEO_PAGES: SeoPageDef[] = [
     slug: 'christmas-would-you-rather-questions-for-kids',
     title: 'Christmas Would You Rather Questions for Kids (Ages 4–11)',
     description:
-      '18 Christmas would you rather questions for kids ages 4–11: elves or reindeer, snowman or snowball fight. Festive, free and grouped by age.',
+      '18 Christmas would you rather questions for kids ages 4–11: elves or reindeer, snowman or snowball fight. Festive, free and with picks for every age.',
     headline: 'Christmas "Would You Rather" Questions for Kids',
     subheadline: 'Elves or reindeer? Sledding or skating? Eighteen festive questions for the most wonderful (and most waiting) time of the year.',
     ctaLabel: 'Play a Christmas Question →',
@@ -345,7 +345,7 @@ export const SEO_PAGES: SeoPageDef[] = [
     updated: '2026-12-03',
     answerQuestion: "What are good Christmas \"would you rather\" questions for kids?",
     answer:
-      "Good Christmas \"would you rather\" questions for kids are festive and easy to picture: be one of Santa's elves or one of his reindeer, build a snowman or have a snowball fight, open one present a day or all at once. They work for ages 4 to 11 — younger kids enjoy the simpler picks (snowman or snowball fight, decorate the tree or cookies), while older kids debate the trickier ones (live at the North Pole or a gingerbread house). Great for Christmas Eve waiting, holiday car trips and school parties.",
+      "Good Christmas \"would you rather\" questions for kids are festive and easy to picture: be one of Santa's elves or one of his reindeer, build a snowman or have a snowball fight, open one present a day or all at once. Great for Christmas Eve waiting, holiday car trips and school parties.",
     faq: [
       {
         q: "How can families use Christmas \"would you rather\" questions?",
