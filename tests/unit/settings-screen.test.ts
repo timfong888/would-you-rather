@@ -51,7 +51,7 @@ test('the handler calls the existing purchases.restore() path and applies the en
   assert.match(body, /const active = await purchases\.restore\(\);/, 'must await purchases.restore() (same path as app/unlock/[id].tsx)');
   assert.match(body, /applyEntitlements\(active\);/, 'must hand the active entitlements to UnlockedContext');
   assert.match(body, /setRestoreMsg\(restoreResultMessage\(active\)\);/, 'must show the restored / nothing-to-restore message');
-  assert.match(src, /import \{ restoreResultMessage \} from '@\/lib\/settings-restore';/, 'the message helper must come from lib/settings-restore');
+  assert.match(src, /import \{[^}]*restoreResultMessage[^}]*\} from '@\/lib\/settings-restore';/, 'the message helper must come from lib/settings-restore');
   assert.match(body, /setRestoring\(true\);[\s\S]*finally \{\s*setRestoring\(false\);/, 'the spinner state must be set before the call and cleared in finally');
 });
 
@@ -67,16 +67,16 @@ test('the result message is rendered in the PURCHASES section', () => {
   assert.match(section, /\{restoreMsg !== null && \([\s\S]*?<Text style=\{styles\.restoreMsgText\}>\{restoreMsg\}<\/Text>/, 'restoreMsg must be rendered under the button');
 });
 
-test('gates restore with ParentalGate when opened from a kids route', () => {
+test('gates restore with ParentalGate for all entry paths when gated categories exist', () => {
   // Required imports
-  assert.match(src, /import \{ isKidsPath \} from '@\/lib\/kidsPaths';/, 'must import isKidsPath to detect kids entry');
+  assert.match(src, /import \{ restoreResultMessage, restoreRequiresGate \} from '@\/lib\/settings-restore';/, 'must import restoreRequiresGate from lib/settings-restore to enforce the gate for all entry paths');
   assert.match(src, /import \{ ParentalGate \} from '@\/components\/ParentalGate';/, 'must import ParentalGate');
-  // kidsEntry derived from the `from` search param using isKidsPath
-  assert.match(src, /kidsEntry[\s\S]*?isKidsPath/, 'must derive kidsEntry using isKidsPath');
+  // gateRequired derived from restoreRequiresGate() — not tied to entry path
+  assert.match(src, /restoreRequiresGate\(\)/, 'must call restoreRequiresGate() to determine if gate is needed');
   // ParentalGate rendered conditionally with onPass handler
   assert.match(src, /<ParentalGate[\s\S]*?onPass=\{/, 'must render ParentalGate with onPass handler');
-  // Handler redirects to gate when entered from kids and gate not yet passed
+  // Handler checks gateRequired before proceeding (not just kids entry)
   const body = handlerBody();
-  assert.match(body, /kidsEntry && !gatePassed/, 'handler must check kidsEntry before proceeding');
-  assert.match(body, /setShowGate\(true\)/, 'handler must show gate if kidsEntry and gate not yet passed');
+  assert.match(body, /gateRequired && !gatePassed/, 'handler must check gateRequired (not just kidsEntry) so the gate applies on all entry paths');
+  assert.match(body, /setShowGate\(true\)/, 'handler must show gate when gate is required and not yet passed');
 });

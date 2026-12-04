@@ -10,7 +10,7 @@ import {
   ActivityIndicator,
   Platform,
 } from 'react-native';
-import { useRouter, useLocalSearchParams } from 'expo-router';
+import { useRouter } from 'expo-router';
 import VersionText from '@/components/VersionText';
 import { useTheme, useThemedStyles } from '@/contexts/ThemeContext';
 import { useUnlocked } from '@/contexts/UnlockedContext';
@@ -19,15 +19,13 @@ import { CATEGORIES, hasAnyTranche, hasPaidContent } from '@/constants/questions
 import { FONTS, SPACING, RADIUS, type ThemeColors } from '@/constants/theme';
 import { track } from '@/lib/analytics';
 import { purchases } from '@/lib/purchases';
-import { restoreResultMessage } from '@/lib/settings-restore';
+import { restoreResultMessage, restoreRequiresGate } from '@/lib/settings-restore';
 import { reportError } from '@/lib/errorTracking';
-import { isKidsPath } from '@/lib/kidsPaths';
 import { ParentalGate } from '@/components/ParentalGate';
 
 
 export default function SettingsScreen() {
   const router = useRouter();
-  const { from } = useLocalSearchParams<{ from?: string }>();
   const { isDark, toggleTheme } = useTheme();
   const {
     openTranches,
@@ -38,18 +36,15 @@ export default function SettingsScreen() {
     applyEntitlements,
   } = useUnlocked();
 
-  // Gate restore purchases behind ParentalGate when Settings is opened from a kids route.
-  // The `from` param is set by HeaderActions in _layout.tsx.
-  const kidsEntry = !!from && isKidsPath(from);
-  const [gatePassed, setGatePassed] = useState(!kidsEntry);
+  const gateRequired = restoreRequiresGate();
+  const [gatePassed, setGatePassed] = useState(!gateRequired);
   const [showGate, setShowGate] = useState(false);
-
   const [restoring, setRestoring] = useState(false);
   const [restoreMsg, setRestoreMsg] = useState<string | null>(null);
 
   const handleRestorePurchases = async () => {
     if (restoring) return;
-    if (kidsEntry && !gatePassed) {
+    if (gateRequired && !gatePassed) {
       setShowGate(true);
       return;
     }
