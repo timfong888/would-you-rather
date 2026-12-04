@@ -14,6 +14,9 @@ export const FREE_COUNT = 5;
 /** Last 1-based position that belongs to tranche 1. */
 export const TRANCHE_BOUNDARY = 20;
 
+/** Last 1-based position that belongs to tranche 2. Questions beyond this are held for a future t3. */
+export const TRANCHE_T2_LAST = 35;
+
 export interface TrancheSpec {
   /** Tranche number, 1-based. */
   k: number;
@@ -37,7 +40,8 @@ export function computeTranches(n: number): TrancheSpec[] {
   specs.push({ k: 1, first: FREE_COUNT + 1, last: t1last, size: t1last - FREE_COUNT });
 
   if (n > TRANCHE_BOUNDARY) {
-    specs.push({ k: 2, first: TRANCHE_BOUNDARY + 1, last: n, size: n - TRANCHE_BOUNDARY });
+    const t2last = Math.min(TRANCHE_T2_LAST, n);
+    specs.push({ k: 2, first: TRANCHE_BOUNDARY + 1, last: t2last, size: t2last - TRANCHE_BOUNDARY });
   }
 
   return specs;

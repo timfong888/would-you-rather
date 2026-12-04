@@ -295,7 +295,7 @@ export const DARING: CategoryId[] = ['midnight-secrets', 'deep-desires', 'time-t
 
 const ALL_QUESTIONS: Question[] = [
   // -------------------------------------------------------------------------
-  // The High Life (hl-1 through hl-20)
+  // The High Life (hl-1 through hl-35)
   // -------------------------------------------------------------------------
   {
     id: 'hl-1',
@@ -416,6 +416,96 @@ const ALL_QUESTIONS: Question[] = [
     category: 'high-life',
     optionA: "Own the world's most valuable private watch collection",
     optionB: "Own the world's most impressive private art collection",
+  },
+  {
+    id: 'hl-21',
+    category: 'high-life',
+    optionA: 'Have a private island with a fully staffed resort for your exclusive use',
+    optionB: 'Have a penthouse in every major city in the world, always ready for your arrival',
+  },
+  {
+    id: 'hl-22',
+    category: 'high-life',
+    optionA: 'Own a fleet of custom supercars that you rotate through every month',
+    optionB: 'Own a custom superyacht that is always crewed and ready to sail anywhere',
+  },
+  {
+    id: 'hl-23',
+    category: 'high-life',
+    optionA: 'Have a personal stylist who dresses you flawlessly for every occasion',
+    optionB: 'Have a personal trainer and nutritionist who keep you at peak condition effortlessly',
+  },
+  {
+    id: 'hl-24',
+    category: 'high-life',
+    optionA: 'Attend every major fashion week in the world with front-row seats for life',
+    optionB: 'Have a renowned fashion house create a limited capsule collection exclusively for you each year',
+  },
+  {
+    id: 'hl-25',
+    category: 'high-life',
+    optionA: 'Have a private chef who recreates the best meal you have ever eaten on demand',
+    optionB: 'Have permanent reservations at every three-Michelin-star restaurant in the world',
+  },
+  {
+    id: 'hl-26',
+    category: 'high-life',
+    optionA: 'Own a private members club that every A-lister in the world wants to join',
+    optionB: 'Have lifetime membership to every exclusive private club on earth',
+  },
+  {
+    id: 'hl-27',
+    category: 'high-life',
+    optionA: 'Have a luxury spa treatment delivered to wherever you are in the world within an hour',
+    optionB: 'Have the world\'s best sleep specialist design a custom sleep environment for your home',
+  },
+  {
+    id: 'hl-28',
+    category: 'high-life',
+    optionA: 'Own the most prestigious box at every major sporting arena across three continents',
+    optionB: 'Have the ability to get courtside, rinkside, or pitchside seats to any live sporting event instantly',
+  },
+  {
+    id: 'hl-29',
+    category: 'high-life',
+    optionA: 'Fly anywhere in the world on a private jet with zero planning required',
+    optionB: 'Travel everywhere by private high-speed train through a network that connects every major city',
+  },
+  {
+    id: 'hl-30',
+    category: 'high-life',
+    optionA: 'Have a personal security team that is completely invisible yet always effective',
+    optionB: 'Live in a home with the most advanced private security system ever built',
+  },
+  {
+    id: 'hl-31',
+    category: 'high-life',
+    optionA: 'Commission a world-famous architect to design your dream home from scratch',
+    optionB: 'Own a fully restored historic palace or estate as your primary residence',
+  },
+  {
+    id: 'hl-32',
+    category: 'high-life',
+    optionA: 'Have a private concierge who handles every logistical detail of your life flawlessly',
+    optionB: 'Have a personal assistant who anticipates your professional needs before you articulate them',
+  },
+  {
+    id: 'hl-33',
+    category: 'high-life',
+    optionA: 'Own a vineyard in France, a tea estate in Japan, and a coffee farm in Ethiopia',
+    optionB: 'Have a master distiller create an entirely new spirit category named after you',
+  },
+  {
+    id: 'hl-34',
+    category: 'high-life',
+    optionA: 'Have the most exclusive table at the most sought-after restaurant in every city you visit',
+    optionB: 'Have a private chef\'s table experience prepared by a different world-class chef every week',
+  },
+  {
+    id: 'hl-35',
+    category: 'high-life',
+    optionA: 'Fund and name a wing of the most iconic museum in the world',
+    optionB: 'Commission an original symphony, novel, or film entirely for your personal collection',
   },
 
   // -------------------------------------------------------------------------
@@ -543,7 +633,7 @@ const ALL_QUESTIONS: Question[] = [
   },
 
   // -------------------------------------------------------------------------
-  // Midnight Secrets (ms-1 through ms-20)
+  // Midnight Secrets (ms-1 through ms-35)
   // -------------------------------------------------------------------------
   {
     id: 'ms-1',
@@ -664,6 +754,96 @@ const ALL_QUESTIONS: Question[] = [
     category: 'midnight-secrets',
     optionA: 'Know exactly how many people in your life genuinely love you versus merely tolerate you',
     optionB: 'Assume everyone genuinely cares and live happily inside that belief',
+  },
+  {
+    id: 'ms-21',
+    category: 'midnight-secrets',
+    optionA: 'Have one conversation with yourself from ten years ago',
+    optionB: 'Have one conversation with yourself from ten years from now',
+  },
+  {
+    id: 'ms-22',
+    category: 'midnight-secrets',
+    optionA: 'Know the exact moment you stopped being the person you planned to become',
+    optionB: 'Never know and keep moving forward with quiet uncertainty',
+  },
+  {
+    id: 'ms-23',
+    category: 'midnight-secrets',
+    optionA: 'Tell one person the most honest thing you have never said to anyone',
+    optionB: 'Hear the most honest thing that one person has never told you',
+  },
+  {
+    id: 'ms-24',
+    category: 'midnight-secrets',
+    optionA: 'Know whether the most defining choice of your life was actually the right one',
+    optionB: 'Never know but feel at peace with how things turned out',
+  },
+  {
+    id: 'ms-25',
+    category: 'midnight-secrets',
+    optionA: 'Understand why the relationship that hurt you most ended the way it did',
+    optionB: 'Know exactly what you could have done differently and whether it would have mattered',
+  },
+  {
+    id: 'ms-26',
+    category: 'midnight-secrets',
+    optionA: 'Have every secret you have ever kept revealed to only you in one night',
+    optionB: 'Have the one secret you most need to let go of simply vanish from your memory',
+  },
+  {
+    id: 'ms-27',
+    category: 'midnight-secrets',
+    optionA: 'Know which version of yourself everyone secretly wishes you still were',
+    optionB: 'Know which version of yourself you are becoming that no one has noticed yet',
+  },
+  {
+    id: 'ms-28',
+    category: 'midnight-secrets',
+    optionA: 'Find out the kindest thing someone has ever privately thought about you',
+    optionB: 'Find out the harshest honest thing someone has ever privately thought about you',
+  },
+  {
+    id: 'ms-29',
+    category: 'midnight-secrets',
+    optionA: 'Know which of your beliefs you hold out of genuine conviction versus out of fear',
+    optionB: 'Know which of your fears are protecting you and which ones are just limiting you',
+  },
+  {
+    id: 'ms-30',
+    category: 'midnight-secrets',
+    optionA: 'Revisit the last conversation you had with someone who is no longer in your life',
+    optionB: 'Have one final conversation with someone you lost before you were ready to say goodbye',
+  },
+  {
+    id: 'ms-31',
+    category: 'midnight-secrets',
+    optionA: 'Know whether the life you are living is the one you actually chose',
+    optionB: 'Know exactly what life you would have chosen if you had allowed yourself to',
+  },
+  {
+    id: 'ms-32',
+    category: 'midnight-secrets',
+    optionA: 'Have one dream that felt more real than your waking life replayed in full detail',
+    optionB: 'Have one half-remembered memory from childhood returned to you in complete clarity',
+  },
+  {
+    id: 'ms-33',
+    category: 'midnight-secrets',
+    optionA: 'Know which part of yourself you have been slowly abandoning without realising it',
+    optionB: 'Know which part of yourself has quietly grown stronger without you giving it credit',
+  },
+  {
+    id: 'ms-34',
+    category: 'midnight-secrets',
+    optionA: 'Tell the person you have been hardest on that you forgive them',
+    optionB: 'Tell the person you have been hardest on that the person is yourself',
+  },
+  {
+    id: 'ms-35',
+    category: 'midnight-secrets',
+    optionA: 'Know the exact thought you will have in the last quiet moment before you fall asleep tonight',
+    optionB: 'Know the first honest thought you will have when you wake up tomorrow',
   },
 
   // -------------------------------------------------------------------------
@@ -791,7 +971,7 @@ const ALL_QUESTIONS: Question[] = [
   },
 
   // -------------------------------------------------------------------------
-  // Time Traveler (tt-1 through tt-20)
+  // Time Traveler (tt-1 through tt-35)
   // -------------------------------------------------------------------------
   {
     id: 'tt-1',
@@ -913,9 +1093,99 @@ const ALL_QUESTIONS: Question[] = [
     optionA: 'Travel back to witness the single greatest artistic performance in all of human history',
     optionB: 'Travel forward to witness the greatest scientific breakthrough humanity ever achieves',
   },
+  {
+    id: 'tt-21',
+    category: 'time-traveler',
+    optionA: 'Spend one week living as a person from a completely different century and culture',
+    optionB: 'Spend one week living as a version of yourself from a parallel timeline',
+  },
+  {
+    id: 'tt-22',
+    category: 'time-traveler',
+    optionA: 'Go back and silently observe the moment your parents first met',
+    optionB: 'Go forward and silently observe your own family reunion twenty years from now',
+  },
+  {
+    id: 'tt-23',
+    category: 'time-traveler',
+    optionA: 'Visit the exact moment in history when a language you speak was first spoken',
+    optionB: 'Visit the exact moment in history when a belief you hold was first formed as an idea',
+  },
+  {
+    id: 'tt-24',
+    category: 'time-traveler',
+    optionA: 'Travel back to witness the founding of the greatest city that no longer exists',
+    optionB: 'Travel forward to witness the founding of a city that does not yet exist',
+  },
+  {
+    id: 'tt-25',
+    category: 'time-traveler',
+    optionA: 'Arrive five minutes before the most pivotal decision of your life and watch yourself make it',
+    optionB: 'Arrive five years after and see exactly how that decision rippled outward',
+  },
+  {
+    id: 'tt-26',
+    category: 'time-traveler',
+    optionA: 'Spend a day in the most peaceful era of human history',
+    optionB: 'Spend a day in the most creatively explosive era of human history',
+  },
+  {
+    id: 'tt-27',
+    category: 'time-traveler',
+    optionA: 'Retrieve one object from a lost civilisation that history forgot entirely',
+    optionB: 'Deliver one anonymous message to a civilisation that is about to make a catastrophic mistake',
+  },
+  {
+    id: 'tt-28',
+    category: 'time-traveler',
+    optionA: 'Visit your childhood home exactly as it was on the best day you can remember',
+    optionB: 'Visit a place from your past that you can never return to in the present',
+  },
+  {
+    id: 'tt-29',
+    category: 'time-traveler',
+    optionA: 'Witness the day the internet was first switched on and see the room it happened in',
+    optionB: 'Witness the day humanity first receives a confirmed signal from beyond our solar system',
+  },
+  {
+    id: 'tt-30',
+    category: 'time-traveler',
+    optionA: 'Jump one hundred years forward for a single hour to see how the world looks',
+    optionB: 'Jump one thousand years forward for one minute and return with one object as proof',
+  },
+  {
+    id: 'tt-31',
+    category: 'time-traveler',
+    optionA: 'Go back and sit in the audience for the most underrated performance of the last century',
+    optionB: 'Go back and sit in the room for the conversation that changed the century but no one recorded',
+  },
+  {
+    id: 'tt-32',
+    category: 'time-traveler',
+    optionA: 'Experience one full day from the perspective of a person who lived three hundred years ago',
+    optionB: 'Experience one full day from the perspective of a person who will live three hundred years from now',
+  },
+  {
+    id: 'tt-33',
+    category: 'time-traveler',
+    optionA: 'Travel back to the moment a great friendship began and remember exactly why it did',
+    optionB: 'Travel forward to see which of your current friendships outlasts everything else',
+  },
+  {
+    id: 'tt-34',
+    category: 'time-traveler',
+    optionA: 'Spend a night in a world where one major historical event never happened',
+    optionB: 'Spend a night in a world where one historical mistake was corrected and see what changed',
+  },
+  {
+    id: 'tt-35',
+    category: 'time-traveler',
+    optionA: 'Return to a single ordinary Tuesday from your past that you have almost completely forgotten',
+    optionB: 'Visit a single ordinary Tuesday from your future that has not happened yet',
+  },
 
   // -------------------------------------------------------------------------
-  // Deep Desires (dd-1 through dd-20)
+  // Deep Desires (dd-1 through dd-35)
   // -------------------------------------------------------------------------
   {
     id: 'dd-1',
@@ -1036,6 +1306,96 @@ const ALL_QUESTIONS: Question[] = [
     category: 'deep-desires',
     optionA: 'Be the person who inspired countless others to reach their dreams, even if you never reached yours',
     optionB: 'Be the person who reached their own dreams fully but inspired no one else in the process',
+  },
+  {
+    id: 'dd-21',
+    category: 'deep-desires',
+    optionA: 'Build something that outlasts you by a thousand years',
+    optionB: 'Live a life so fully felt that you need nothing to outlast you',
+  },
+  {
+    id: 'dd-22',
+    category: 'deep-desires',
+    optionA: 'Know with certainty that you are on the right path',
+    optionB: 'Have the courage to change paths without needing to be certain',
+  },
+  {
+    id: 'dd-23',
+    category: 'deep-desires',
+    optionA: 'Be given exactly what you have always wanted but could never ask for',
+    optionB: 'Ask for what you have always wanted and have someone actually say yes',
+  },
+  {
+    id: 'dd-24',
+    category: 'deep-desires',
+    optionA: 'Find a purpose so clear that every decision becomes simple',
+    optionB: 'Live with beautiful complexity and never stop discovering what matters to you',
+  },
+  {
+    id: 'dd-25',
+    category: 'deep-desires',
+    optionA: 'Be truly known by one person in a way you have never allowed before',
+    optionB: 'Know yourself so completely that no one else needs to',
+  },
+  {
+    id: 'dd-26',
+    category: 'deep-desires',
+    optionA: 'Have a year of complete freedom to do only what you care most about',
+    optionB: 'Have a single day so perfectly aligned with who you are that it changes everything',
+  },
+  {
+    id: 'dd-27',
+    category: 'deep-desires',
+    optionA: 'Create something that moves a stranger deeply without ever knowing it happened',
+    optionB: 'Be moved so deeply by a stranger\'s work that you are changed by it',
+  },
+  {
+    id: 'dd-28',
+    category: 'deep-desires',
+    optionA: 'Let go of the version of your life you thought you were supposed to have',
+    optionB: 'Fully step into the version of your life you have been afraid to claim',
+  },
+  {
+    id: 'dd-29',
+    category: 'deep-desires',
+    optionA: 'Have the life you desire handed to you without having earned it',
+    optionB: 'Earn exactly the life you desire through the full cost of getting there',
+  },
+  {
+    id: 'dd-30',
+    category: 'deep-desires',
+    optionA: 'Be loved for who you are right now, imperfections and all',
+    optionB: 'Be loved for who you are becoming, even before you get there',
+  },
+  {
+    id: 'dd-31',
+    category: 'deep-desires',
+    optionA: 'Stop wanting something that has never come and finally feel peace about it',
+    optionB: 'Keep wanting it and trust that the wanting itself is leading somewhere',
+  },
+  {
+    id: 'dd-32',
+    category: 'deep-desires',
+    optionA: 'Have the life you have always imagined for yourself but never the ability to imagine beyond it',
+    optionB: 'Never get the life you imagined but keep gaining the capacity to imagine bigger ones',
+  },
+  {
+    id: 'dd-33',
+    category: 'deep-desires',
+    optionA: 'Spend a year doing only the work you were made for, then return to ordinary life',
+    optionB: 'Spend your whole life doing ordinary work but carry the work you were made for inside you',
+  },
+  {
+    id: 'dd-34',
+    category: 'deep-desires',
+    optionA: 'Know the one thing holding you back and have the will to remove it',
+    optionB: 'Have the will to move forward without ever needing to know what held you back',
+  },
+  {
+    id: 'dd-35',
+    category: 'deep-desires',
+    optionA: 'Have everything you asked for in your twenties',
+    optionB: 'Have everything you will understand you needed by the end',
   },
 
   // -------------------------------------------------------------------------
@@ -1287,7 +1647,7 @@ const ALL_QUESTIONS: Question[] = [
   },
 
   // -------------------------------------------------------------------------
-  // Wildest Dreams (wd-1 through wd-20)
+  // Wildest Dreams (wd-1 through wd-35)
   // -------------------------------------------------------------------------
   {
     id: 'wd-1',
@@ -1408,6 +1768,96 @@ const ALL_QUESTIONS: Question[] = [
     category: 'wildest-dreams',
     optionA: 'Live in a parallel universe identical to ours except for one single major difference you get to pick',
     optionB: 'Stay in your current world but permanently change one thing about it of your choosing',
+  },
+  {
+    id: 'wd-21',
+    category: 'wildest-dreams',
+    optionA: 'Have the ability to pause time for everyone except yourself, once a day',
+    optionB: 'Have the ability to rewind the last sixty seconds of any situation, once a day',
+  },
+  {
+    id: 'wd-22',
+    category: 'wildest-dreams',
+    optionA: 'Be able to communicate telepathically with one person of your choice for the rest of your life',
+    optionB: 'Be able to communicate perfectly in any language including ones that no longer exist',
+  },
+  {
+    id: 'wd-23',
+    category: 'wildest-dreams',
+    optionA: 'Have a door in your home that opens onto any natural landscape in the world',
+    optionB: 'Have a window in your home that shows you any place in the world in real time',
+  },
+  {
+    id: 'wd-24',
+    category: 'wildest-dreams',
+    optionA: 'Be able to make any plant grow instantly at full size with a touch',
+    optionB: 'Be able to make any wound on a living creature heal completely with a touch',
+  },
+  {
+    id: 'wd-25',
+    category: 'wildest-dreams',
+    optionA: 'Have the ability to record your dreams perfectly and replay them',
+    optionB: 'Have the ability to design your dreams entirely before you fall asleep',
+  },
+  {
+    id: 'wd-26',
+    category: 'wildest-dreams',
+    optionA: 'Be able to instantly learn any physical skill by watching it performed once',
+    optionB: 'Be able to instantly master any instrument or art form after one hour of practice',
+  },
+  {
+    id: 'wd-27',
+    category: 'wildest-dreams',
+    optionA: 'Have a pocket that is infinitely deep and can hold anything without weight',
+    optionB: 'Have a bag that always contains exactly what you will need in the next hour',
+  },
+  {
+    id: 'wd-28',
+    category: 'wildest-dreams',
+    optionA: 'Be able to see the full history of any object by touching it',
+    optionB: 'Be able to see the full future of any object by touching it',
+  },
+  {
+    id: 'wd-29',
+    category: 'wildest-dreams',
+    optionA: 'Control the weather in a one-mile radius around you at all times',
+    optionB: 'Have the sun always shine for you personally while everything else stays as it is',
+  },
+  {
+    id: 'wd-30',
+    category: 'wildest-dreams',
+    optionA: 'Be able to shrink to the size of an insect and explore the world at that scale',
+    optionB: 'Be able to grow to the size of a building and see the world from that height',
+  },
+  {
+    id: 'wd-31',
+    category: 'wildest-dreams',
+    optionA: 'Have the ability to read the mind of any animal you interact with',
+    optionB: 'Have the ability to perfectly communicate any idea to any animal',
+  },
+  {
+    id: 'wd-32',
+    category: 'wildest-dreams',
+    optionA: 'Be able to step into any painting or photograph and explore it as a real place',
+    optionB: 'Be able to bring any scene from a book to life around you for ten minutes',
+  },
+  {
+    id: 'wd-33',
+    category: 'wildest-dreams',
+    optionA: 'Have the ability to make any two people understand each other completely for one minute',
+    optionB: 'Have the ability to make any one person understand you completely, once',
+  },
+  {
+    id: 'wd-34',
+    category: 'wildest-dreams',
+    optionA: 'Be able to hear music that no one else can hear whenever you close your eyes',
+    optionB: 'Be able to see colours that no existing human eye can perceive',
+  },
+  {
+    id: 'wd-35',
+    category: 'wildest-dreams',
+    optionA: 'Have the ability to remember every book you have ever read with perfect clarity',
+    optionB: 'Have the ability to read any book and experience it exactly as the author intended',
   },
 
   // =========================================================================

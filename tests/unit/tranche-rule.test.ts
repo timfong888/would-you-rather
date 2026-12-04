@@ -65,21 +65,21 @@ test('computeTranches: 30-question kids category → two tranches (6-20, 21-30)'
   assert.deepEqual(t[1], { k: 2, first: 21, last: 30, size: 10 });
 });
 
-test('computeTranches: 40-question adult category (moral-compass, tech-dystopia) → two tranches', () => {
+test('computeTranches: 40-question adult category (moral-compass, tech-dystopia) → two tranches, t2 capped at 35', () => {
   const t = computeTranches(40);
   assert.equal(t.length, 2);
   assert.deepEqual(t[0], { k: 1, first: 6, last: 20, size: 15 });
-  assert.deepEqual(t[1], { k: 2, first: 21, last: 40, size: 20 });
+  assert.deepEqual(t[1], { k: 2, first: 21, last: 35, size: 15 });
 });
 
-test('computeTranches: 55-question (giggle-factory) → two tranches (6-20, 21-55)', () => {
+test('computeTranches: 55-question (giggle-factory) → two tranches (6-20, 21-35); questions 36-55 held for t3', () => {
   const t = computeTranches(55);
   assert.equal(t.length, 2);
   assert.deepEqual(t[0], { k: 1, first: 6, last: 20, size: 15 });
-  assert.deepEqual(t[1], { k: 2, first: 21, last: 55, size: 35 });
+  assert.deepEqual(t[1], { k: 2, first: 21, last: 35, size: 15 });
 });
 
-test('computeTranches: free and paid parts cover every position with no gap', () => {
+test('computeTranches: free and paid parts cover a contiguous range; questions beyond 35 are held back', () => {
   for (const n of [5, 6, 10, 20, 21, 30, 40, 41, 55]) {
     const tranches = computeTranches(n);
     if (n <= FREE_COUNT) {
@@ -91,7 +91,8 @@ test('computeTranches: free and paid parts cover every position with no gap', ()
       assert.equal(t.first, next, `n=${n} gap at ${t.first}`);
       next = t.last + 1;
     }
-    assert.equal(next - 1, n, `n=${n} last tranche ends at ${n}`);
+    const lastCovered = tranches[tranches.length - 1].last;
+    assert.equal(lastCovered, Math.min(n, 35), `n=${n} last tranche ends at min(n,35)`);
   }
 });
 

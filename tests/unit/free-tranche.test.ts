@@ -40,13 +40,13 @@ test('no screen reads the category tier any more', () => {
   }
 });
 
-test('next tranche: tranche rule (#238) — tranche 1 covers 6-20, tranche 2 covers 21-end', () => {
+test('next tranche: tranche rule (#238) — tranche 1 covers 6-20, tranche 2 covers 21-35', () => {
   assert.deepEqual(getNextTranche(td, false), { k: 1, first: 6, last: 20 }, 'td tranche 1');
   assert.equal(trancheSize(getNextTranche(td, false)!), 15);
-  assert.deepEqual(getNextTranche(td, new Set([1])), { k: 2, first: 21, last: 40 }, 'td tranche 2 is next');
+  assert.deepEqual(getNextTranche(td, new Set([1])), { k: 2, first: 21, last: 35 }, 'td tranche 2 is next (capped at 35)');
   assert.equal(getNextTranche(td, new Set([1, 2])), undefined, 'all tranches owned');
   assert.equal(getNextTranche(td, true), undefined);
-  assert.equal(getNextTranche(hl, new Set([1])), undefined, 'hl is single-tranche');
+  assert.deepEqual(getNextTranche(hl, new Set([1])), { k: 2, first: 21, last: 35 }, 'hl has tranche 2 (35q)');
   assert.equal(trancheSize(getNextTranche(hl, false)!), 15);
 });
 
@@ -55,7 +55,7 @@ test('hasLockedRemaining: tranche 1 purchase leaves tranche 2 locked; all tranch
   assert.equal(hasLockedRemaining(td, new Set([1])), true, 'td tranche 2 still locked after tranche 1');
   assert.equal(hasLockedRemaining(td, new Set([1, 2])), false, 'both tranches owned');
   assert.equal(hasLockedRemaining(td, true), false);
-  assert.equal(hasLockedRemaining(hl, new Set([1])), false, 'hl is single-tranche');
+  assert.equal(hasLockedRemaining(hl, new Set([1])), true, 'hl tranche 2 still locked after tranche 1 (hl now has 35q)');
   assert.equal(hasLockedRemaining(hl, false), true);
 });
 
@@ -102,10 +102,13 @@ test('web free unlock: cat_<id>_1 opens tranche 1 only; cat_<id>_2 opens tranche
   assert.equal((tapT2 as Set<number>).has(1), false, 'tranche 1 not opened by cat_tech-dystopia_2');
 });
 
-test('web free unlock: a 20-question category fully opens with one tap; bare-id grants no tranches; premium_all returns Set({1})', () => {
-  const hlAfterOne = openTranchesFor(webState(['cat_high-life_1']), hl) as Set<number>;
-  assert.equal(hasLockedRemaining(hl, hlAfterOne), false, 'hl is single-tranche, one tap = complete');
-  // bare id in testUnlocks no longer grants tranches
+test('web free unlock: cat_<id>_1 opens tranche 1 only; hl has 2 tranches (35q) so t2 stays locked; bare-id grants no tranches; premium_all returns Set({1})', () => {
+  const hlAfterT1 = openTranchesFor(webState(['cat_high-life_1']), hl) as Set<number>;
+  assert.equal(hasLockedRemaining(hl, hlAfterT1), true, 'hl has 2 tranches (35q); cat_high-life_1 leaves t2 locked');
+  // Both tranches open everything in hl
+  const hlBoth = openTranchesFor(webState(['cat_high-life_1', 'cat_high-life_2']), hl) as Set<number>;
+  assert.equal(hasLockedRemaining(hl, hlBoth), false, 'both tranches open all of hl');
+  // bare id in testUnlocks grants no tranches
   const bareOpen = openTranchesFor(webState(['tech-dystopia']), td);
   assert.ok(bareOpen instanceof Set, 'returns Set');
   assert.deepEqual([...(bareOpen as Set<number>)], [], 'bare id test unlock grants no tranches');
@@ -151,7 +154,7 @@ test('the public (SEO) set is pinned per category and does not move with tier or
 test('the home count is the grown-up questions, matching its 9 categories', () => {
   const src = code('app/index.tsx');
   assert.match(src, /TOTAL_QUESTIONS = GROWNUP_CATEGORIES\.reduce/);
-  assert.equal(adult.reduce((sum, c) => sum + getCategoryQuestions(c.id).length, 0), 260);
+  assert.equal(adult.reduce((sum, c) => sum + getCategoryQuestions(c.id).length, 0), 335);
 });
 
 // ── Sinatra findings on #242 ────────────────────────────────────────────────
@@ -285,7 +288,7 @@ test('completed count is the open run from question 1, not every accessible ques
   const n = getCategoryQuestions(td.id).length;
   assert.equal(openPrefixCount(td, false), 5);
   assert.equal(openPrefixCount(td, new Set([1])), 20, 'tranche 1 opens Q1-Q20 prefix');
-  assert.equal(openPrefixCount(td, new Set([1, 2])), n, 'both tranches open full prefix');
+  assert.equal(openPrefixCount(td, new Set([1, 2])), 35, 'both tranches open prefix to 35 (q36-40 held for t3)');
   assert.equal(openPrefixCount(td, true), n);
   assert.equal(openPrefixCount(td, new Set([2])), 5, 'owning only tranche 2 leaves the prefix at 5');
   assert.match(code('app/complete/[id].tsx'), /const completedCount = openPrefixCount\(category, access\);/);

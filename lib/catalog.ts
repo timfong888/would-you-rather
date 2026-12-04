@@ -89,8 +89,8 @@ function trancheDescription(label: string, t: TrancheSpec, trancheCount: number)
 
 /**
  * Every product derived from the question bank so it cannot drift: the pack plus one product per
- * paid tranche per category (#238). Three single-tranche categories (high-life, time-traveler,
- * wildest-dreams) have one product; 13 categories with >20 questions have two.
+ * paid tranche per category (#238). All 16 iOS-v1 categories have 2 tranches (positions 6-20 and
+ * 21-35); questions beyond 35 are held back for a future tranche 3.
  */
 export function buildCatalog(categories: CategoryDef[] = CATEGORIES): CatalogProduct[] {
   const products: CatalogProduct[] = [

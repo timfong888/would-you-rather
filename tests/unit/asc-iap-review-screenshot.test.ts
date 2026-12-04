@@ -11,7 +11,7 @@ const spec = JSON.parse(readFileSync('store/ios/iap-products.json', 'utf8'));
 // 13 tranche-2 products need a device screenshot (requires tranche 1 to be purchased first).
 const DEVICE_SHOT = (productId: string) => spec.products.find((p: any) => p.productId === productId)?.reviewShot === 'device';
 
-test('every IAP with a paywall to shoot has a committed 1290x2796 PNG review screenshot; 13 tranche-2 pending device shot', () => {
+test('every IAP with a paywall to shoot has a committed 1290x2796 PNG review screenshot; 16 tranche-2 pending device shot', () => {
   let pending = 0;
   for (const p of spec.products) {
     const f = `store/ios/iap-review/${p.productId}.png`;
@@ -24,7 +24,7 @@ test('every IAP with a paywall to shoot has a committed 1290x2796 PNG review scr
     assert.deepEqual(shotProblems(p.productId, readFileSync(f)), [], f);
     assert.deepEqual(pngSize(readFileSync(f)), { width: WIDTH, height: HEIGHT });
   }
-  assert.equal(pending, 13, '13 tranche-2 products need device shots after Tim creates them');
+  assert.equal(pending, 16, '16 tranche-2 products need device shots after Tim creates them');
   const marked = spec.products.filter((p: any) => p.reviewShot === 'device').map((p: any) => p.productId).sort();
   const expected = [
     'wyr_unlock_career_climber_2',
@@ -32,6 +32,7 @@ test('every IAP with a paywall to shoot has a committed 1290x2796 PNG review scr
     'wyr_unlock_future_me_2',
     'wyr_unlock_giggle_factory_2',
     'wyr_unlock_heart_to_heart_2',
+    'wyr_unlock_high_life_2',
     'wyr_unlock_holiday_table_2',
     'wyr_unlock_make_believe_2',
     'wyr_unlock_moral_compass_2',
@@ -39,7 +40,9 @@ test('every IAP with a paywall to shoot has a committed 1290x2796 PNG review scr
     'wyr_unlock_road_trip_rally_2',
     'wyr_unlock_social_blunders_2',
     'wyr_unlock_tech_dystopia_2',
+    'wyr_unlock_time_traveler_2',
     'wyr_unlock_tiny_choices_2',
+    'wyr_unlock_wildest_dreams_2',
   ];
   assert.deepEqual(marked, expected);
 });
@@ -63,7 +66,7 @@ test('plan uploads where missing, skips existing, replaces only when asked', () 
 
 test('each renderable shot sells its own product at its approved price, never a free unlock; device-shot and young products are not renderable', () => {
   const shots = shotPlan(spec.products);
-  assert.equal(shots.length, 30, '17 tranche-1 + 13 tranche-2');
+  assert.equal(shots.length, 33, '17 tranche-1 + 16 tranche-2');
   const deviceShots = shots.filter((s: any) => s.reviewShot === 'device');
   const youngShots = shots.filter((s: any) => !s.reviewShot && YOUNG_PRODUCTS.test(s.productId));
   for (const s of shots) {
@@ -76,7 +79,7 @@ test('each renderable shot sells its own product at its approved price, never a 
     assert.equal(s.renderable, !YOUNG_PRODUCTS.test(s.productId), s.productId);
     if (s.renderable && s.productId !== 'wyr_premium_all') assert.equal(s.route, `/unlock/${s.productId.replace('wyr_unlock_', '').replace(/_/g, '-')}`);
   }
-  assert.equal(deviceShots.length, 13, '13 device shots');
+  assert.equal(deviceShots.length, 16, '16 device shots');
   assert.equal(youngShots.length, 9, '9 young products');
   assert.equal(shots.filter((x: any) => x.renderable).length, 8, 'without the flag only the 8 grown-up tranche-1 shots render');
   assert.equal(shotPlan(spec.products, { youngSellable: true }).filter((x: any) => x.renderable).length, 17, 'with --young-sellable all 17 tranche-1 shots render; tranche-2 never render from browser');

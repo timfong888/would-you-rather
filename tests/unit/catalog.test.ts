@@ -30,13 +30,13 @@ test('#238 tranche rule: catalog is pack + one product per tranche per paid cate
   }
 });
 
-test('30 products: pack, 16 tranche-1 categories, 13 tranche-2 categories (#238)', () => {
+test('33 products: pack, 16 tranche-1 categories, 16 tranche-2 categories (#238)', () => {
   const catalog = buildCatalog();
   const t1 = catalog.filter((p) => p.tranche === 1);
   const t2 = catalog.filter((p) => p.tranche === 2);
-  assert.equal(catalog.length, 30, 'pack + 16 tranche-1 + 13 tranche-2');
+  assert.equal(catalog.length, 33, 'pack + 16 tranche-1 + 16 tranche-2');
   assert.equal(t1.length, 16, '16 tranche-1 category products');
-  assert.equal(t2.length, 13, '13 tranche-2 category products');
+  assert.equal(t2.length, 16, '16 tranche-2 category products (all categories now have 35q)');
   // tranche-1 product ids are unchanged (backward-compatible); entitlement ids gain _1 suffix
   assert.equal(productForCategory('high-life'), 'wyr_unlock_high_life');
   assert.equal(entitlementForCategory('high-life'), 'cat_high-life_1');
@@ -55,16 +55,16 @@ test('product text fits App Store Connect limits (name 30, description 45) and s
     assert.ok(p.description.length <= 45, `${p.productId} description too long: "${p.description}"`);
   }
   const byId = Object.fromEntries(buildCatalog().map((p) => [p.productId, p]));
-  // Single-tranche categories: "Unlock all of"
-  assert.equal(byId.wyr_unlock_high_life.description, 'Unlock all of The High Life');
-  assert.equal(byId.wyr_unlock_time_traveler.description, 'Unlock all of Time Traveler');
-  assert.equal(byId.wyr_unlock_wildest_dreams.description, 'Unlock all of Wildest Dreams');
-  // Multi-tranche tranche-1: "Unlock questions 6-20 of"
+  // All categories now have 2 tranches (35q minimum); tranche-1 always "6-20"
+  assert.equal(byId.wyr_unlock_high_life.description, 'Unlock questions 6-20 of The High Life');
+  assert.equal(byId.wyr_unlock_time_traveler.description, 'Unlock questions 6-20 of Time Traveler');
+  assert.equal(byId.wyr_unlock_wildest_dreams.description, 'Unlock questions 6-20 of Wildest Dreams');
   assert.equal(byId.wyr_unlock_tech_dystopia.description, 'Unlock questions 6-20 of Tech Dystopia');
   assert.equal(byId.wyr_unlock_moral_compass.description, 'Unlock questions 6-20 of Moral Compass');
-  // Tranche-2: "Unlock questions 21-N of"
-  assert.equal(byId.wyr_unlock_tech_dystopia_2.description, 'Unlock questions 21-40 of Tech Dystopia');
-  assert.equal(byId.wyr_unlock_giggle_factory_2.description, 'Unlock questions 21-55 of Giggle Factory');
+  // Tranche-2 always "21-35" (uniform across all categories)
+  assert.equal(byId.wyr_unlock_tech_dystopia_2.description, 'Unlock questions 21-35 of Tech Dystopia');
+  assert.equal(byId.wyr_unlock_giggle_factory_2.description, 'Unlock questions 21-35 of Giggle Factory');
+  assert.equal(byId.wyr_unlock_high_life_2.description, 'Unlock questions 21-35 of The High Life');
 });
 
 test('approved prices (Tim, 2026-11-18): $4.99 pack, $1.99 category', () => {

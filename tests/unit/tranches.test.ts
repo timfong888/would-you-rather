@@ -28,27 +28,26 @@ test('the plan table: nine grown-up categories, 5 free, tranche rule (#238) gove
     const n = getCategoryQuestions(c.id).length;
     assert.equal(getFreeQuestionCount(c), 5, c.id);
     assert.equal(getLockedQuestionCount(c), n - 5, c.id);
-    assert.equal(n, FORTY.includes(c.id) ? 40 : 20, c.id);
+    assert.ok(n >= 35, `${c.id} has at least 35 questions`);
     const tranches = getTranches(c);
-    if (FORTY.includes(c.id)) {
-      assert.equal(tranches.length, 2, `${c.id} two tranches`);
-      assert.deepEqual(tranches[0], { k: 1, first: 6, last: 20 }, c.id);
-      assert.deepEqual(tranches[1], { k: 2, first: 21, last: 40 }, c.id);
-    } else {
-      assert.deepEqual(tranches, [{ k: 1, first: 6, last: n }], c.id);
-    }
+    assert.equal(tranches.length, 2, `${c.id} two tranches`);
+    assert.deepEqual(tranches[0], { k: 1, first: 6, last: 20 }, c.id);
+    assert.deepEqual(tranches[1], { k: 2, first: 21, last: 35 }, c.id);
   }
 });
 
-test('free and the paid part cover every position once: no gap, no overlap, ending at n', () => {
+test('free and the paid part cover every position once: no gap, no overlap up to the last tranche', () => {
   for (const c of CATEGORIES) {
     const n = getCategoryQuestions(c.id).length;
+    const tranches = getTranches(c);
     let next = 1;
-    for (const [from, to] of [[1, getFreeQuestionCount(c)], ...getTranches(c).map((t) => [t.first, t.last])]) {
+    for (const [from, to] of [[1, getFreeQuestionCount(c)], ...tranches.map((t) => [t.first, t.last])]) {
       assert.equal(from, next, `${c.id} gap or overlap at ${from}`);
       next = to + 1;
     }
-    assert.equal(next - 1, n, c.id);
+    const lastCovered = tranches.length > 0 ? tranches[tranches.length - 1].last : getFreeQuestionCount(c);
+    assert.equal(next - 1, lastCovered, `${c.id} contiguous up to last tranche`);
+    assert.ok(n >= lastCovered, `${c.id} n (${n}) >= lastCovered (${lastCovered})`);
   }
 });
 
@@ -67,10 +66,11 @@ test('openTranchesFor: cat_<id>_1 opens only tranche 1; cat_<id>_1 + cat_<id>_2 
   const newT1 = openTranchesFor({ ...base, entitlements: new Set(['cat_tech-dystopia_1']) }, td);
   assert.equal(getAccessibleQuestions(td, newT1).length, 20, 'cat_tech-dystopia_1 opens only Q6-Q20');
   assert.equal(isQuestionLocked(td, 20, newT1), true, 'Q21 still locked for tranche-1 buyer');
-  // Both entitlements open all 40.
+  // Both entitlements open 35 (t2 capped at TRANCHE_T2_LAST=35; positions 36-40 held for future t3).
   const bought2 = openTranchesFor({ ...base, entitlements: new Set(['cat_tech-dystopia_1', 'cat_tech-dystopia_2']) }, td);
-  assert.equal(getAccessibleQuestions(td, bought2).length, 40, 'tranche-1 + tranche-2 → all 40 questions');
-  assert.equal(isQuestionLocked(td, 39, bought2), false);
+  assert.equal(getAccessibleQuestions(td, bought2).length, 35, 'tranche-1 + tranche-2 → 35 questions (36-40 held for t3)');
+  assert.equal(isQuestionLocked(td, 34, bought2), false, 'Q35 (index 34) is open');
+  assert.equal(isQuestionLocked(td, 35, bought2), true, 'Q36 (index 35) held back for future t3');
   assert.deepEqual([...(openTranchesFor({ ...base, entitlements: new Set(['cat_high-life_1']) }, td) as Set<number>)], []);
 });
 
@@ -98,7 +98,7 @@ test('kids and teen: 5 free, tranche rule applies; premium_all opens their tranc
     assert.equal(getFreeQuestionCount(c), 5, c.id);
     const tranches = getTranches(c);
     assert.equal(tranches[0].first, 6, c.id);
-    assert.equal(tranches[tranches.length - 1].last, n, c.id);
+    assert.equal(tranches[tranches.length - 1].last, Math.min(n, 35), c.id);
     const setOf = (a: unknown) => a as ReadonlySet<number>;
     assert.equal(setOf(openTranchesFor(base, c)).size, 0, c.id);
     // cat_<id>_1 = new tranche-1 entitlement; opens only q6-q20 (tranche 1)
@@ -109,6 +109,13 @@ test('kids and teen: 5 free, tranche rule applies; premium_all opens their tranc
     assert.ok(packAccess.has(1), `premium_all opens kids tranche 1: ${c.id}`);
     assert.equal(openTranchesFor({ ...base, ownerAccess: true }, c), true, `owner: ${c.id}`);
     assert.equal(getAccessibleQuestions(c, false).length, 5, c.id);
+  }
+});
+
+test('every category has at least 35 questions (#238 uniform tranche size)', () => {
+  for (const c of CATEGORIES) {
+    const n = getCategoryQuestions(c.id).length;
+    assert.ok(n >= 35, `${c.id} has only ${n} questions — needs at least 35 for uniform t1+t2`);
   }
 });
 

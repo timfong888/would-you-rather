@@ -59,6 +59,11 @@ export const KIDS_QUESTIONS: Question[] = [
   paid(231, 'tiny-choices', null, 'Sleep in a cozy tent', 'Sleep under the stars'),
   paid(232, 'tiny-choices', null, 'Eat ice cream in a cone', 'Eat ice cream in a cup'),
   paid(233, 'tiny-choices', null, 'Be a big brown bear', 'Be a tiny pink pig'),
+  paid(297, 'tiny-choices', null, 'Have a pet hamster', 'Have a pet goldfish'),
+  paid(298, 'tiny-choices', null, 'Blow bubbles outside', 'Fly a kite outside'),
+  paid(299, 'tiny-choices', null, 'Wear a sparkly crown all day', 'Wear a cozy dinosaur hat all day'),
+  paid(300, 'tiny-choices', null, 'Make a snowman', 'Make a sandcastle'),
+  paid(301, 'tiny-choices', null, 'Have a lemonade stand', 'Have a cookie stand'),
 
   // --- Make-Believe (ages 4–8): 8 free starters first, then the paid questions ---
   free(1, 'make-believe', 'kids', 'Be able to fly', 'Be able to turn invisible'),
@@ -191,6 +196,11 @@ export const KIDS_QUESTIONS: Question[] = [
   paid(241, 'road-trip-rally', null, 'Hear the same song ten times', 'Hear a whole story on the speakers'),
   paid(242, 'road-trip-rally', null, 'Have a car with a fridge full of snacks', 'Have a car with a movie screen on the ceiling'),
   paid(243, 'road-trip-rally', null, 'Drive through a tunnel under a mountain', 'Drive over a bridge above the sea'),
+  paid(302, 'road-trip-rally', null, 'Your car turns into a boat for the trip', 'Your car turns into a plane for the trip'),
+  paid(303, 'road-trip-rally', null, 'Stop at a roadside petting zoo', 'Stop at a classic roadside diner'),
+  paid(304, 'road-trip-rally', null, 'Make up games to beat traffic jams', 'Take a longer but more scenic route'),
+  paid(305, 'road-trip-rally', null, 'Find a giant ball pit at a rest stop', 'Have a movie playing in the car the whole trip'),
+  paid(306, 'road-trip-rally', null, 'Stop for a mini-golf break on the way', 'Stop for a quick visit to a roadside zoo'),
 
   // --- Dinner Table (ages 6–12): 8 free starters first, then the paid questions ---
   free(156, 'dinner-table', 'family', 'Have everyone in the family switch jobs for a day', 'Have everyone in the family switch bedrooms for a week'),
@@ -272,6 +282,11 @@ export const KIDS_QUESTIONS: Question[] = [
   paid(268, 'heart-to-heart', null, 'Make dinner for your family with a little help', 'Plan a game night for your family'),
   paid(269, 'heart-to-heart', null, 'Hear "I am proud of you" from a grown-up who loves you', 'Hear "I am proud of you" from your best friend'),
   paid(270, 'heart-to-heart', null, 'Look at a happy photo when you feel sad', 'Listen to a favorite song when you feel sad'),
+  paid(307, 'heart-to-heart', null, 'Be the friend who always knows how to comfort someone sad', 'Be the friend who always knows how to make someone laugh'),
+  paid(308, 'heart-to-heart', null, 'Write a kind note to cheer someone up', 'Draw a picture to cheer someone up'),
+  paid(309, 'heart-to-heart', null, 'Forgive a friend who hurt you first', 'Admit that you were wrong first'),
+  paid(310, 'heart-to-heart', null, 'Have a friend who always keeps your secrets', 'Have a friend who always stands up for you'),
+  paid(311, 'heart-to-heart', null, 'Let someone else win a game to make them happy', 'Win the game but share your prize with everyone'),
 
   // --- Future Me (ages 11–17): 8 free starters first, then the paid questions ---
   free(271, 'future-me', null, 'Know exactly what you want to be at 12', 'Try ten different jobs before you are 25'),
@@ -304,6 +319,11 @@ export const KIDS_QUESTIONS: Question[] = [
   paid(294, 'future-me', null, 'Plan every year in advance', 'Decide what to do as you go'),
   paid(295, 'future-me', null, 'Build a treehouse village for kids', 'Build a robot that helps out at school'),
   paid(296, 'future-me', null, 'Win a big award for something you made', 'Help the people you care about every single day'),
+  paid(312, 'future-me', null, 'Know exactly what your dream job is by age 20', 'Find your dream job after trying lots of things by age 40'),
+  paid(313, 'future-me', null, 'Have a job where you travel the world', 'Have a job where you build something that lasts forever'),
+  paid(314, 'future-me', null, 'Be the youngest person ever to do something great', 'Be known as the absolute best at what you do'),
+  paid(315, 'future-me', null, 'Lead a team of one hundred people someday', 'Mentor five people who each change the world'),
+  paid(316, 'future-me', null, 'Have a career where you teach others every day', 'Have a career where you discover something new every day'),
 
   // --- Holiday Table (ages 4–12): 8 free starters first, then the paid questions ---
   free(125, 'holiday-table', 'thanksgiving', 'Eat pumpkin pie', 'Eat apple pie'),
@@ -339,4 +359,6 @@ export const KIDS_QUESTIONS: Question[] = [
   paid(151, 'holiday-table', 'christmas', 'Help Santa read the letters', 'Help Santa wrap the presents'),
   paid(152, 'holiday-table', 'christmas', 'Have a Christmas tree in your bedroom', 'Have a gingerbread house in your bedroom'),
   paid(153, 'holiday-table', 'christmas', 'See Santa\'s workshop', 'See the reindeer stables'),
+  paid(317, 'holiday-table', 'christmas', 'Make gingerbread cookies together as a family', 'Build a gingerbread house together as a family'),
+  paid(318, 'holiday-table', null, 'Be in charge of the holiday music playlist', 'Be in charge of picking the holiday movie'),
 ];

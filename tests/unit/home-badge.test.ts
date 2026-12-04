@@ -35,11 +35,14 @@ test('#436 tranche-1 open on two-tranche category shows "unlocked" (more remain)
   assert.notEqual(summary.text, COPY.freePill(getFreeQuestionCount(td)));
 });
 
-test('#436 tranche-1 open on single-tranche category shows "fullyUnlocked"', () => {
-  // high-life has only one tranche; tranche-1 open means everything is open → kind=fullyUnlocked
+test('#436 tranche-1 open on two-tranche category shows "unlocked" (t2 still locked)', () => {
+  // high-life now has 2 tranches (35q); tranche-1 open leaves t2 locked → kind=unlocked
   const summary = homeBadgeSummary(new Set([1]), hl);
-  assert.equal(summary.kind, 'fullyUnlocked');
+  assert.equal(summary.kind, 'unlocked');
   assert.notEqual(summary.text, COPY.freePill(getFreeQuestionCount(hl)));
+  // Both tranches open → fullyUnlocked
+  const both = homeBadgeSummary(new Set([1, 2]), hl);
+  assert.equal(both.kind, 'fullyUnlocked');
 });
 
 test('#436 two-tranche: tranche-1 open shows unlocked; tranche-2 open shows unlocked', () => {
@@ -59,15 +62,15 @@ test('#436 owner access (access === true) shows unlocked', () => {
 
 test('#436 premium_all (tranche-1 Set) shows the same badge kind as a per-category purchase', () => {
   // Both openTranchesFor({entitlements:Set(['premium_all']},...) and a per-category purchase
-  // resolve to Set{1} for single-tranche categories like high-life.
+  // resolve to Set{1}. hl now has 2 tranches (35q), so Set{1} is a partial unlock.
   const premiumAllAccess = new Set([1]);
   const perCatAccess     = new Set([1]);
   const premiumBadge = homeBadgeSummary(premiumAllAccess, hl);
   const perCatBadge  = homeBadgeSummary(perCatAccess,     hl);
   assert.equal(premiumBadge.kind, perCatBadge.kind);
   assert.equal(premiumBadge.text, perCatBadge.text);
-  // single-tranche: Set{1} means fully unlocked on high-life
-  assert.equal(premiumBadge.kind, 'fullyUnlocked');
+  // hl has 2 tranches: Set{1} means tranche-2 still locked → unlocked
+  assert.equal(premiumBadge.kind, 'unlocked');
 });
 
 test('#436 partial unlock exposes the open question range in both home pill and category banner', () => {
@@ -119,7 +122,7 @@ test('#436 gap state (Set{2}: tranche-2 owned, tranche-1 not) shows tranche-2 ra
   // A player who bought tranche 2 but not tranche 1 (e.g. refund gap) sees Q21-40 OPEN.
   const gapAccess = homeBadgeSummary(new Set<number>([2]), td);
   assert.equal(gapAccess.kind, 'unlocked');
-  assert.match(gapAccess.text, /Q21-40 OPEN/i, 'gap state must show tranche-2 range');
+  assert.match(gapAccess.text, /Q21-35 OPEN/i, 'gap state must show tranche-2 range (capped at 35)');
 });
 
 // ---- Source check: home screen uses homeBadgeSummary, not the fixed getFreeQuestionCount pill ----

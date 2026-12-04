@@ -53,4 +53,9 @@ export const TEEN_QUESTIONS: Question[] = [
   paid(28, 'Get a day off where you do whatever you want', 'Get a day off planned by your best friend'),
   paid(29, 'Have a teacher who is strict but fair', 'Have a teacher who is fun but disorganized'),
   paid(30, 'Stand up for a friend in front of a crowd', 'Stand up for a friend in private later'),
+  paid(31, 'Have your parents trust you completely but be stricter about rules', 'Have your parents be relaxed about rules but check up on you constantly'),
+  paid(32, 'Find out a friend has been venting about you to others', 'Find out a friend has been lying to protect your feelings'),
+  paid(33, 'Be the first in your friend group to try something scary and new', 'Be the person who finally joins in after seeing someone else do it first'),
+  paid(34, 'Have everyone at school know your embarrassing moment', 'Have only your crush know your deepest secret'),
+  paid(35, 'Speak up when your friend group leaves someone out', 'Stay quiet so you do not become the next one excluded'),
 ];
