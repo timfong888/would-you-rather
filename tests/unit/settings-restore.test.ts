@@ -2,8 +2,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { restoreResultMessage } from '../../lib/settings-restore';
 
-// These tests fail if lib/settings-restore.ts (added with the Settings restore
-// button) does not exist, acting as a regression guard for the feature.
+// Unit tests for the result copy only. The Settings screen wiring (button,
+// purchases.restore() call, entitlement application, progress, error and
+// unavailable states) is guarded by settings-screen.test.ts.
 
 test('shows purchase count when entitlements are present', () => {
   assert.equal(restoreResultMessage(['cat_high-life', 'cat_moral-compass']), 'Restored 2 purchase(s)');
