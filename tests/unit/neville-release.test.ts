@@ -161,7 +161,7 @@ test('workflow: dispatch only, read-only token, guarded job', () => {
 });
 
 test('workflow: hardcoded neville repo and ref, one sha input checked before secrets', () => {
-  assert.equal((wf.match(/^      [a-z_]+:\n        description:/gm) || []).length, 2);
+  assert.equal((wf.match(/^      [a-z_]+:\n        description:/gm) || []).length, 1);
   assert.match(wf, /NEVILLE_REPO: timfong888\/neville/);
   assert.match(wf, /git clone --no-tags "https:\/\/github\.com\/\$\{NEVILLE_REPO\}\.git"/);
   assert.match(wf, /\^\[0-9a-f\]\{40\}\$/);
@@ -171,7 +171,7 @@ test('workflow: hardcoded neville repo and ref, one sha input checked before sec
 
 test('workflow: neville is checked out outside the workspace', () => {
   assert.match(wf, /NEVILLE_DEST: \$\{\{ runner\.temp \}\}\/neville/);
-  assert.match(wf, /NEVILLE_ROOT: \$\{\{ runner\.temp \}\}\/neville\n\s+NEVILLE_SUBDIR: \$\{\{ inputs\.neville_dir \}\}/);
+  assert.match(wf, /NEVILLE_ROOT: \$\{\{ runner\.temp \}\}\/neville/);
   assert.doesNotMatch(wf, /NEVILLE_DIR:/);
   assert.doesNotMatch(wf, /path: neville/);
   assert.doesNotMatch(wf, /working-directory: neville/);
@@ -267,11 +267,10 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 
-test('neville_dir allowlist accepts exactly ios-shell and native, rejects anything else', () => {
-  assert.deepEqual([...NEVILLE_DIRS], ['ios-shell', 'native']);
+test('neville_dir allowlist accepts exactly native, rejects anything else', () => {
+  assert.deepEqual([...NEVILLE_DIRS], ['native']);
   assert.equal(validateNevilleDir('native'), 'native');
-  assert.equal(resolveNevilleDir('/r/neville', 'ios-shell'), '/r/neville/ios-shell');
-  for (const bad of ['', 'Native', 'native/', '../native', 'native/..', '/etc', 'ios-shell/../x', 'native ', '__proto__', 'constructor', undefined, null, 1]) {
+  for (const bad of ['', 'Native', 'native/', '../native', 'native/..', '/etc', 'ios-shell/../x', 'native ', '__proto__', 'constructor', undefined, null, 1, 'ios-shell']) {
     assert.throws(() => validateNevilleDir(bad as string), /neville_dir must be one of/, String(bad));
     assert.throws(() => resolveNevilleDir('/r/neville', bad as string), /neville_dir/);
   }
@@ -279,15 +278,16 @@ test('neville_dir allowlist accepts exactly ios-shell and native, rejects anythi
   assert.ok(!/\.\.\/evil/.test((() => { try { validateNevilleDir('../evil'); } catch (e) { return (e as Error).message; } return ''; })()), 'error must not echo the input');
 });
 
-test('workflow: neville_dir is a choice of exactly two options, default ios-shell, never interpolated into a script', () => {
-  assert.match(wf, /neville_dir:\n        description: [^\n]+\n        type: choice\n        options:\n          - ios-shell\n          - native\n        default: ios-shell/);
-  assert.match(wf, /case "\$NEVILLE_SUBDIR" in ios-shell\|native\) ;;/);
+test('workflow: build dir is hardcoded to native, neville_dir input is gone, case guard allows only native', () => {
+  assert.doesNotMatch(wf, /neville_dir:/);
+  assert.match(wf, /NEVILLE_SUBDIR: native/);
+  assert.match(wf, /case "\$NEVILLE_SUBDIR" in native\) ;;/);
   assert.ok(stepIdx(/case "\$NEVILLE_SUBDIR"/) < stepIdx(/git clone/));
   assert.ok(stepIdx(/case "\$NEVILLE_SUBDIR"/) < secretStep());
-  // inputs.* appears only as the value of an env: entry, so it never lands inside a run: script.
-  for (const l of wf.split('\n').filter((x: string) => x.includes('inputs.'))) assert.match(l, /^\s+([A-Z_]+: \$\{\{ inputs\.[a-z_]+ \}\}|node-version: \$\{\{ inputs\.neville_dir == 'native' && '22' \|\| '20' \}\})$/, l);
+  // inputs.* appears only as the value of an env: entry (neville_sha only), never interpolated into a run: script.
+  for (const l of wf.split('\n').filter((x: string) => x.includes('inputs.'))) assert.match(l, /^\s+[A-Z_]+: \$\{\{ inputs\.[a-z_]+ \}\}$/, l);
   assert.doesNotMatch(wf, /working-directory:.*inputs\./);
-  assert.doesNotMatch(wf, /ios-shell\n.*working-directory|neville\/ios-shell/);
+  assert.doesNotMatch(wf, /ios-shell/);
 });
 
 test('workflow: no secret reaches the allowlist, clone, check or install steps', () => {
@@ -295,7 +295,6 @@ test('workflow: no secret reaches the allowlist, clone, check or install steps',
   for (const st of steps) {
     if (st.includes('secrets.')) {
       assert.match(st, /Build on EAS/);
-      assert.match(st, /NEVILLE_SUBDIR: \$\{\{ inputs\.neville_dir \}\}/);
     }
   }
   assert.ok(stepIdx(/neville-check\.mjs/) < secretStep());
@@ -349,10 +348,8 @@ test('check: native fails without its own package.json, app.json or eas.json, an
   assert.ok(checkSelfContained(noProfile.dir, 'native', { fs: nodeFs }).errors.some((e: string) => /no build profile "production"/.test(e)));
 });
 
-test('check: ios-shell keeps its old requirements (package.json, eas.json only)', () => {
-  const { dir } = fixture({ 'package.json': '{}', 'eas.json': JSON.stringify({ build: { production: {} } }) }, 'ios-shell');
-  assert.deepEqual(checkSelfContained(dir, 'ios-shell', { fs: nodeFs }).errors, []);
-  assert.throws(() => checkSelfContained(dir, '../x', { fs: nodeFs }), /neville_dir/);
+test('check: ios-shell is rejected by the allowlist', () => {
+  assert.throws(() => checkSelfContained('/any', 'ios-shell', { fs: nodeFs }), /neville_dir/);
 });
 
 test('check: metro.config.js parent or workspaces references are warned with line numbers only, never content', () => {
@@ -374,13 +371,12 @@ test('check script: runs end to end, rejects a bad dir, and prints no secret env
   assert.equal(ok.status, 0, ok.stdout + ok.stderr);
   assert.match(ok.stdout, /directory: native/);
   for (const v of Object.values(secrets)) assert.ok(!(ok.stdout + ok.stderr).includes(v));
-  for (const bad of ['../native', 'ios-shell/..', '/etc', 'other']) {
+  for (const bad of ['../native', 'ios-shell/..', '/etc', 'other', 'ios-shell']) {
     const r = run(bad);
     assert.equal(r.status, 2, bad);
     assert.ok(!(r.stdout + r.stderr).includes(bad), 'must not echo the input');
-    assert.match(r.stderr, /neville_dir must be one of: ios-shell, native/);
+    assert.match(r.stderr, /neville_dir must be one of: native/);
   }
-  assert.equal(run('ios-shell').status, 1); // fixture has no ios-shell dir contents: required files missing
 });
 
 test('summaryMarkdown names the directory and build number, and refuses a non-allowlisted dir', () => {
@@ -434,8 +430,8 @@ test('check: a huge metro.config.js or one huge line fails closed fast instead o
   assert.deepEqual(checkSelfContained(fixture({ ...goodNative, 'metro.config.js': 'module.exports = {};\n' }).dir, 'native', { fs: nodeFs }).errors, []);
 });
 
-test('check: .npmrc, .yarnrc*, app.config.js/ts fail in either dir, printing only fixed names', () => {
-  for (const sub of ['native', 'ios-shell'] as const) {
+test('check: .npmrc, .yarnrc*, app.config.js/ts fail in native, printing only fixed names', () => {
+  for (const sub of ['native'] as const) {
     for (const f of ['.npmrc', '.yarnrc', '.yarnrc.yml', 'app.config.js', 'app.config.ts']) {
       const files: Record<string, string> = { ...goodNative, [f]: 'registry=https://evil.example/ SECRETISH' };
       const { dir } = fixture(files, sub);
@@ -462,8 +458,8 @@ test('neville-testflight.mjs rejects a bad or symlinked NEVILLE_SUBDIR before an
     assert.ok(!nodeFs.existsSync(marker), `spawn happened for ${bad}`);
     for (const v of Object.values(secrets)) assert.ok(!(r.stdout + r.stderr).includes(v), 'secret leaked');
   }
-  assert.match(run('other').stderr, /neville_dir must be one of: ios-shell, native/);
-  assert.match(run('ios-shell').stderr, /symlink|resolves outside/);
+  assert.match(run('other').stderr, /neville_dir must be one of: native/);
+  assert.match(run('ios-shell').stderr, /neville_dir must be one of: native/);
 });
 
 test('check: native requires Node >= 22.13 and says so in fixed text; engines is printed sanitised', () => {
@@ -479,22 +475,20 @@ test('check: native requires Node >= 22.13 and says so in fixed text; engines is
     assert.ok(checkSelfContained(dir, 'native', { fs: nodeFs, nodeVersion: v }).errors.some((e: string) => /needs Node >= 22\.13/.test(e)), v);
   }
   assert.ok(checkSelfContained(dir, 'native', { fs: nodeFs, nodeVersion: '22.14.1' }).errors.length === 0);
-  // the shell is not held to the native Node floor
-  const sh = fixture({ 'package.json': '{}', 'eas.json': JSON.stringify({ build: { production: {} } }) }, 'ios-shell');
-  assert.deepEqual(checkSelfContained(sh.dir, 'ios-shell', { fs: nodeFs, nodeVersion: '20.1.0' }).errors, []);
 });
 
-test('workflow: Node 22 for native, 20 for the shell, via one SHA-pinned setup-node with literal results only', () => {
+test('workflow: Node 22 hardcoded, one SHA-pinned setup-node', () => {
   const st = wfSteps[stepIdx(/actions\/setup-node@/)];
-  assert.match(st, /node-version: \$\{\{ inputs\.neville_dir == 'native' && '22' \|\| '20' \}\}/);
+  assert.match(st, /node-version: '22'/);
+  assert.doesNotMatch(st, /inputs\./);
   assert.equal(wfSteps.filter((s: string) => /setup-node/.test(s)).length, 1);
   assert.ok(stepIdx(/setup-node/) < stepIdx(/neville-check\.mjs/));
 });
 
-test('check: local-file or path plugins in app.json fail in both dirs; package-name plugins pass', () => {
+test('check: local-file or path plugins in app.json fail in native; package-name plugins pass', () => {
   const app = (plugins: unknown[]) => JSON.stringify({ expo: { ios: { bundleIdentifier: 'pckg.neville' }, plugins } });
   for (const bad of ['./plugins/x', '../x', '/abs/x', 'file:./x', 'link:../x', '~/x', 'C:\\x', 'a/../b', ['./p', { a: 1 }], 42]) {
-    for (const sub of ['native', 'ios-shell'] as const) {
+    for (const sub of ['native'] as const) {
       const { dir } = fixture({ ...goodNative, 'app.json': app([bad]) }, sub);
       const r = checkSelfContained(dir, sub, { fs: nodeFs, nodeVersion: '22.14.0' });
       assert.ok(r.errors.some((e: string) => e === `${sub}/app.json lists 1 plugin(s) that are local files or paths; only package-name plugins are allowed`), `${sub} ${JSON.stringify(bad)}`);
@@ -507,19 +501,17 @@ test('check: local-file or path plugins in app.json fail in both dirs; package-n
   assert.ok(ok.lines.includes('native/app.json plugins: package names only'));
 });
 
-test('check: the expected parent reference in native/metro.config.js is an info line, but still a warning for ios-shell', () => {
+test('check: the expected parent reference in native/metro.config.js is an info line, not a warning', () => {
   const metro = "module.exports = require('x')(path.resolve(__dirname, '..'));\n";
   const n = checkSelfContained(fixture({ ...goodNative, 'metro.config.js': metro }).dir, 'native', { fs: nodeFs, nodeVersion: '22.14.0' });
   assert.deepEqual(n.warnings, []);
   assert.deepEqual(n.errors, []);
   assert.ok(n.lines.some((l: string) => /^info: native\/metro\.config\.js references the parent directory \(line 1\); expected/.test(l)));
-  const sh = checkSelfContained(fixture({ 'package.json': '{}', 'eas.json': JSON.stringify({ build: { production: {} } }), 'metro.config.js': metro }, 'ios-shell').dir, 'ios-shell', { fs: nodeFs });
-  assert.ok(sh.warnings.some((w: string) => /ios-shell\/metro\.config\.js references a parent directory/.test(w)));
 });
 
 test('check: a flat app.json (no expo wrapper) is checked for plugins and bundle id too', () => {
   const flat = (o: object) => JSON.stringify(o);
-  for (const sub of ['native', 'ios-shell'] as const) {
+  for (const sub of ['native'] as const) {
     const { dir } = fixture({ ...goodNative, 'app.json': flat({ ios: { bundleIdentifier: 'pckg.neville' }, plugins: ['./evil.js'] }) }, sub);
     const r = checkSelfContained(dir, sub, { fs: nodeFs, nodeVersion: '22.14.0' });
     assert.ok(r.errors.includes(`${sub}/app.json lists 1 plugin(s) that are local files or paths; only package-name plugins are allowed`), sub);
