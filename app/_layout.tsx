@@ -13,11 +13,12 @@ import { installErrorTracking, reportError } from '@/lib/errorTracking';
 
 function HeaderActions() {
   const router = useRouter();
+  const pathname = usePathname();
   return (
     <View style={styles.headerActions}>
       <ThemeToggle />
       <Pressable
-        onPress={() => router.push('/settings')}
+        onPress={() => router.push(`/settings?from=${encodeURIComponent(pathname)}`)}
         hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
         style={({ pressed }) => [styles.settingsBtn, pressed && { opacity: 0.6 }]}
         accessibilityLabel="Settings"

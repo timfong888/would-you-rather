@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   View,
   Text,
@@ -7,6 +7,7 @@ import {
   Pressable,
   Switch,
   Alert,
+  ActivityIndicator,
   Platform,
 } from 'react-native';
 import { useRouter } from 'expo-router';
@@ -17,6 +18,10 @@ import { useAnsweredQuestions } from '@/hooks/useAnsweredQuestions';
 import { CATEGORIES, hasAnyTranche, hasPaidContent } from '@/constants/questions';
 import { FONTS, SPACING, RADIUS, type ThemeColors } from '@/constants/theme';
 import { track } from '@/lib/analytics';
+import { purchases } from '@/lib/purchases';
+import { restoreResultMessage, restoreRequiresGate } from '@/lib/settings-restore';
+import { reportError } from '@/lib/errorTracking';
+import { ParentalGate } from '@/components/ParentalGate';
 
 
 export default function SettingsScreen() {
@@ -27,7 +32,39 @@ export default function SettingsScreen() {
     reset: resetUnlocked,
     ownerAccess,
     revokeOwnerAccess,
+    purchasesAvailable,
+    applyEntitlements,
   } = useUnlocked();
+
+  const gateRequired = restoreRequiresGate();
+  const [gatePassed, setGatePassed] = useState(!gateRequired);
+  const [showGate, setShowGate] = useState(false);
+  const [restoring, setRestoring] = useState(false);
+  const [restoreMsg, setRestoreMsg] = useState<string | null>(null);
+
+  const handleRestorePurchases = async () => {
+    if (restoring) return;
+    if (gateRequired && !gatePassed) {
+      setShowGate(true);
+      return;
+    }
+    setRestoreMsg(null);
+    if (!purchasesAvailable) {
+      setRestoreMsg('Purchases are not available right now.');
+      return;
+    }
+    setRestoring(true);
+    try {
+      const active = await purchases.restore();
+      applyEntitlements(active);
+      setRestoreMsg(restoreResultMessage(active));
+    } catch (e) {
+      reportError(e, 'manual');
+      setRestoreMsg('Could not restore purchases. Check your connection and try again.');
+    } finally {
+      setRestoring(false);
+    }
+  };
   const { reset: resetAnswered } = useAnsweredQuestions();
   const { styles, colors } = useThemedStyles(makeStyles);
 
@@ -70,6 +107,15 @@ export default function SettingsScreen() {
   };
 
   return (
+    <View style={styles.screenRoot}>
+    {showGate && (
+      <View style={StyleSheet.absoluteFill}>
+        <ParentalGate
+          onPass={() => { setGatePassed(true); setShowGate(false); }}
+          onCancel={() => setShowGate(false)}
+        />
+      </View>
+    )}
     <ScrollView
       style={styles.container}
       contentContainerStyle={styles.content}
@@ -161,6 +207,30 @@ export default function SettingsScreen() {
         )}
       </View>
 
+      {/* Purchases */}
+      <Text style={styles.sectionHeader}>PURCHASES</Text>
+      <View style={styles.section}>
+        <Pressable
+          onPress={handleRestorePurchases}
+          disabled={restoring}
+          style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
+          accessibilityRole="button"
+          accessibilityLabel="Restore purchases"
+        >
+          <Text style={styles.rowLabel}>Restore purchases</Text>
+          {restoring ? (
+            <ActivityIndicator size="small" color={colors.textMuted} />
+          ) : (
+            <Text style={styles.rowChevron}>›</Text>
+          )}
+        </Pressable>
+        {restoreMsg !== null && (
+          <View style={styles.restoreMsgRow}>
+            <Text style={styles.restoreMsgText}>{restoreMsg}</Text>
+          </View>
+        )}
+      </View>
+
       {/* Legal */}
       <Text style={styles.sectionHeader}>LEGAL</Text>
       <View style={styles.section}>
@@ -191,11 +261,15 @@ export default function SettingsScreen() {
 
       <VersionText style={styles.version} />
     </ScrollView>
+    </View>
   );
 }
 
 function makeStyles(colors: ThemeColors) {
   return StyleSheet.create({
+    screenRoot: {
+      flex: 1,
+    },
     container: {
       flex: 1,
       backgroundColor: colors.background,
@@ -302,6 +376,15 @@ function makeStyles(colors: ThemeColors) {
     ownerSecondaryBtnText: {
       color: colors.textMuted,
       fontSize: FONTS.sizes.sm,
+    },
+    restoreMsgRow: {
+      paddingHorizontal: SPACING.lg,
+      paddingBottom: SPACING.md,
+    },
+    restoreMsgText: {
+      color: colors.textMuted,
+      fontSize: FONTS.sizes.sm,
+      fontStyle: 'italic',
     },
     version: {
       textAlign: 'center',
