@@ -8,8 +8,6 @@
     "scheme": "would-you-rather",
     "userInterfaceStyle": "dark",
     "splash": {
-      "image": "./assets/images/splash.png",
-      "resizeMode": "contain",
       "backgroundColor": "#0F0F1A"
     },
     "ios": {
