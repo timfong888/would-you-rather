@@ -144,8 +144,9 @@ export default function UnlockScreen() {
   // What the all-categories unlock opens in this category: everything still locked for this player.
   const remainingLocked = category ? questions.filter((_, i) => isQuestionLocked(category, i, access)).length : 0;
   const trancheStart = nextTranche ? nextTranche.first - 1 : freeCount;
-  // Tranche-2 products don't exist in App Store Connect yet; gate the buy button to tranche 1 only until they're created.
-  const sellable = nextTranche === undefined || (!!category && isTrancheSellable(category) && nextTranche.k === 1);
+  // Tranche-2 products don't exist in App Store Connect yet; gate the store buy button to tranche 1 only.
+  // Web free unlock bypasses the store, so it can open any sellable tranche.
+  const sellable = nextTranche === undefined || (!!category && isTrancheSellable(category) && (WEB_FREE_UI || nextTranche.k === 1));
   const nothingToSell = category ? !hasLockedRemaining(category, access) : isUnlocked(id as CategoryId);
   const purchasedStartRef = useRef(trancheStart);
   const purchasedSizeRef = useRef(nextSize);
