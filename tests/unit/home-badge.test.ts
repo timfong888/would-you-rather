@@ -67,18 +67,15 @@ test('#436 premium_all (tranche-1 Set) shows the same badge as a per-category pu
 });
 
 test('#436 home badge text and category badge text agree for every access state', () => {
-  // Both screens must call homeBadgeSummary so they cannot disagree.
+  // Both screens drive their text from homeBadgeSummary, so they cannot disagree.
+  // For partial unlock, the shared text must carry the remaining-count — not just "UNLOCKED".
+  const partial = homeBadgeSummary(new Set<number>([1]), td); // tranche-1 open, tranche-2 locked
+  assert.equal(partial.kind, 'unlocked');
+  assert.match(partial.text, /more to unlock/i,
+    'partial unlock text must include remaining-count so home badge and banner agree');
+  // Category screen must use badgeSummary.text for the banner (not an independent derivation).
   const src = readFileSync('app/categories/[id].tsx', 'utf8');
-  assert.match(src, /homeBadgeSummary/, 'category screen must import homeBadgeSummary');
-  // The helper must be pure: same args always return same result.
-  for (const access of [false as const, new Set([1]), new Set([1, 2]), true as const]) {
-    for (const category of [hl, td]) {
-      const h = homeBadgeSummary(access, category);
-      const c = homeBadgeSummary(access, category);
-      assert.equal(h.text, c.text, `${category.id} access=${JSON.stringify([...((access instanceof Set) ? access : [access])])}`);
-      assert.equal(h.kind, c.kind);
-    }
-  }
+  assert.match(src, /badgeSummary\.text/, 'category banner must use badgeSummary.text, not derive it independently');
 });
 
 // ---- Source check: home screen uses homeBadgeSummary, not the fixed getFreeQuestionCount pill ----

@@ -79,7 +79,7 @@ export default function CategoryScreen() {
   const badgeSummary = homeBadgeSummary(access, category);
   const bannerText = badgeSummary.kind === 'locked'
     ? COPY.lockedBanner(freeCount, stillLocked)
-    : COPY.partialUnlockBanner(stillLocked);
+    : badgeSummary.text;
   const total = questions.length;
 
   const answeredCount = questions.filter((q) => answered[q.id] !== undefined).length;

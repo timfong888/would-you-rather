@@ -3,7 +3,7 @@
  * Both screens call these so they can never disagree.
  */
 import type { Access, CategoryDef } from '../constants/questions';
-import { getFreeQuestionCount, getNextTranche } from '../constants/questions';
+import { getFreeQuestionCount, getNextTranche, getCategoryQuestions, isQuestionLocked } from '../constants/questions';
 import { COPY } from '../constants/copy';
 
 /** Coarse access state for a single category, used to drive badge copy and style. */
@@ -31,7 +31,10 @@ export function homeBadgeSummary(access: Access, category: CategoryDef): HomeBad
   if (access === true || getNextTranche(category, access) === undefined) {
     return { kind: 'fullyUnlocked', text: COPY.unlockedPill };
   }
-  return { kind: 'unlocked', text: COPY.unlockedPill };
+  // Partial unlock: compute remaining locked count so both screens show the same text.
+  const questions = getCategoryQuestions(category.id);
+  const stillLocked = questions.filter((_, i) => isQuestionLocked(category, i, access)).length;
+  return { kind: 'unlocked', text: COPY.partialUnlockBanner(stillLocked) };
 }
 
 /**
