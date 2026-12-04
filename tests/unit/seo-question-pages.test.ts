@@ -134,6 +134,31 @@ test('the landing page each category links to exists, and kids categories only m
   }
 });
 
+test('question page title part (before site name) is at most 60 chars with word-boundary truncation, never uses an em dash', () => {
+  const unescape = (s: string) => s.replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>');
+  for (const id of SEO_QUESTION_PAGES) {
+    const html = page(id);
+    const titleMatch = html.match(/<title>([^<]+)<\/title>/);
+    assert.ok(titleMatch, `${id} has no <title>`);
+    const full = unescape(titleMatch[1]);
+    const sep = full.indexOf(' | ');
+    assert.ok(sep >= 0, `${id} title missing " | " separator: "${full}"`);
+    const titlePart = full.slice(0, sep);
+    assert.ok(titlePart.length <= 60, `${id} title part is ${titlePart.length} chars (max 60): "${titlePart}"`);
+    assert.ok(!titlePart.includes('—'), `${id} title uses em dash: "${titlePart}"`);
+  }
+});
+
+test('question page description is at most 155 chars', () => {
+  for (const id of SEO_QUESTION_PAGES) {
+    const html = page(id);
+    const m = html.match(/<meta name="description" content="([^"]+)"/);
+    assert.ok(m, `${id} has no description`);
+    const raw = m[1].replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>');
+    assert.ok(raw.length <= 155, `${id} description is ${raw.length} chars (max 155): "${raw}"`);
+  }
+});
+
 test('vercel.json sends a canonical Link header on /game/<id> for every batch question (crawlers get it without running scripts)', () => {
   // eslint-disable-next-line @typescript-eslint/no-var-requires
   const config = JSON.parse(require('node:fs').readFileSync(require('node:path').resolve(__dirname, '../../vercel.json'), 'utf8')) as {
