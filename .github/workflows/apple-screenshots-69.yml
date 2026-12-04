@@ -3,7 +3,10 @@ name: Apple Screenshots 6.9" upload
 # Uploads the 6 composed PNGs from store/ios/screenshots/iphone-6.9/ to the
 # APP_IPHONE_69 (1320×2868) screenshot set via App Store Connect API.
 # DRY RUN by default: validates PNG dimensions and prints file list; no API calls.
-# Set apply=true only when Tim has approved the screenshots for submission.
+# Set apply=true to capture fresh screenshots and upload them immediately. The
+# images uploaded are whatever the simulator renders during this run — there is no
+# separate approval step between capture and upload. Approve the run, not a
+# pre-reviewed set of images on main.
 # NEVER calls reviewSubmissions or any publish path.
 on:
   workflow_dispatch:
