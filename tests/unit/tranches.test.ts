@@ -15,11 +15,9 @@ import {
 } from '../../constants/questions';
 import { ENTITLEMENT_ALL } from '../../lib/catalog';
 import { openTranchesFor } from '../../lib/access';
-import type { AccessState } from '../../lib/access';
+import { adultCategories as adult, baseState as base } from './fixtures';
 
-const adult = CATEGORIES.filter((c) => c.audience === 'adult');
 const FORTY = ['moral-compass', 'social-blunders', 'career-climber', 'tech-dystopia'];
-const base: AccessState = { ownerAccess: false, entitlements: new Set(), testUnlocks: new Set(), testUnlockEnabled: false };
 
 test('the plan table: nine grown-up categories, 5 free, tranche rule (#238) governs the paid parts', () => {
   assert.equal(adult.length, 9);

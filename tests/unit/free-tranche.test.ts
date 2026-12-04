@@ -10,14 +10,7 @@ import {
   isTrancheStart,
   trancheSize,
 } from '../../constants/questions';
-
-const adult = CATEGORIES.filter((c) => c.audience === 'adult');
-const td = adult.find((c) => c.id === 'tech-dystopia')!;
-const hl = adult.find((c) => c.id === 'high-life')!;
-
-/** Source without comments, so only strings and code are checked. */
-const code = (path: string) =>
-  readFileSync(path, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/.*$/gm, '$1');
+import { adultCategories as adult, TD as td, HL as hl, webState, sourceCode as code } from './fixtures';
 
 test('tranche copy is derived from the counts', () => {
   assert.equal(COPY.lockedBanner(5, 35), '✓ 5 free dilemmas · 👑 35 more to unlock');
@@ -73,7 +66,6 @@ test('the complete-screen step happens at question 6; multi-tranche categories a
 
 // ---- web free unlock: one tap, one tranche (Tim, 2026-11-25) and the other F2 fixes ----
 import { holdsAnyTranche, openTranchesFor } from '../../lib/access';
-import type { AccessState } from '../../lib/access';
 import {
   PUBLIC_QUESTION_COUNTS,
   getCategoryQuestions,
@@ -82,13 +74,6 @@ import {
   isQuestionLocked,
   isQuestionPublic,
 } from '../../constants/questions';
-
-const webState = (grants: string[], enabled = true): AccessState => ({
-  ownerAccess: false,
-  entitlements: new Set(),
-  testUnlocks: new Set(grants),
-  testUnlockEnabled: enabled,
-});
 
 test('web free unlock: cat_<id>_1 opens tranche 1 only; cat_<id>_2 opens tranche 2 only', () => {
   const none = openTranchesFor(webState([]), td) as Set<number>;

@@ -1,10 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { canPlayCategory, openTranchesFor, paywallEntry, paywallLateUnlock, questionGate, restoreOpensTranche } from '../../lib/access';
-import type { AccessState } from '../../lib/access';
-import { CATEGORIES } from '../../constants/questions';
-
-const base: AccessState = { ownerAccess: false, entitlements: new Set(), testUnlocks: new Set(), testUnlockEnabled: false };
+import { baseState as base, cat } from './fixtures';
 
 test('locked with no entitlement', () => {
   assert.equal(canPlayCategory(base, 'high-life'), false);
@@ -77,8 +74,6 @@ test('paywallEntry: decides only after load and nav; entitled visitors go to the
 });
 
 // ---- Tranche rule (#238): iOS path and web path both fail on D22 ----
-
-const cat = (id: string) => CATEGORIES.find((c) => c.id === id)!;
 
 test('iOS path (#238): premium_all opens tranche 1 only — fails on D22 which opens everything', () => {
   const withPack = { ...base, entitlements: new Set(['premium_all']) };

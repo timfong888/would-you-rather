@@ -12,12 +12,7 @@ import assert from 'node:assert/strict';
 import { CATEGORIES, getFreeQuestionCount, getTranches } from '../../constants/questions';
 import { COPY } from '../../constants/copy';
 import { homeBadgeSummary, openUnlockRoute } from '../../lib/categoryAccess';
-
-const base = { ownerAccess: false, entitlements: new Set<string>(), testUnlocks: new Set<string>(), testUnlockEnabled: false };
-
-const cat = (id: string) => CATEGORIES.find((c) => c.id === id)!;
-const hl  = cat('high-life');     // 20q — single tranche
-const td  = cat('tech-dystopia'); // 40q — two tranches
+import { baseState as base, cat, TD as td, HL as hl } from './fixtures';
 
 // ---- Issue #436: home badge reflects access state ----
 
