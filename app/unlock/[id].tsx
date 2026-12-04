@@ -257,8 +257,9 @@ export default function UnlockScreen() {
   const handleFreeUnlock = (kind: 'category' | 'all') => {
     if (!WEB_FREE_UI || paymentState !== 'idle') return;
     purchasedStartRef.current = trancheStart;
-    purchasedSizeRef.current = kind === 'all' ? remainingLocked : nextSize;
-    purchasedAllRef.current = kind === 'all';
+    // Pack opens tranche 1 only (6-20), not "everything". Use nextSize for both paths.
+    purchasedSizeRef.current = nextSize;
+    purchasedAllRef.current = false;
     setPurchaseError(null);
     setRestoreMsg(null);
     track('paywall_cta_clicked', {
@@ -275,8 +276,9 @@ export default function UnlockScreen() {
   const handleBuy = async (kind: 'category' | 'all') => {
     if (paymentState !== 'idle') return;
     purchasedStartRef.current = trancheStart;
-    purchasedSizeRef.current = kind === 'all' ? remainingLocked : nextSize;
-    purchasedAllRef.current = kind === 'all';
+    // Pack opens tranche 1 only (6-20), not "everything". Use nextSize for both paths.
+    purchasedSizeRef.current = nextSize;
+    purchasedAllRef.current = false;
     setPurchaseError(null);
     setRestoreMsg(null);
     track('paywall_cta_clicked', {

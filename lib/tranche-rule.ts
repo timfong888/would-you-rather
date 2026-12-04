@@ -64,11 +64,14 @@ export function trancheProductId(categorySlug: string, k: number): string {
 
 /**
  * RevenueCat entitlement id for a tranche.
- * Tranche 1: cat_<slug>  (hyphens preserved — must match catalog.ts)
+ * Tranche 1: cat_<slug>_1  (hyphens preserved — must match catalog.ts)
  * Tranche k>1: cat_<slug>_k
+ *
+ * Note: cat_<slug> (no suffix) is the LEGACY D22 entitlement. It still grants all tranches in
+ * access.ts for backward compat, but new purchases grant cat_<slug>_1 so tranche 2 can be sold.
  */
 export function trancheEntitlementId(categorySlug: string, k: number): string {
-  return k === 1 ? `cat_${categorySlug}` : `cat_${categorySlug}_${k}`;
+  return `cat_${categorySlug}_${k}`;
 }
 
 /**

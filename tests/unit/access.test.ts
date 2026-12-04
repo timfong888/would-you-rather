@@ -105,8 +105,16 @@ test('web path (#238): tranche-2 entitlement opens only tranche 2, not tranche 1
   assert.ok((access as Set<number>).has(2), 'tranche 2 is opened by cat_moral-compass_2');
 });
 
+test('web path (#238): new tranche-1 entitlement opens only tranche 1, not tranche 2', () => {
+  const withT1 = { ...base, entitlements: new Set(['cat_moral-compass_1']) };
+  const access = openTranchesFor(withT1, cat('moral-compass'));
+  assert.ok(access instanceof Set);
+  assert.ok((access as Set<number>).has(1), 'tranche 1 is open');
+  assert.equal((access as Set<number>).has(2), false, 'tranche 2 is NOT opened by cat_moral-compass_1');
+});
+
 test('web path (#238): tranche-1 and tranche-2 entitlements together open both tranches', () => {
-  const withBoth = { ...base, entitlements: new Set(['cat_moral-compass', 'cat_moral-compass_2']) };
+  const withBoth = { ...base, entitlements: new Set(['cat_moral-compass_1', 'cat_moral-compass_2']) };
   const access = openTranchesFor(withBoth, cat('moral-compass'));
   assert.ok(access instanceof Set);
   assert.ok((access as Set<number>).has(1));

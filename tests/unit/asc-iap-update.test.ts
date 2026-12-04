@@ -29,7 +29,7 @@ test('the product text reflects the tranche rule (#238): single-tranche says "al
     assert.match(p.description, /^Unlock questions 21-\d+ of /, p.productId);
   }
   const pack = spec.products.find((x: any) => x.productId === 'wyr_premium_all');
-  assert.match(pack.displayName + pack.description, /grown-up/i);
+  assert.match(pack.description, /questions 6-20/i);
 });
 
 test('plan: changed text updates, equal text is left, missing product is not created here', () => {

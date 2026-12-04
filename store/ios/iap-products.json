@@ -6,7 +6,7 @@
   "familySharable": false,
   "reviewNote": "Purchase from the paywall that appears after the free questions in a category. \"Or unlock every category\" buys the pack. Restore Purchases is on the same screen.",
   "products": [
-    { "productId": "wyr_premium_all", "referenceName": "All Categories", "displayName": "All Grown-up Categories", "description": "All grown-up categories, plus future ones", "priceUsd": "4.99" },
+    { "productId": "wyr_premium_all", "referenceName": "All Categories Pack", "displayName": "All Categories Pack", "description": "Questions 6-20 of every category", "priceUsd": "4.99" },
     { "productId": "wyr_unlock_high_life", "referenceName": "Unlock The High Life", "displayName": "The High Life", "description": "Unlock all of The High Life", "priceUsd": "1.99" },
     { "productId": "wyr_unlock_moral_compass", "referenceName": "Unlock Moral Compass", "displayName": "Moral Compass", "description": "Unlock questions 6-20 of Moral Compass", "priceUsd": "1.99" },
     { "productId": "wyr_unlock_social_blunders", "referenceName": "Unlock Social Blunders", "displayName": "Social Blunders", "description": "Unlock questions 6-20 of Social Blunders", "priceUsd": "1.99" },

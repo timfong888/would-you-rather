@@ -27,9 +27,11 @@ export function canPlayCategory(state: AccessState, id: string): boolean {
 /**
  * What the player may open in a category.
  * premium_all opens tranche 1 of every category, adult and kids alike (Tim, 2026-12-03, #238).
- * cat_<id> (tranche-1 entitlement) opens ALL tranches — it was sold under D22 as "all questions
+ * cat_<id> (legacy D22 entitlement, no suffix) opens ALL tranches — it was sold as "all questions
  * after the free 5" and existing buyers must not lose access (backward compat, #238).
- * Per-tranche entitlements above tranche 1 (cat_<id>_2, etc.) open only their specific tranche.
+ * bare category.id in testUnlocks also opens ALL tranches (D22 web free unlock backward compat).
+ * cat_<id>_1 (new tranche-1 entitlement) opens only tranche 1 so tranche 2 can be sold separately.
+ * cat_<id>_k (k > 1) opens only tranche k.
  * Owner access opens everything.
  */
 export function openTranchesFor(state: AccessState, category: CategoryDef): Access {
@@ -40,15 +42,14 @@ export function openTranchesFor(state: AccessState, category: CategoryDef): Acce
     state.entitlements.has(ENTITLEMENT_ALL) ||
     (state.testUnlockEnabled && state.testUnlocks.has(ENTITLEMENT_ALL));
 
-  // cat_<id> was sold under D22 as opening all questions after the free 5.
-  // Honor that promise: owning tranche 1 (or the bare legacy web-unlock id) grants all tranches.
-  const t1EntId = trancheEntitlementId(category.id, 1);
-  const hasT1Ent = state.entitlements.has(t1EntId);
-  const hasT1ViaTest =
+  // Legacy D22 backward compat: cat_<id> (no suffix) was sold as opening all questions after 5.
+  const legacyEntId = `cat_${category.id}`;
+  const hasLegacyEnt = state.entitlements.has(legacyEntId);
+  // Bare category id or cat_<id> in testUnlocks are also the D22 web-free-unlock path.
+  const hasLegacyViaTest =
     state.testUnlockEnabled &&
-    (state.testUnlocks.has(t1EntId) || state.testUnlocks.has(category.id));
-
-  if (hasT1Ent || hasT1ViaTest) {
+    (state.testUnlocks.has(category.id) || state.testUnlocks.has(legacyEntId));
+  if (hasLegacyEnt || hasLegacyViaTest) {
     for (const t of getTranches(category)) owned.add(t.k);
     return owned;
   }
@@ -66,20 +67,23 @@ export function openTranchesFor(state: AccessState, category: CategoryDef): Acce
   return owned;
 }
 
-/** True when the entitlements include `premium_all` or this category's own entitlement (used to word a restore). */
+/** True when the entitlements include `premium_all`, the new tranche-1 entitlement, or the legacy D22 entitlement. */
 export function holdsAnyTranche(entitlements: Iterable<string>, categoryId: string): boolean {
   const key = entitlementForCategory(categoryId);
-  for (const e of entitlements) if (e === ENTITLEMENT_ALL || e === key) return true;
+  const legacyKey = `cat_${categoryId}`;
+  for (const e of entitlements) if (e === ENTITLEMENT_ALL || e === key || e === legacyKey) return true;
   return false;
 }
 
 /**
  * A restore counts as success when the restored entitlements open what the paywall offered:
- * premium_all for tranche 1 of any category (Tim, 2026-12-03, #238), or the category's tranche-specific entitlement.
+ * premium_all for tranche 1 of any category (Tim, 2026-12-03, #238), or the category's
+ * tranche-specific entitlement (new cat_<id>_k) or the legacy D22 entitlement (cat_<id>).
  */
 export function restoreOpensTranche(entitlements: Iterable<string>, category: CategoryDef, k = 1): boolean {
   const list = [...entitlements];
   if (k === 1 && list.includes(ENTITLEMENT_ALL)) return true;
+  if (list.includes(`cat_${category.id}`)) return true; // legacy D22 opens all tranches
   return list.includes(trancheEntitlementId(category.id, k));
 }
 

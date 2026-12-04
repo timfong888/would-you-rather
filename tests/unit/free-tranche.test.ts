@@ -256,7 +256,9 @@ test('every app file that carries the FREE FOR NOW marker tests the env flag inl
 
 test('the all-categories unlock reports what it opens, not one tranche', () => {
   const src = code('app/unlock/[id].tsx');
-  assert.match(src, /purchasedSizeRef\.current = kind === 'all' \? remainingLocked : nextSize;/);
+  // Pack (#238) opens tranche 1 only (6-20), not all remaining questions.
+  // Both buy and free-unlock paths must use nextSize, never remainingLocked for the pack.
+  assert.doesNotMatch(src, /purchasedSizeRef\.current = kind === 'all' \? remainingLocked/);
   assert.equal((src.match(/purchasedSizeRef\.current = /g) ?? []).length, 4);
   assert.match(src, /^        purchasedSizeRef\.current = nextSize;$/m); // restore branch, indented with its block
 });
@@ -294,7 +296,9 @@ test('owner-code redemption sets the start question and says everything is unloc
   assert.match(owner, /purchasedAllRef\.current = true;/);
   assert.equal(COPY.everythingUnlocked, 'Everything is unlocked.');
   assert.match(src, /purchasedAllRef\.current \? COPY\.everythingUnlocked : COPY\.unlockedBody\(purchasedSizeRef\.current\)/);
-  assert.match(src, /purchasedAllRef\.current = kind === 'all';/);
+  // Pack does NOT set purchasedAllRef = true; only owner code does (pack opens tranche 1 only).
+  assert.doesNotMatch(src, /purchasedAllRef\.current = kind === 'all';/);
+  assert.match(src, /purchasedAllRef\.current = false;/);
 });
 
 test('the access.ts comment matches the behaviour (#238 tranche rule)', () => {

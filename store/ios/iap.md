@@ -12,7 +12,7 @@ All products are **Non-Consumable**, USD $1.99 (pack: $4.99). Localization: Engl
 
 | # | Product ID | Display name | Description | Price |
 |---|---|---|---|---|
-| 1 | `wyr_premium_all` | All Grown-up Categories | Opens questions 6-20 of every category, plus future ones | $4.99 |
+| 1 | `wyr_premium_all` | All Categories Pack | Questions 6-20 of every category | $4.99 |
 | 2 | `wyr_unlock_high_life` | The High Life | Unlock all of The High Life | $1.99 |
 | 3 | `wyr_unlock_time_traveler` | Time Traveler | Unlock all of Time Traveler | $1.99 |
 | 4 | `wyr_unlock_wildest_dreams` | Wildest Dreams | Unlock all of Wildest Dreams | $1.99 |

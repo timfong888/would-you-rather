@@ -118,9 +118,9 @@ test('trancheProductId: tranche 2 → wyr_unlock_<slug>_2', () => {
   assert.equal(trancheProductId('giggle-factory', 2), 'wyr_unlock_giggle_factory_2');
 });
 
-test('trancheEntitlementId: tranche 1 → cat_<slug> (hyphens preserved)', () => {
-  assert.equal(trancheEntitlementId('tech-dystopia', 1), 'cat_tech-dystopia');
-  assert.equal(trancheEntitlementId('high-life', 1), 'cat_high-life');
+test('trancheEntitlementId: tranche 1 → cat_<slug>_1 (hyphens preserved, _1 suffix separates from legacy)', () => {
+  assert.equal(trancheEntitlementId('tech-dystopia', 1), 'cat_tech-dystopia_1');
+  assert.equal(trancheEntitlementId('high-life', 1), 'cat_high-life_1');
 });
 
 test('trancheEntitlementId: tranche 2 → cat_<slug>_2', () => {

@@ -55,12 +55,14 @@ export function paidCategories(categories: CategoryDef[] = CATEGORIES): Category
 
 /**
  * A category is "entitled" when the entitlement set contains premium_all (tranche 1 of every
- * category) or the category's own tranche-1 entitlement. Used for binary category-level access
- * checks (can the player enter this category at all?); per-question access uses openTranchesFor.
+ * category), the new tranche-1 entitlement (cat_<id>_1), or the legacy D22 entitlement (cat_<id>).
+ * Used for binary category-level access checks (can the player enter this category at all?);
+ * per-question access uses openTranchesFor.
  */
 export function isCategoryEntitled(active: ReadonlySet<string> | readonly string[], id: CategoryId | string): boolean {
   const set = active instanceof Set ? active : new Set(active as readonly string[]);
-  return set.has(ENTITLEMENT_ALL) || set.has(entitlementForCategory(id));
+  const legacyEntId = `cat_${id}`;
+  return set.has(ENTITLEMENT_ALL) || set.has(entitlementForCategory(id)) || set.has(legacyEntId);
 }
 
 export interface CatalogProduct {
@@ -96,8 +98,8 @@ export function buildCatalog(categories: CategoryDef[] = CATEGORIES): CatalogPro
     {
       productId: PRODUCT_ALL,
       entitlementId: ENTITLEMENT_ALL,
-      title: 'All Grown-up Categories',
-      description: 'All grown-up categories, plus future ones',
+      title: 'All Categories Pack',
+      description: 'Questions 6-20 of every category',
       priceMicros: PRICE_ALL_MICROS,
       categoryId: null,
       tranche: 0,

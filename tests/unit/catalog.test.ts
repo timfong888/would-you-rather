@@ -37,9 +37,9 @@ test('30 products: pack, 16 tranche-1 categories, 13 tranche-2 categories (#238)
   assert.equal(catalog.length, 30, 'pack + 16 tranche-1 + 13 tranche-2');
   assert.equal(t1.length, 16, '16 tranche-1 category products');
   assert.equal(t2.length, 13, '13 tranche-2 category products');
-  // tranche-1 ids are unchanged (backward-compatible)
+  // tranche-1 product ids are unchanged (backward-compatible); entitlement ids gain _1 suffix
   assert.equal(productForCategory('high-life'), 'wyr_unlock_high_life');
-  assert.equal(entitlementForCategory('high-life'), 'cat_high-life');
+  assert.equal(entitlementForCategory('high-life'), 'cat_high-life_1');
   // tranche-2 ids carry the _2 suffix
   const t2ids = t2.map((p) => p.productId).sort();
   assert.ok(t2ids.every((id) => /_2$/.test(id)), 'tranche-2 ids end with _2');
