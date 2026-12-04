@@ -57,25 +57,55 @@ test('#436 owner access (access === true) shows unlocked', () => {
   assert.notEqual(summary.text, COPY.freePill(getFreeQuestionCount(hl)));
 });
 
-test('#436 premium_all (tranche-1 Set) shows the same badge as a per-category purchase', () => {
-  const premiumAllAccess = new Set([1]);        // openTranchesFor would return this
+test('#436 premium_all (tranche-1 Set) shows the same badge kind as a per-category purchase', () => {
+  // Both openTranchesFor({entitlements:Set(['premium_all']},...) and a per-category purchase
+  // resolve to Set{1} for single-tranche categories like high-life.
+  const premiumAllAccess = new Set([1]);
   const perCatAccess     = new Set([1]);
   const premiumBadge = homeBadgeSummary(premiumAllAccess, hl);
   const perCatBadge  = homeBadgeSummary(perCatAccess,     hl);
-  assert.equal(premiumBadge.text, perCatBadge.text);
   assert.equal(premiumBadge.kind, perCatBadge.kind);
+  assert.equal(premiumBadge.text, perCatBadge.text);
+  // single-tranche: Set{1} means fully unlocked on high-life
+  assert.equal(premiumBadge.kind, 'fullyUnlocked');
 });
 
-test('#436 home badge text and category badge text agree for every access state', () => {
-  // Both screens drive their text from homeBadgeSummary, so they cannot disagree.
-  // For partial unlock, the shared text must carry the remaining-count — not just "UNLOCKED".
+test('#436 partial unlock exposes the open question range in both home pill and category banner', () => {
   const partial = homeBadgeSummary(new Set<number>([1]), td); // tranche-1 open, tranche-2 locked
   assert.equal(partial.kind, 'unlocked');
-  assert.match(partial.text, /more to unlock/i,
-    'partial unlock text must include remaining-count so home badge and banner agree');
-  // Category screen must use badgeSummary.text for the banner (not an independent derivation).
+  assert.ok(partial.openRange !== null, 'openRange must be set for partial unlock');
+  // Home pill must include the range (short form, no lengthy banner copy)
+  assert.match(partial.text, /Q\d+-\d+\s+OPEN/i,
+    'home pill must show the open question range, e.g. "Q6-20 OPEN"');
+  // Category banner must include the range AND the remaining locked count
+  assert.match(partial.bannerText, /Q\d+-\d+\s+OPEN/i,
+    'category banner must include the open range');
+  assert.match(partial.bannerText, /more to unlock/i,
+    'category banner must include remaining locked count');
+});
+
+test('#436 home badge pill and category banner agree on open range for every partial-unlock state', () => {
+  // Both screens call homeBadgeSummary and use different fields; both must reference the same range.
+  for (const cat of [td]) {
+    const partial = homeBadgeSummary(new Set<number>([1]), cat);
+    if (partial.kind !== 'unlocked') continue;
+    assert.ok(partial.openRange, 'openRange must be populated');
+    // Both fields must contain the same range string — they cannot disagree.
+    assert.ok(partial.text.includes(partial.openRange),
+      `home pill "${partial.text}" must contain openRange "${partial.openRange}"`);
+    assert.ok(partial.bannerText.includes(partial.openRange),
+      `category banner "${partial.bannerText}" must contain openRange "${partial.openRange}"`);
+  }
+  // Category screen must use badgeSummary.bannerText for its banner (not independent derivation).
   const src = readFileSync('app/categories/[id].tsx', 'utf8');
-  assert.match(src, /badgeSummary\.text/, 'category banner must use badgeSummary.text, not derive it independently');
+  assert.match(src, /badgeSummary\.bannerText/, 'category banner must use badgeSummary.bannerText');
+});
+
+test('#436 gap state (Set{2}: tranche-2 owned, tranche-1 not) shows tranche-2 range', () => {
+  // A player who bought tranche 2 but not tranche 1 (e.g. refund gap) sees Q21-40 OPEN.
+  const gapAccess = homeBadgeSummary(new Set<number>([2]), td);
+  assert.equal(gapAccess.kind, 'unlocked');
+  assert.match(gapAccess.text, /Q21-40 OPEN/i, 'gap state must show tranche-2 range');
 });
 
 // ---- Source check: home screen uses homeBadgeSummary, not the fixed getFreeQuestionCount pill ----
@@ -96,7 +126,14 @@ test('#438 openUnlockRoute returns the same path as the bottom button for any ca
   }
 });
 
-test('#438 category screen imports openUnlockRoute and uses it on the banner', () => {
+test('#438 category screen: sellable banner is a Pressable with onPress; non-sellable is a plain View', () => {
   const src = readFileSync('app/categories/[id].tsx', 'utf8');
-  assert.match(src, /openUnlockRoute/, 'category screen must use openUnlockRoute');
+  // The sellable path wraps trialBanner in a Pressable with onPress={openUnlock}.
+  assert.match(src, /Pressable[\s\S]*?onPress={openUnlock}[\s\S]*?trialBannerPressable/,
+    'sellable banner must be a Pressable with onPress={openUnlock}');
+  // The inert (non-sellable) path is a plain View — no onPress.
+  // Check both branches exist: Pressable (sellable) and View (inert).
+  assert.match(src, /sellable \? \(/, 'must have sellable ternary branch');
+  assert.match(src, /\) : \(\s*<View style={styles\.trialBanner}/,
+    'non-sellable fallback must be a plain View, not a Pressable');
 });
