@@ -3,7 +3,7 @@
  * contexts/UnlockedContext.tsx feeds it live state, so a purchase that adds an
  * entitlement opens the questions on the next render, without a reload.
  */
-import { ENTITLEMENT_ALL, entitlementForCategory, isCategoryEntitled } from './catalog';
+import { ENTITLEMENT_ALL, entitlementForCategory } from './catalog';
 import { getTranches, type Access, type CategoryDef } from '../constants/questions';
 import { isPremiumAllTranche, trancheEntitlementId } from './tranche-rule';
 
@@ -18,14 +18,32 @@ export interface AccessState {
   testUnlockEnabled: boolean;
 }
 
+/**
+ * The grant sets consulted by both canPlayCategory and openTranchesFor, so the two can never
+ * drift (#238, Sinatra review on PR #427): live entitlements, plus test unlocks when enabled.
+ * A bare category id in either set is not a grant — only ENTITLEMENT_ALL or a tranche
+ * entitlement id (cat_<id>_k) is. The web free unlock writes cat_<id>_k (handleFreeUnlock in
+ * app/unlock/[id].tsx); a bare id can only be left over from before #238 and is ignored.
+ */
+function grantSets(state: AccessState): ReadonlySet<string>[] {
+  const sets: ReadonlySet<string>[] = [state.entitlements];
+  if (state.testUnlockEnabled) sets.push(state.testUnlocks);
+  return sets;
+}
+
+/**
+ * Whether the player may enter a category at all (any tranche, or everything).
+ * True exactly when openTranchesFor(state, category-with-id-`id`) would open at least one
+ * tranche, or everything — owner access, ENTITLEMENT_ALL, or any cat_<id>_k grant. Bare
+ * category ids (pre-#238 free unlocks) are ignored by both functions.
+ */
 export function canPlayCategory(state: AccessState, id: string): boolean {
   if (state.ownerAccess) return true;
-  if (isCategoryEntitled(state.entitlements, id)) return true;
-  if (!state.testUnlockEnabled) return false;
-  if (state.testUnlocks.has(id) || state.testUnlocks.has(ENTITLEMENT_ALL)) return true;
-  // Also accept tranche-specific test unlocks written by handleFreeUnlock (cat_<id>_k).
   const prefix = `cat_${id}_`;
-  for (const e of state.testUnlocks) if (e.startsWith(prefix)) return true;
+  for (const set of grantSets(state)) {
+    if (set.has(ENTITLEMENT_ALL)) return true;
+    for (const e of set) if (e.startsWith(prefix)) return true;
+  }
   return false;
 }
 
@@ -34,24 +52,22 @@ export function canPlayCategory(state: AccessState, id: string): boolean {
  * premium_all opens tranche 1 of every category, adult and kids alike (Tim, 2026-12-03, #238).
  * cat_<id>_1 opens only tranche 1 so tranche 2 can be sold separately.
  * cat_<id>_k (k > 1) opens only tranche k.
- * Owner access opens everything.
+ * Owner access opens everything. Bare category ids (pre-#238 free unlocks) are ignored.
  */
 export function openTranchesFor(state: AccessState, category: CategoryDef): Access {
   if (state.ownerAccess) return true;
 
-  const owned = new Set<number>();
-  const hasPremiumAll =
-    state.entitlements.has(ENTITLEMENT_ALL) ||
-    (state.testUnlockEnabled && state.testUnlocks.has(ENTITLEMENT_ALL));
+  const sets = grantSets(state);
+  const hasPremiumAll = sets.some((s) => s.has(ENTITLEMENT_ALL));
 
+  const owned = new Set<number>();
   for (const t of getTranches(category)) {
     if (hasPremiumAll && isPremiumAllTranche(t.k)) {
       owned.add(t.k);
       continue;
     }
     const entId = trancheEntitlementId(category.id, t.k);
-    if (state.entitlements.has(entId)) owned.add(t.k);
-    if (state.testUnlockEnabled && state.testUnlocks.has(entId)) owned.add(t.k);
+    for (const s of sets) if (s.has(entId)) owned.add(t.k);
   }
 
   return owned;
