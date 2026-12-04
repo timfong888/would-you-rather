@@ -36,7 +36,10 @@ env:
 
 jobs:
   # Authorization gate: filters trigger-specific conditions before the expensive build.
-  # - workflow_dispatch / workflow_call: always pass through.
+  # - workflow_dispatch: always passes through.
+  # - workflow_call: when called as a reusable workflow, github.event_name reflects the
+  #   caller's trigger (e.g. workflow_dispatch), not 'workflow_call', so the caller's
+  #   event_name is matched here directly.
   # - issues.labeled: only the 'capture-screenshots' label proceeds.
   # - issue_comment: only '/capture' comments from users with write access proceed.
   # Downstream jobs (preflight, screenshots) are skipped automatically when gate is skipped.
@@ -47,7 +50,6 @@ jobs:
       contents: read
     if: >
       github.event_name == 'workflow_dispatch' ||
-      github.event_name == 'workflow_call' ||
       (github.event_name == 'issues' && github.event.label.name == 'capture-screenshots') ||
       (github.event_name == 'issue_comment' && startsWith(github.event.comment.body, '/capture'))
     steps:
@@ -286,11 +288,12 @@ jobs:
           retention-days: 7
 
   # Commits the 6 composed PNGs to screenshots/auto and opens/updates a PR to main.
-  # Runs for any trigger from the default branch, plus workflow_call (called by submission workflows).
+  # Runs when the trigger's ref is the default branch. When called as a reusable workflow,
+  # github.ref inherits from the caller, so this naturally restricts publish to main-based runs.
   publish-screenshots:
     name: Publish screenshots to repo
     needs: screenshots
-    if: github.ref == 'refs/heads/main' || github.event_name == 'workflow_call'
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
 
     permissions:
