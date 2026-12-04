@@ -66,3 +66,17 @@ test('the result message is rendered in the PURCHASES section', () => {
   const section = purchasesSection();
   assert.match(section, /\{restoreMsg !== null && \([\s\S]*?<Text style=\{styles\.restoreMsgText\}>\{restoreMsg\}<\/Text>/, 'restoreMsg must be rendered under the button');
 });
+
+test('gates restore with ParentalGate when opened from a kids route', () => {
+  // Required imports
+  assert.match(src, /import \{ isKidsPath \} from '@\/lib\/kidsPaths';/, 'must import isKidsPath to detect kids entry');
+  assert.match(src, /import \{ ParentalGate \} from '@\/components\/ParentalGate';/, 'must import ParentalGate');
+  // kidsEntry derived from the `from` search param using isKidsPath
+  assert.match(src, /kidsEntry[\s\S]*?isKidsPath/, 'must derive kidsEntry using isKidsPath');
+  // ParentalGate rendered conditionally with onPass handler
+  assert.match(src, /<ParentalGate[\s\S]*?onPass=\{/, 'must render ParentalGate with onPass handler');
+  // Handler redirects to gate when entered from kids and gate not yet passed
+  const body = handlerBody();
+  assert.match(body, /kidsEntry && !gatePassed/, 'handler must check kidsEntry before proceeding');
+  assert.match(body, /setShowGate\(true\)/, 'handler must show gate if kidsEntry and gate not yet passed');
+});

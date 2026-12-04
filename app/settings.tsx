@@ -10,7 +10,7 @@ import {
   ActivityIndicator,
   Platform,
 } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useRouter, useLocalSearchParams } from 'expo-router';
 import VersionText from '@/components/VersionText';
 import { useTheme, useThemedStyles } from '@/contexts/ThemeContext';
 import { useUnlocked } from '@/contexts/UnlockedContext';
@@ -21,10 +21,13 @@ import { track } from '@/lib/analytics';
 import { purchases } from '@/lib/purchases';
 import { restoreResultMessage } from '@/lib/settings-restore';
 import { reportError } from '@/lib/errorTracking';
+import { isKidsPath } from '@/lib/kidsPaths';
+import { ParentalGate } from '@/components/ParentalGate';
 
 
 export default function SettingsScreen() {
   const router = useRouter();
+  const { from } = useLocalSearchParams<{ from?: string }>();
   const { isDark, toggleTheme } = useTheme();
   const {
     openTranches,
@@ -35,11 +38,21 @@ export default function SettingsScreen() {
     applyEntitlements,
   } = useUnlocked();
 
+  // Gate restore purchases behind ParentalGate when Settings is opened from a kids route.
+  // The `from` param is set by HeaderActions in _layout.tsx.
+  const kidsEntry = !!from && isKidsPath(from);
+  const [gatePassed, setGatePassed] = useState(!kidsEntry);
+  const [showGate, setShowGate] = useState(false);
+
   const [restoring, setRestoring] = useState(false);
   const [restoreMsg, setRestoreMsg] = useState<string | null>(null);
 
   const handleRestorePurchases = async () => {
     if (restoring) return;
+    if (kidsEntry && !gatePassed) {
+      setShowGate(true);
+      return;
+    }
     setRestoreMsg(null);
     if (!purchasesAvailable) {
       setRestoreMsg('Purchases are not available right now.');
@@ -99,6 +112,15 @@ export default function SettingsScreen() {
   };
 
   return (
+    <View style={styles.screenRoot}>
+    {showGate && (
+      <View style={StyleSheet.absoluteFill}>
+        <ParentalGate
+          onPass={() => { setGatePassed(true); setShowGate(false); }}
+          onCancel={() => setShowGate(false)}
+        />
+      </View>
+    )}
     <ScrollView
       style={styles.container}
       contentContainerStyle={styles.content}
@@ -244,11 +266,15 @@ export default function SettingsScreen() {
 
       <VersionText style={styles.version} />
     </ScrollView>
+    </View>
   );
 }
 
 function makeStyles(colors: ThemeColors) {
   return StyleSheet.create({
+    screenRoot: {
+      flex: 1,
+    },
     container: {
       flex: 1,
       backgroundColor: colors.background,
