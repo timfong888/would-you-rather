@@ -26,7 +26,7 @@ test('IAP product text is the catalog text, so a purchase sheet says what it ope
 
 test('IAP product file passes App Store Connect field limits', () => {
   assert.deepEqual(validateProducts(spec), []);
-  assert.equal(spec.products.length, 17, 'pack + 7 grown-up + 9 kids and teen, one per category (D22, #255)');
+  assert.equal(spec.products.length, 33, 'pack + 16 tranche-1 category products + 16 tranche-2 (#238)');
 });
 
 test('validation catches bad entries', () => {
@@ -46,5 +46,5 @@ test('the workflow defaults to a dry run and needs a typed confirmation to write
   assert.match(wf, /workflow_dispatch:/);
   assert.doesNotMatch(wf, /\n  (push|pull_request|schedule):/);
   assert.match(wf, /default: false/);
-  assert.match(wf, /inputs\.apply && inputs\.confirm != 'CREATE-9-IAPS'/);
+  assert.match(wf, /inputs\.apply && inputs\.confirm != 'CREATE-16-IAPS'/);
 });

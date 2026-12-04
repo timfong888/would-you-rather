@@ -18,15 +18,15 @@ import { isKidsPath } from '../../lib/kidsPaths';
 import { randomPlayCategories } from '../../lib/nextCategory';
 
 const EXPECTED: Record<string, { ages: [number, number]; audience: string; written: number; emoji: string }> = {
-  'tiny-choices': { ages: [3, 5], audience: 'kids', written: 30, emoji: '🐣' },
+  'tiny-choices': { ages: [3, 5], audience: 'kids', written: 35, emoji: '🐣' },
   'make-believe': { ages: [4, 8], audience: 'kids', written: 41, emoji: '🏰' },
   'giggle-factory': { ages: [5, 10], audience: 'kids', written: 55, emoji: '😂' },
-  'road-trip-rally': { ages: [4, 12], audience: 'kids', written: 30, emoji: '🚗' },
+  'road-trip-rally': { ages: [4, 12], audience: 'kids', written: 35, emoji: '🚗' },
   'dinner-table': { ages: [6, 12], audience: 'kids', written: 47, emoji: '🍽️' },
-  'heart-to-heart': { ages: [7, 12], audience: 'kids', written: 30, emoji: '💛' },
-  'future-me': { ages: [11, 17], audience: 'kids', written: 30, emoji: '🚀' },
-  'real-talk': { ages: [13, 17], audience: 'teen', written: 30, emoji: '💬' },
-  'holiday-table': { ages: [4, 12], audience: 'kids', written: 33, emoji: '🎄' },
+  'heart-to-heart': { ages: [7, 12], audience: 'kids', written: 35, emoji: '💛' },
+  'future-me': { ages: [11, 17], audience: 'kids', written: 35, emoji: '🚀' },
+  'real-talk': { ages: [13, 17], audience: 'teen', written: 35, emoji: '💬' },
+  'holiday-table': { ages: [4, 12], audience: 'kids', written: 35, emoji: '🎄' },
 };
 const young = CATEGORIES.filter((c) => c.audience !== 'adult');
 
@@ -42,7 +42,7 @@ test('the 9 categories exist with their ages, audience and emoji, and kids-famil
   assert.equal(QUESTIONS.some((q) => (q.category as string) === 'kids-family'), false);
 });
 
-test('326 written, 45 free, 281 paid; every category has 5 free questions, and the 8 starters are listed first', () => {
+test('353 written, 45 free, 308 paid; every category has 5 free questions, and the 8 starters are listed first', () => {
   let written = 0, free = 0, paid = 0;
   for (const c of young) {
     const qs = getCategoryQuestions(c.id);
@@ -53,15 +53,14 @@ test('326 written, 45 free, 281 paid; every category has 5 free questions, and t
     assert.equal(getLockedQuestionCount(c), qs.length - 5);
     written += qs.length; free += getFreeQuestionCount(c); paid += getLockedQuestionCount(c);
   }
-  assert.deepEqual([written, free, paid], [326, 45, 281]);
+  assert.deepEqual([written, free, paid], [353, 45, 308]);
 });
 
-test('ids: the 223 existing ids are all still there; 73 new kf- and 30 tn- ids are added', () => {
-  for (let n = 1; n <= 296; n++) assert.ok(getQuestionById(`kf-${n}`), `kf-${n}`);
-  for (let n = 1; n <= 30; n++) assert.ok(getQuestionById(`tn-${n}`), `tn-${n}`);
-  assert.equal(getQuestionById('kf-297'), undefined);
-  assert.equal(QUESTIONS.filter((q) => q.id.startsWith('kf-')).length, 296);
-  assert.equal(QUESTIONS.filter((q) => q.id.startsWith('tn-')).length, 30);
+test('ids: kf-1 through kf-318 and tn-1 through tn-35 all exist; no duplicates', () => {
+  for (let n = 1; n <= 318; n++) assert.ok(getQuestionById(`kf-${n}`), `kf-${n}`);
+  for (let n = 1; n <= 35; n++) assert.ok(getQuestionById(`tn-${n}`), `tn-${n}`);
+  assert.equal(QUESTIONS.filter((q) => q.id.startsWith('kf-')).length, 318);
+  assert.equal(QUESTIONS.filter((q) => q.id.startsWith('tn-')).length, 35);
   assert.equal(new Set(QUESTIONS.map((q) => q.id)).size, QUESTIONS.length);
 });
 

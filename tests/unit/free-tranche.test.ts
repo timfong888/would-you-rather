@@ -10,14 +10,7 @@ import {
   isTrancheStart,
   trancheSize,
 } from '../../constants/questions';
-
-const adult = CATEGORIES.filter((c) => c.audience === 'adult');
-const td = adult.find((c) => c.id === 'tech-dystopia')!;
-const hl = adult.find((c) => c.id === 'high-life')!;
-
-/** Source without comments, so only strings and code are checked. */
-const code = (path: string) =>
-  readFileSync(path, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/.*$/gm, '$1');
+import { adultCategories as adult, TD as td, HL as hl, webState, sourceCode as code } from './fixtures';
 
 test('tranche copy is derived from the counts', () => {
   assert.equal(COPY.lockedBanner(5, 35), '✓ 5 free dilemmas · 👑 35 more to unlock');
@@ -40,29 +33,32 @@ test('no screen reads the category tier any more', () => {
   }
 });
 
-test('next tranche: what the paywall and the upsell sell is everything after the free questions (D22, #255)', () => {
-  assert.deepEqual(getNextTranche(td, false), { k: 1, first: 6, last: 40 });
-  assert.equal(trancheSize(getNextTranche(td, false)!), 35);
-  assert.equal(getNextTranche(td, new Set([1])), undefined, 'one purchase opens the lot');
+test('next tranche: tranche rule (#238) — tranche 1 covers 6-20, tranche 2 covers 21-35', () => {
+  assert.deepEqual(getNextTranche(td, false), { k: 1, first: 6, last: 20 }, 'td tranche 1');
+  assert.equal(trancheSize(getNextTranche(td, false)!), 15);
+  assert.deepEqual(getNextTranche(td, new Set([1])), { k: 2, first: 21, last: 35 }, 'td tranche 2 is next (capped at 35)');
+  assert.equal(getNextTranche(td, new Set([1, 2])), undefined, 'all tranches owned');
   assert.equal(getNextTranche(td, true), undefined);
-  assert.equal(getNextTranche(hl, new Set([1])), undefined);
+  assert.deepEqual(getNextTranche(hl, new Set([1])), { k: 2, first: 21, last: 35 }, 'hl has tranche 2 (35q)');
   assert.equal(trancheSize(getNextTranche(hl, false)!), 15);
 });
 
-test('hasLockedRemaining: nothing is left to buy after the category product', () => {
+test('hasLockedRemaining: tranche 1 purchase leaves tranche 2 locked; all tranches owned clears it', () => {
   assert.equal(hasLockedRemaining(td, false), true);
-  assert.equal(hasLockedRemaining(td, new Set([1])), false);
+  assert.equal(hasLockedRemaining(td, new Set([1])), true, 'td tranche 2 still locked after tranche 1');
+  assert.equal(hasLockedRemaining(td, new Set([1, 2])), false, 'both tranches owned');
   assert.equal(hasLockedRemaining(td, true), false);
-  assert.equal(hasLockedRemaining(hl, new Set([1])), false);
+  assert.equal(hasLockedRemaining(hl, new Set([1])), true, 'hl tranche 2 still locked after tranche 1 (hl now has 35q)');
   assert.equal(hasLockedRemaining(hl, false), true);
 });
 
-test('the complete-screen step happens once, at question 6, for every category', () => {
+test('the complete-screen step happens at question 6; multi-tranche categories also step at index 20 (#238)', () => {
   for (const c of adult) {
     assert.equal(isTrancheStart(c, 5), true, c.id);
     assert.equal(isTrancheStart(c, 0), false, c.id);
     assert.equal(isTrancheStart(c, 4), false, c.id);
-    assert.equal(isTrancheStart(c, 20), false, `${c.id} has no part 2`);
+    // multi-tranche (40q): tranche 2 starts at index 20; single-tranche (20q): no second boundary
+    assert.equal(isTrancheStart(c, 20), getTranches(c).length > 1, `${c.id} index 20`);
   }
   const kids = CATEGORIES.find((c) => c.audience === 'kids')!;
   assert.equal(isTrancheStart(kids, 5), true, 'kids use the same step as grown-ups');
@@ -70,7 +66,6 @@ test('the complete-screen step happens once, at question 6, for every category',
 
 // ---- web free unlock: one tap, one tranche (Tim, 2026-11-25) and the other F2 fixes ----
 import { holdsAnyTranche, openTranchesFor } from '../../lib/access';
-import type { AccessState } from '../../lib/access';
 import {
   PUBLIC_QUESTION_COUNTS,
   getCategoryQuestions,
@@ -80,34 +75,40 @@ import {
   isQuestionPublic,
 } from '../../constants/questions';
 
-const webState = (grants: string[], enabled = true): AccessState => ({
-  ownerAccess: false,
-  entitlements: new Set(),
-  testUnlocks: new Set(grants),
-  testUnlockEnabled: enabled,
-});
-
-test('web free unlock: one tap opens the whole category, the same step the $1.99 purchase takes on iPhone', () => {
+test('web free unlock: cat_<id>_1 opens tranche 1 only; cat_<id>_2 opens tranche 2 only', () => {
   const none = openTranchesFor(webState([]), td) as Set<number>;
   assert.deepEqual([...none], []);
-  const tap = openTranchesFor(webState(['cat_tech-dystopia']), td);
-  assert.equal(isQuestionLocked(td, 39, tap), false, 'the last question is open after one tap');
-  assert.equal(hasLockedRemaining(td, tap), false);
+  const tapT1 = openTranchesFor(webState(['cat_tech-dystopia_1']), td);
+  assert.ok(tapT1 instanceof Set);
+  assert.ok((tapT1 as Set<number>).has(1), 'tranche 1 open');
+  assert.equal((tapT1 as Set<number>).has(2), false, 'tranche 2 not opened by cat_tech-dystopia_1');
+  const tapT2 = openTranchesFor(webState(['cat_tech-dystopia_2']), td);
+  assert.ok((tapT2 as Set<number>).has(2), 'tranche 2 open');
+  assert.equal((tapT2 as Set<number>).has(1), false, 'tranche 1 not opened by cat_tech-dystopia_2');
 });
 
-test('web free unlock: a 20-question category needs one tap; the old category-id unlock opens the category; the all-pack opens everything', () => {
-  const hlAfterOne = openTranchesFor(webState(['cat_high-life']), hl) as Set<number>;
-  assert.equal(hasLockedRemaining(hl, hlAfterOne), false);
-  assert.equal(hasLockedRemaining(td, openTranchesFor(webState(['tech-dystopia']), td)), false, 'the earlier web free unlock opens the category');
-  assert.equal(openTranchesFor(webState(['premium_all']), td), true);
-  assert.deepEqual([...(openTranchesFor(webState(['cat_tech-dystopia'], false), td) as Set<number>)], [], 'ignored when the free unlock is off');
+test('web free unlock: cat_<id>_1 opens tranche 1 only; hl has 2 tranches (35q) so t2 stays locked; bare-id grants no tranches; premium_all returns Set({1})', () => {
+  const hlAfterT1 = openTranchesFor(webState(['cat_high-life_1']), hl) as Set<number>;
+  assert.equal(hasLockedRemaining(hl, hlAfterT1), true, 'hl has 2 tranches (35q); cat_high-life_1 leaves t2 locked');
+  // Both tranches open everything in hl
+  const hlBoth = openTranchesFor(webState(['cat_high-life_1', 'cat_high-life_2']), hl) as Set<number>;
+  assert.equal(hasLockedRemaining(hl, hlBoth), false, 'both tranches open all of hl');
+  // bare id in testUnlocks grants no tranches
+  const bareOpen = openTranchesFor(webState(['tech-dystopia']), td);
+  assert.ok(bareOpen instanceof Set, 'returns Set');
+  assert.deepEqual([...(bareOpen as Set<number>)], [], 'bare id test unlock grants no tranches');
+  // premium_all returns Set({1}) for multi-tranche categories — not true
+  const packOpen = openTranchesFor(webState(['premium_all']), td);
+  assert.ok(packOpen instanceof Set, 'premium_all returns Set not true (#238)');
+  assert.ok((packOpen as Set<number>).has(1), 'premium_all opens tranche 1');
+  assert.deepEqual([...(openTranchesFor(webState(['cat_tech-dystopia_1'], false), td) as Set<number>)], [], 'ignored when the free unlock is off');
 });
 
 test('restore wording counts the category entitlement or premium_all', () => {
-  assert.equal(holdsAnyTranche(['cat_tech-dystopia'], 'tech-dystopia'), true);
+  assert.equal(holdsAnyTranche(['cat_tech-dystopia_1'], 'tech-dystopia'), true);
   assert.equal(holdsAnyTranche(['premium_all'], 'tech-dystopia'), true);
-  assert.equal(holdsAnyTranche(['cat_tech-dystopia_2'], 'tech-dystopia'), false, 'there is no part 2 product any more');
-  assert.equal(holdsAnyTranche(['cat_high-life'], 'tech-dystopia'), false);
+  assert.equal(holdsAnyTranche(['cat_tech-dystopia_2'], 'tech-dystopia'), false, 'tranche-2 entitlement does not match tranche-1 check');
+  assert.equal(holdsAnyTranche(['cat_high-life_1'], 'tech-dystopia'), false, 'different category');
   assert.equal(holdsAnyTranche(['cat_tech-dystopia-x'], 'tech-dystopia'), false);
   assert.equal(holdsAnyTranche([], 'tech-dystopia'), false);
 });
@@ -138,7 +139,7 @@ test('the public (SEO) set is pinned per category and does not move with tier or
 test('the home count is the grown-up questions, matching its 9 categories', () => {
   const src = code('app/index.tsx');
   assert.match(src, /TOTAL_QUESTIONS = GROWNUP_CATEGORIES\.reduce/);
-  assert.equal(adult.reduce((sum, c) => sum + getCategoryQuestions(c.id).length, 0), 260);
+  assert.equal(adult.reduce((sum, c) => sum + getCategoryQuestions(c.id).length, 0), 335);
 });
 
 // ── Sinatra findings on #242 ────────────────────────────────────────────────
@@ -158,7 +159,7 @@ test('settings lists a category when any tranche is owned, including web per-tra
 test('only the last open question before the paid part goes to the complete screen', () => {
   const none = new Set<number>();
   assert.equal(endsOpenSet(td, 4, none), true); // Q5 -> Q6 locked
-  assert.equal(endsOpenSet(td, 19, new Set([1])), false); // owned: Q20 -> Q21 is open too
+  assert.equal(endsOpenSet(td, 19, new Set([1])), true); // tranche 1 owned: Q20 -> Q21 is locked (tranche 2 paywall)
   assert.equal(endsOpenSet(td, 19, none), false); // share recipient on locked Q20: Q21 is not the start of the paid part
   assert.equal(endsOpenSet(td, 5, none), false); // locked current question
   const game = code('app/game/[id].tsx');
@@ -179,16 +180,16 @@ import { readdirSync, statSync } from 'node:fs';
 
 test('restore succeeds only when the restored entitlements open the category the paywall offers', () => {
   const T = td;
-  assert.equal(restoreOpensTranche(['cat_tech-dystopia'], T, 1), true);
-  assert.equal(restoreOpensTranche(['cat_tech-dystopia_2'], T, 1), false, 'a leftover part-2 id opens nothing');
+  assert.equal(restoreOpensTranche(['cat_tech-dystopia_1'], T, 1), true);
+  assert.equal(restoreOpensTranche(['cat_tech-dystopia_2'], T, 1), false, 'part-2 id does not restore tranche 1');
   assert.equal(restoreOpensTranche(['premium_all'], T, 1), true);
-  assert.equal(restoreOpensTranche(['cat_high-life'], T, 1), false); // another category
+  assert.equal(restoreOpensTranche(['cat_high-life_1'], T, 1), false); // another category
   assert.equal(restoreOpensTranche([], T, 1), false);
   assert.equal(restoreOpensTranche(['cat_tech-dystopia-x'], T, 1), false);
-  // kids keep the all-or-nothing rule
+  // kids: premium_all now opens their tranche 1 (#238)
   const kid = CATEGORIES.find((c) => c.audience !== 'adult')!;
-  assert.equal(restoreOpensTranche([`cat_${kid.id}`], kid, 1), true);
-  assert.equal(restoreOpensTranche(['premium_all'], kid, 1), false);
+  assert.equal(restoreOpensTranche([`cat_${kid.id}_1`], kid, 1), true);
+  assert.equal(restoreOpensTranche(['premium_all'], kid, 1), true, 'premium_all opens kids tranche 1 (#238)');
   assert.equal(restoreOpensTranche([], kid, 1), false);
   const src = code('app/unlock/[id].tsx');
   assert.match(src, /restoreOpensTranche\(active, category, nextTranche\?\.k \?\? 1\)/);
@@ -196,17 +197,20 @@ test('restore succeeds only when the restored entitlements open the category the
   assert.equal(COPY.restoredNotIncluded, 'Your purchases were restored, but they do not include this upgrade.');
 });
 
-test('a legacy web unlock key equal to the category id opens the whole category', () => {
+test('bare category id in testUnlocks grants no tranches; cat_<id>_1 test unlock opens tranche 1', () => {
   const state = { ownerAccess: false, entitlements: new Set<string>(), testUnlocks: new Set([td.id]), testUnlockEnabled: true };
   const open = openTranchesFor(state, td);
   assert.ok(open instanceof Set);
-  assert.equal(isQuestionLocked(td, 10, open), false);
-  assert.equal(isQuestionLocked(td, 20, open), false); // Q21 is open too
-  assert.equal(isQuestionLocked(td, 39, open), false);
+  assert.equal((open as Set<number>).size, 0, 'bare id test unlock grants no tranches');
   const off = openTranchesFor({ ...state, testUnlockEnabled: false }, td);
   assert.equal((off as Set<number>).size, 0);
+  const t1state = { ...state, testUnlocks: new Set([`cat_${td.id}_1`]) };
+  const t1open = openTranchesFor(t1state, td);
+  assert.ok((t1open as Set<number>).has(1), 'cat_<id>_1 test unlock opens tranche 1');
+  assert.equal((t1open as Set<number>).has(2), false, 'cat_<id>_1 test unlock does not open tranche 2');
   const all = openTranchesFor({ ...state, testUnlocks: new Set(['premium_all']) }, td);
-  assert.equal(all, true);
+  assert.ok(all instanceof Set, 'premium_all returns Set not true (#238)');
+  assert.ok((all as Set<number>).has(1), 'premium_all opens tranche 1');
 });
 
 test('the success overlay names the tranche that opened, not the whole category', () => {
@@ -242,7 +246,9 @@ test('every app file that carries the FREE FOR NOW marker tests the env flag inl
 
 test('the all-categories unlock reports what it opens, not one tranche', () => {
   const src = code('app/unlock/[id].tsx');
-  assert.match(src, /purchasedSizeRef\.current = kind === 'all' \? remainingLocked : nextSize;/);
+  // Pack (#238) opens tranche 1 only (6-20), not all remaining questions.
+  // Both buy and free-unlock paths must use nextSize, never remainingLocked for the pack.
+  assert.doesNotMatch(src, /purchasedSizeRef\.current = kind === 'all' \? remainingLocked/);
   assert.equal((src.match(/purchasedSizeRef\.current = /g) ?? []).length, 4);
   assert.match(src, /^        purchasedSizeRef\.current = nextSize;$/m); // restore branch, indented with its block
 });
@@ -266,9 +272,10 @@ test('a late entitlement for the category the paywall offered ends the paywall',
 test('completed count is the open run from question 1, not every accessible question', () => {
   const n = getCategoryQuestions(td.id).length;
   assert.equal(openPrefixCount(td, false), 5);
-  assert.equal(openPrefixCount(td, new Set([1])), n);
+  assert.equal(openPrefixCount(td, new Set([1])), 20, 'tranche 1 opens Q1-Q20 prefix');
+  assert.equal(openPrefixCount(td, new Set([1, 2])), 35, 'both tranches open prefix to 35 (q36-40 held for t3)');
   assert.equal(openPrefixCount(td, true), n);
-  assert.equal(openPrefixCount(td, new Set([2])), 5, 'a stray part-2 id opens nothing');
+  assert.equal(openPrefixCount(td, new Set([2])), 5, 'owning only tranche 2 leaves the prefix at 5');
   assert.match(code('app/complete/[id].tsx'), /const completedCount = openPrefixCount\(category, access\);/);
 });
 
@@ -279,13 +286,16 @@ test('owner-code redemption sets the start question and says everything is unloc
   assert.match(owner, /purchasedAllRef\.current = true;/);
   assert.equal(COPY.everythingUnlocked, 'Everything is unlocked.');
   assert.match(src, /purchasedAllRef\.current \? COPY\.everythingUnlocked : COPY\.unlockedBody\(purchasedSizeRef\.current\)/);
-  assert.match(src, /purchasedAllRef\.current = kind === 'all';/);
+  // Pack does NOT set purchasedAllRef = true; only owner code does (pack opens tranche 1 only).
+  assert.doesNotMatch(src, /purchasedAllRef\.current = kind === 'all';/);
+  assert.match(src, /purchasedAllRef\.current = false;/);
 });
 
-test('the access.ts comment matches the behaviour', () => {
+test('the access.ts comment matches the behaviour (#238 tranche rule)', () => {
   const access = readFileSync('lib/access.ts', 'utf8');
-  assert.match(access, /`cat_<id>` \(the product the category sells, D22 #255\) opens every question after the free ones/);
-  assert.doesNotMatch(access, /tranche k >= 2|cat_<id>_<k>/);
+  // Tranche rule: access.ts delegates to tranche-rule.ts for entitlement ids
+  assert.match(access, /trancheEntitlementId|isPremiumAllTranche/);
+  assert.doesNotMatch(access, /D22 #255.*opens every question/);
 });
 
 test('the iOS smoke flow asserts the paywall strings the app actually shows (#238)', () => {
@@ -309,14 +319,14 @@ test('the iOS smoke flow asserts the paywall strings the app actually shows (#23
 // ---- review of #251: a kids or teen paywall sells nothing and never offers the grown-up pack ----
 import { isTrancheSellable, offersAllCategoriesPack } from '../../constants/questions';
 
-test('F5b: kids and teen sell like grown-up categories, but never offer the grown-up pack', () => {
+test('F5b: kids and teen sell like grown-up categories and now offer the grown-up pack (#238 opens kids tranche 1)', () => {
   const young = CATEGORIES.filter((c) => c.audience !== 'adult');
   assert.ok(young.length >= 9);
   for (const c of young) {
     for (const t of getTranches(c)) assert.equal(isTrancheSellable(c), true, `${c.id} tranche ${t.k}`);
-    assert.equal(offersAllCategoriesPack(c), false, `${c.id} must not offer premium_all, which does not open it`);
+    assert.equal(offersAllCategoriesPack(c), true, `${c.id} pack opens its tranche 1 (#238)`);
   }
-  assert.equal(getTranches(td).length, 1, 'one product per category');
+  assert.equal(getTranches(td).length, 2, 'td is multi-tranche (#238)');
   assert.equal(isTrancheSellable(td), true);
   for (const c of adult) assert.equal(offersAllCategoriesPack(c), true, c.id);
 });
@@ -327,7 +337,7 @@ test('the paywall, category and complete screens decide "sellable" with isTranch
     assert.match(src, /isTrancheSellable\(/, f);
   }
   const unlock = code('app/unlock/[id].tsx');
-  assert.match(unlock, /offersAllCategoriesPack\(category\) && \(purchasesAvailable \|\| WEB_FREE_UI\)/);
+  assert.match(unlock, /offersAllCategoriesPack\(category\) && nextTranche\?\.k === 1 && \(purchasesAvailable \|\| WEB_FREE_UI\)/);
   // The only place the pack is offered or bought is behind that guard.
   assert.equal((unlock.match(/Or unlock every category/g) ?? []).length, 1);
   assert.ok(unlock.indexOf('offersAllCategoriesPack(category)') < unlock.indexOf('Or unlock every category'));

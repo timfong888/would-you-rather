@@ -45,11 +45,15 @@ export const YOUNG_PRODUCTS = /^wyr_unlock_(tiny_choices|make_believe|giggle_fac
 
 export function shotPlan(products, { youngSellable = false } = {}) {
   return products.map((p) => {
+    // Tranche-2 products need a device screenshot (requires tranche 1 to be purchased first).
+    if (p.reviewShot === 'device') {
+      return { ...p, route: null, mustShow: [], renderable: false };
+    }
     if (p.productId === 'wyr_premium_all') {
       // The pack is sold on every category paywall ("Or unlock every category").
       return { ...p, route: '/unlock/high-life', mustShow: [`$${p.priceUsd}`, 'unlock every category'], renderable: youngSellable || !YOUNG_PRODUCTS.test(p.productId) };
     }
-        const category = p.productId.replace(/^wyr_unlock_/, '').replace(/_/g, '-');
+    const category = p.productId.replace(/^wyr_unlock_/, '').replace(/_/g, '-');
     return { ...p, route: `/unlock/${category}`, mustShow: [`$${p.priceUsd}`, p.displayName], renderable: youngSellable || !YOUNG_PRODUCTS.test(p.productId) };
   });
 }
@@ -155,7 +159,11 @@ async function render(distDir, youngSellable) {
   const browser = await chromium.launch();
   let failed = 0;
   for (const shot of shotPlan(spec.products, { youngSellable })) {
-    if (!shot.renderable) { console.log(`SKIP ${shot.productId}: needs --young-sellable`); continue; }
+    if (!shot.renderable) {
+      if (shot.reviewShot === 'device') console.log(`SKIP ${shot.productId}: needs device shot (render after purchasing tranche 1)`);
+      else console.log(`SKIP ${shot.productId}: needs --young-sellable`);
+      continue;
+    }
     // 430x932 CSS px at 3x = 1290x2796, the iPhone 6.7" screenshot size.
     const ctx = await browser.newContext({ viewport: { width: 430, height: 932 }, deviceScaleFactor: 3, colorScheme: 'light' });
     const page = await ctx.newPage();

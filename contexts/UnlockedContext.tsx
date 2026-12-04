@@ -32,7 +32,7 @@ interface UnlockedContextValue {
   isUnlocked: (id: CategoryId) => boolean;
   /** What the player may open in a category: everything, nothing, or the owned tranche numbers (#238). Pass it to isQuestionLocked. */
   openTranches: (category: CategoryDef) => Access;
-  /** Free unlock for a single category. A no-op unless FREE_UNLOCK (test or temporary web). Kids and teen use it; it opens everything. */
+  /** Free unlock for a single category. A no-op unless FREE_UNLOCK (test or temporary web). Stores the tranche entitlement id cat_<id>_k (#238); bare category ids are ignored. */
   unlock: (id: CategoryId) => void;
   /** Free "unlock every category" (mirrors the $4.99 pack). A no-op unless FREE_UNLOCK. */
   unlockAll: () => void;

@@ -38,8 +38,8 @@ import { requiresParentalGate } from '@/lib/parentalGate';
 import { ParentalGate } from '@/components/ParentalGate';
 import {
   PRODUCT_ALL,
-  productForCategory,
 } from '@/lib/catalog';
+import { trancheEntitlementId, trancheProductId } from '@/lib/tranche-rule';
 import { purchases } from '@/lib/purchases';
 import { purchaseErrorMessage, isPurchasePending } from '@/lib/purchaseErrors';
 import { reportError } from '@/lib/errorTracking';
@@ -144,8 +144,9 @@ export default function UnlockScreen() {
   // What the all-categories unlock opens in this category: everything still locked for this player.
   const remainingLocked = category ? questions.filter((_, i) => isQuestionLocked(category, i, access)).length : 0;
   const trancheStart = nextTranche ? nextTranche.first - 1 : freeCount;
-  // Tranche 2 and every kids or teen tranche have no store product until step F5; the web free unlock is for grown-ups only.
-  const sellable = nextTranche === undefined || (!!category && isTrancheSellable(category));
+  // Tranche-2 products don't exist in App Store Connect yet; gate the store buy button to tranche 1 only.
+  // Web free unlock bypasses the store, so it can open any sellable tranche.
+  const sellable = nextTranche === undefined || (!!category && isTrancheSellable(category) && (WEB_FREE_UI || nextTranche.k === 1));
   const nothingToSell = category ? !hasLockedRemaining(category, access) : isUnlocked(id as CategoryId);
   const purchasedStartRef = useRef(trancheStart);
   const purchasedSizeRef = useRef(nextSize);
@@ -248,7 +249,7 @@ export default function UnlockScreen() {
   const teaserQuestions = questions.slice(trancheStart, trancheStart + 3);
   const remainingCount = Math.max(nextSize - teaserQuestions.length, 0);
 
-  const productId = productForCategory(id as string);
+  const productId = trancheProductId(id as string, nextTranche?.k ?? 1);
   // Store price when loaded, else the approved price ($1.99 category, $4.99 pack).
   const shownPrice = priceForCategory(id as string);
   const allPrice = priceForAll();
@@ -257,8 +258,9 @@ export default function UnlockScreen() {
   const handleFreeUnlock = (kind: 'category' | 'all') => {
     if (!WEB_FREE_UI || paymentState !== 'idle') return;
     purchasedStartRef.current = trancheStart;
-    purchasedSizeRef.current = kind === 'all' ? remainingLocked : nextSize;
-    purchasedAllRef.current = kind === 'all';
+    // Pack opens tranche 1 only (6-20), not "everything". Use nextSize for both paths.
+    purchasedSizeRef.current = nextSize;
+    purchasedAllRef.current = false;
     setPurchaseError(null);
     setRestoreMsg(null);
     track('paywall_cta_clicked', {
@@ -268,15 +270,16 @@ export default function UnlockScreen() {
       payment_method: 'free_unlock',
     });
     if (kind === 'all') unlockAll();
-    else unlock(id as CategoryId);
+    else unlock(trancheEntitlementId(id as string, nextTranche?.k ?? 1) as CategoryId);
     setPaymentState('success');
   };
 
   const handleBuy = async (kind: 'category' | 'all') => {
     if (paymentState !== 'idle') return;
     purchasedStartRef.current = trancheStart;
-    purchasedSizeRef.current = kind === 'all' ? remainingLocked : nextSize;
-    purchasedAllRef.current = kind === 'all';
+    // Pack opens tranche 1 only (6-20), not "everything". Use nextSize for both paths.
+    purchasedSizeRef.current = nextSize;
+    purchasedAllRef.current = false;
     setPurchaseError(null);
     setRestoreMsg(null);
     track('paywall_cta_clicked', {
@@ -465,7 +468,7 @@ export default function UnlockScreen() {
           <Text style={styles.unlockBtnText}>{sellable ? `START ${nextSize} MORE CONVERSATIONS →` : 'MORE AVAILABLE SOON'}</Text>
         </Pressable>
 
-        {offersAllCategoriesPack(category) && (purchasesAvailable || WEB_FREE_UI) && (
+        {offersAllCategoriesPack(category) && nextTranche?.k === 1 && (purchasesAvailable || WEB_FREE_UI) && (
           <Pressable
             onPress={() => {
               if (WEB_FREE_UI) {

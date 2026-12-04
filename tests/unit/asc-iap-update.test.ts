@@ -12,15 +12,19 @@ const spec = JSON.parse(readFileSync('store/ios/iap-products.json', 'utf8'));
 const row = (productId: string, over: Record<string, unknown> = {}) => ({ id: 'i1', state: 'READY_TO_SUBMIT', locId: 'l1', name: 'x', description: 'y', ...over });
 const one = (productId: string) => ({ ...spec, products: spec.products.filter((p: any) => p.productId === productId) });
 
-test('the product text says what a purchase opens: all of the category (D22, #255)', () => {
+test('the product text reflects the tranche rule (#238): all tranche-1 say "6-20", tranche-2 say "21-35"', () => {
   assert.deepEqual(validateProducts(spec), []);
-  for (const c of CATEGORIES.filter((c) => c.audience === 'adult')) {
-    const p = spec.products.find((x: any) => x.productId === productForCategory(c.id));
-    if (!p) continue;
-    assert.equal(p.description, `Unlock all of ${c.label}`, c.id);
+  // All tranche-1 category products now say "Unlock questions 6-20 of"
+  const t1Ids = spec.products.filter((x: any) => !x.productId.endsWith('_2') && x.productId !== 'wyr_premium_all');
+  for (const p of t1Ids) {
+    assert.match(p.description, /^Unlock questions 6-20 of /, p.productId);
+  }
+  // Tranche-2 products: all "Unlock questions 21-35 of"
+  for (const p of spec.products.filter((x: any) => x.productId.endsWith('_2'))) {
+    assert.match(p.description, /^Unlock questions 21-35 of /, p.productId);
   }
   const pack = spec.products.find((x: any) => x.productId === 'wyr_premium_all');
-  assert.match(pack.displayName + pack.description, /grown-up/i);
+  assert.match(pack.description, /questions 6-20/i);
 });
 
 test('plan: changed text updates, equal text is left, missing product is not created here', () => {
@@ -56,27 +60,40 @@ test('the script writes only localization text, behind --apply, and the workflow
   assert.match(wf, /default: false/);
 });
 
-// ---- D22 (#255): the dry runs against App Store Connect's 8 existing products ----
-const EXISTING_8 = ['wyr_premium_all', 'wyr_unlock_high_life', 'wyr_unlock_moral_compass', 'wyr_unlock_social_blunders', 'wyr_unlock_time_traveler', 'wyr_unlock_career_climber', 'wyr_unlock_tech_dystopia', 'wyr_unlock_wildest_dreams'];
+// ---- Tranche rule (#238): 17 tranche-1 products EXIST, 16 tranche-2 products are NEW ----
+const EXISTING_17 = [
+  'wyr_premium_all',
+  'wyr_unlock_high_life', 'wyr_unlock_moral_compass', 'wyr_unlock_social_blunders',
+  'wyr_unlock_time_traveler', 'wyr_unlock_career_climber', 'wyr_unlock_tech_dystopia',
+  'wyr_unlock_wildest_dreams', 'wyr_unlock_tiny_choices', 'wyr_unlock_make_believe',
+  'wyr_unlock_giggle_factory', 'wyr_unlock_road_trip_rally', 'wyr_unlock_dinner_table',
+  'wyr_unlock_heart_to_heart', 'wyr_unlock_future_me', 'wyr_unlock_real_talk',
+  'wyr_unlock_holiday_table',
+];
 
-test('create dry run: 8 of the 17 products exist (SKIP), 9 are new (WOULD CREATE), all kids and teen', () => {
+test('create dry run: 17 tranche-1 products exist (SKIP), 16 tranche-2 are new (WOULD CREATE)', () => {
   const ids = spec.products.map((p: any) => p.productId);
-  assert.equal(ids.length, 17);
-  for (const id of EXISTING_8) assert.ok(ids.includes(id), id);
-  const fresh = ids.filter((id: string) => !EXISTING_8.includes(id));
-  assert.equal(fresh.length, 9);
-  for (const id of fresh) {
-    const c = CATEGORIES.find((x) => productForCategory(x.id) === id)!;
-    assert.notEqual(c.audience, 'adult', id);
-  }
+  assert.equal(ids.length, 33);
+  for (const id of EXISTING_17) assert.ok(ids.includes(id), id);
+  const fresh = ids.filter((id: string) => !EXISTING_17.includes(id));
+  assert.equal(fresh.length, 16);
+  for (const id of fresh) assert.match(id, /_2$/, `${id} should be a tranche-2 product`);
 });
 
-test('text update dry run: the 8 existing products change to "Unlock all of <category>", the 9 new ones are absent', () => {
-  const old = (p: any) => row(p.productId, p.productId === 'wyr_premium_all' ? { name: p.displayName, description: p.description } : { name: p.displayName, description: 'Unlock 15 more questions in ' + p.displayName });
-  const existing = new Map<string, any>(spec.products.filter((p: any) => EXISTING_8.includes(p.productId)).map((p: any) => [p.productId, old(p)]));
+test('text update dry run: all tranche-1 descriptions change to "questions 6-20"', () => {
+  // Simulate the existing App Store text (old descriptions before the tranche rule)
+  const old = (p: any) => row(p.productId, p.productId === 'wyr_premium_all'
+    ? { name: p.displayName, description: p.description }
+    : { name: p.displayName, description: 'Unlock all of ' + p.displayName });
+  const existing = new Map<string, any>(spec.products.filter((p: any) => EXISTING_17.includes(p.productId)).map((p: any) => [p.productId, old(p)]));
   const plan = planTextUpdates(spec, existing);
+  // 16 tranche-2 products have no App Store entry yet → absent
   const by = (a: string) => plan.filter((x: any) => x.action === a).length;
-  assert.deepEqual([by('update'), by('absent'), by('same')], [7, 9, 1], 'the pack text is unchanged; the 7 category products change');
+  assert.equal(by('absent'), 16, '16 tranche-2 products absent from App Store');
+  // All tranche-1 products (including high-life, time-traveler, wildest-dreams): update to "6-20"
   const hl = plan.find((x: any) => x.productId === 'wyr_unlock_high_life');
-  assert.equal(hl.after.description, 'Unlock all of The High Life');
+  assert.equal(hl.action, 'update', 'high-life description changes (was "all of", now "6-20")');
+  const mc = plan.find((x: any) => x.productId === 'wyr_unlock_moral_compass');
+  assert.equal(mc.action, 'update', 'moral-compass description changes');
+  assert.equal(mc.after.description, 'Unlock questions 6-20 of Moral Compass');
 });
