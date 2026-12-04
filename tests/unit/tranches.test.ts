@@ -60,13 +60,13 @@ test('with nothing owned, exactly the first 5 are playable in every grown-up cat
   }
 });
 
-test('openTranchesFor: cat_<id> opens tranche 1; both entitlements open all 40; another category opens nothing', () => {
+test('openTranchesFor: cat_<id> opens all tranches (backward compat); both entitlements same; another category opens nothing', () => {
   const td = adult.find((c) => c.id === 'tech-dystopia')!;
   assert.deepEqual([...(openTranchesFor(base, td) as Set<number>)], []);
   const bought1 = openTranchesFor({ ...base, entitlements: new Set(['cat_tech-dystopia']) }, td);
-  assert.equal(getAccessibleQuestions(td, bought1).length, 20, 'cat_tech-dystopia opens tranche 1 → 20 questions');
+  assert.equal(getAccessibleQuestions(td, bought1).length, 40, 'cat_tech-dystopia opens all tranches (backward compat)');
   assert.equal(isQuestionLocked(td, 19, bought1), false, 'Q20 is open');
-  assert.equal(isQuestionLocked(td, 20, bought1), true, 'Q21 locked (tranche 2)');
+  assert.equal(isQuestionLocked(td, 20, bought1), false, 'Q21 also open (tranche 2 included via backward compat)');
   const bought2 = openTranchesFor({ ...base, entitlements: new Set(['cat_tech-dystopia', 'cat_tech-dystopia_2']) }, td);
   assert.equal(getAccessibleQuestions(td, bought2).length, 40, 'both tranches → all 40 questions');
   assert.equal(isQuestionLocked(td, 39, bought2), false);

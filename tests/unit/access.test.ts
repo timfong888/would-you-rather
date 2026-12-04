@@ -119,12 +119,12 @@ test('#238: premium_all restore succeeds for any category tranche 1 (not just ad
   assert.equal(restoreOpensTranche(['premium_all'], cat('moral-compass'), 2), false, 'premium_all does not restore tranche 2');
 });
 
-test('#238: web free unlock opens tranche 1 only via test unlock (bare category id)', () => {
+test('#238: web free unlock via bare category id opens all tranches (backward compat — was sold as all questions after free 5)', () => {
   const webFree = { ...base, testUnlocks: new Set(['moral-compass']), testUnlockEnabled: true };
   const access = openTranchesFor(webFree, cat('moral-compass'));
   assert.ok(access instanceof Set);
-  assert.ok((access as Set<number>).has(1), 'web free unlock opens tranche 1');
-  assert.equal((access as Set<number>).has(2), false, 'web free unlock does not open tranche 2');
+  assert.ok((access as Set<number>).has(1), 'tranche 1 open');
+  assert.ok((access as Set<number>).has(2), 'tranche 2 also open (backward compat)');
 });
 
 test('paywallLateUnlock: entitlements arriving after the timeout send an idle visitor to the category (Sinatra P2)', () => {

@@ -27,8 +27,9 @@ export function canPlayCategory(state: AccessState, id: string): boolean {
 /**
  * What the player may open in a category.
  * premium_all opens tranche 1 of every category, adult and kids alike (Tim, 2026-12-03, #238).
- * Per-tranche entitlements (cat_<id> for k=1, cat_<id>_2 for k=2) open the specific tranche.
- * The web free unlock (bare category id in testUnlocks) opens tranche 1 only.
+ * cat_<id> (tranche-1 entitlement) opens ALL tranches — it was sold under D22 as "all questions
+ * after the free 5" and existing buyers must not lose access (backward compat, #238).
+ * Per-tranche entitlements above tranche 1 (cat_<id>_2, etc.) open only their specific tranche.
  * Owner access opens everything.
  */
 export function openTranchesFor(state: AccessState, category: CategoryDef): Access {
@@ -39,19 +40,27 @@ export function openTranchesFor(state: AccessState, category: CategoryDef): Acce
     state.entitlements.has(ENTITLEMENT_ALL) ||
     (state.testUnlockEnabled && state.testUnlocks.has(ENTITLEMENT_ALL));
 
+  // cat_<id> was sold under D22 as opening all questions after the free 5.
+  // Honor that promise: owning tranche 1 (or the bare legacy web-unlock id) grants all tranches.
+  const t1EntId = trancheEntitlementId(category.id, 1);
+  const hasT1Ent = state.entitlements.has(t1EntId);
+  const hasT1ViaTest =
+    state.testUnlockEnabled &&
+    (state.testUnlocks.has(t1EntId) || state.testUnlocks.has(category.id));
+
+  if (hasT1Ent || hasT1ViaTest) {
+    for (const t of getTranches(category)) owned.add(t.k);
+    return owned;
+  }
+
   for (const t of getTranches(category)) {
     if (hasPremiumAll && isPremiumAllTranche(t.k)) {
       owned.add(t.k);
       continue;
     }
     const entId = trancheEntitlementId(category.id, t.k);
-    const ownedViaEnt = state.entitlements.has(entId);
-    // Web free unlock uses bare category id; tranche-1 entitlement = cat_<id> which is also checked via entId.
-    // The web free unlock only reaches tranche 1 (t.k === 1).
-    const ownedViaTest =
-      state.testUnlockEnabled &&
-      (state.testUnlocks.has(entId) || (t.k === 1 && state.testUnlocks.has(category.id)));
-    if (ownedViaEnt || ownedViaTest) owned.add(t.k);
+    if (state.entitlements.has(entId)) owned.add(t.k);
+    if (state.testUnlockEnabled && state.testUnlocks.has(entId)) owned.add(t.k);
   }
 
   return owned;

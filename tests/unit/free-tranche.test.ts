@@ -90,23 +90,24 @@ const webState = (grants: string[], enabled = true): AccessState => ({
   testUnlockEnabled: enabled,
 });
 
-test('web free unlock: one tap opens tranche 1; tranche 2 remains locked until a second purchase', () => {
+test('web free unlock: cat_<id> opens all tranches (backward compat — was sold as all questions after free 5)', () => {
   const none = openTranchesFor(webState([]), td) as Set<number>;
   assert.deepEqual([...none], []);
   const tap = openTranchesFor(webState(['cat_tech-dystopia']), td);
-  assert.equal(isQuestionLocked(td, 19, tap), false, 'Q20 (index 19) is open after cat_tech-dystopia');
-  assert.equal(isQuestionLocked(td, 20, tap), true, 'Q21 (index 20) is locked — tranche 2 not yet bought');
-  assert.equal(hasLockedRemaining(td, tap), true, 'tranche 2 still locked');
+  assert.ok(tap instanceof Set);
+  assert.ok((tap as Set<number>).has(1), 'tranche 1 open');
+  assert.ok((tap as Set<number>).has(2), 'tranche 2 also open (cat_<id> grants all tranches)');
+  assert.equal(hasLockedRemaining(td, tap), false, 'nothing left locked');
 });
 
 test('web free unlock: a 20-question category fully opens with one tap; legacy bare-id opens tranche 1 only; premium_all returns Set({1})', () => {
   const hlAfterOne = openTranchesFor(webState(['cat_high-life']), hl) as Set<number>;
   assert.equal(hasLockedRemaining(hl, hlAfterOne), false, 'hl is single-tranche, one tap = complete');
-  // legacy bare id opens tranche 1 only for td (multi-tranche)
+  // legacy bare id opens ALL tranches for td (backward compat)
   const legacyOpen = openTranchesFor(webState(['tech-dystopia']), td);
   assert.ok(legacyOpen instanceof Set, 'legacy key returns Set');
   assert.ok((legacyOpen as Set<number>).has(1), 'legacy key opens tranche 1');
-  assert.equal(hasLockedRemaining(td, legacyOpen), true, 'tranche 2 still locked after legacy key (#238)');
+  assert.equal(hasLockedRemaining(td, legacyOpen), false, 'all tranches open via backward compat');
   // premium_all returns Set({1}) for multi-tranche categories — not true
   const packOpen = openTranchesFor(webState(['premium_all']), td);
   assert.ok(packOpen instanceof Set, 'premium_all returns Set not true (#238)');
@@ -207,14 +208,14 @@ test('restore succeeds only when the restored entitlements open the category the
   assert.equal(COPY.restoredNotIncluded, 'Your purchases were restored, but they do not include this upgrade.');
 });
 
-test('a legacy web unlock key equal to the category id opens tranche 1 only (#238)', () => {
+test('a legacy web unlock key equal to the category id opens all tranches (backward compat)', () => {
   const state = { ownerAccess: false, entitlements: new Set<string>(), testUnlocks: new Set([td.id]), testUnlockEnabled: true };
   const open = openTranchesFor(state, td);
   assert.ok(open instanceof Set);
   assert.equal(isQuestionLocked(td, 10, open), false, 'Q11 (tranche 1) is open');
-  assert.equal(isQuestionLocked(td, 19, open), false, 'Q20 is open (last of tranche 1)');
-  assert.equal(isQuestionLocked(td, 20, open), true, 'Q21 (tranche 2) is still locked (#238)');
-  assert.equal(isQuestionLocked(td, 39, open), true, 'Q40 (tranche 2) is still locked');
+  assert.equal(isQuestionLocked(td, 19, open), false, 'Q20 is open');
+  assert.equal(isQuestionLocked(td, 20, open), false, 'Q21 (tranche 2) now open (backward compat)');
+  assert.equal(isQuestionLocked(td, 39, open), false, 'Q40 now open (backward compat)');
   const off = openTranchesFor({ ...state, testUnlockEnabled: false }, td);
   assert.equal((off as Set<number>).size, 0);
   const all = openTranchesFor({ ...state, testUnlocks: new Set(['premium_all']) }, td);
@@ -342,7 +343,7 @@ test('the paywall, category and complete screens decide "sellable" with isTranch
     assert.match(src, /isTrancheSellable\(/, f);
   }
   const unlock = code('app/unlock/[id].tsx');
-  assert.match(unlock, /offersAllCategoriesPack\(category\) && \(purchasesAvailable \|\| WEB_FREE_UI\)/);
+  assert.match(unlock, /offersAllCategoriesPack\(category\) && nextTranche\?\.k === 1 && \(purchasesAvailable \|\| WEB_FREE_UI\)/);
   // The only place the pack is offered or bought is behind that guard.
   assert.equal((unlock.match(/Or unlock every category/g) ?? []).length, 1);
   assert.ok(unlock.indexOf('offersAllCategoriesPack(category)') < unlock.indexOf('Or unlock every category'));

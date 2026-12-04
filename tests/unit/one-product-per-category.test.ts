@@ -44,7 +44,7 @@ test('the tranche cut rule is gone', () => {
   assert.equal('SELLABLE_TRANCHE_MAX' in questions, false);
 });
 
-test('buying cat_<id> opens tranche 1; single-tranche categories are fully open; cat_<id>_2 opens tranche 2', () => {
+test('buying cat_<id> opens all tranches (backward compat); single-tranche fully open; cat_<id>_2 opens tranche 2', () => {
   // Single-tranche categories: cat_<id> opens everything
   for (const c of paidCats.filter((c) => getTranches(c).length === 1)) {
     const state = { ...base, entitlements: new Set([`cat_${c.id}`]) };
@@ -52,15 +52,15 @@ test('buying cat_<id> opens tranche 1; single-tranche categories are fully open;
     getCategoryQuestions(c.id).forEach((_, i) => assert.equal(isQuestionLocked(c, i, access), false, `${c.id} ${i}`));
     assert.equal(getAccessibleQuestions(c, access).length, getCategoryQuestions(c.id).length, c.id);
   }
-  // Multi-tranche (40q): cat_<id> opens tranche 1 only (q6-q20)
+  // Multi-tranche (40q): cat_<id> opens ALL tranches (backward compat — was sold as "all questions after free 5")
   const td = CATEGORIES.find((c) => c.id === 'tech-dystopia')!;
   const t1 = { ...base, entitlements: new Set(['cat_tech-dystopia']) };
   const access1 = openTranchesFor(t1, td);
   assert.equal(isQuestionLocked(td, 5, access1), false, 'Q6 open');
-  assert.equal(isQuestionLocked(td, 19, access1), false, 'Q20 open (tranche 1 end)');
-  assert.equal(isQuestionLocked(td, 20, access1), true, 'Q21 locked (tranche 2 not bought)');
-  assert.equal(getAccessibleQuestions(td, access1).length, 20);
-  // cat_<id>_2 opens tranche 2
+  assert.equal(isQuestionLocked(td, 19, access1), false, 'Q20 open');
+  assert.equal(isQuestionLocked(td, 20, access1), false, 'Q21 open (cat_<id> grants all tranches)');
+  assert.equal(getAccessibleQuestions(td, access1).length, 40, 'all 40 questions accessible');
+  // cat_<id>_2 opens tranche 2 only (not tranche 1)
   const t2 = { ...base, entitlements: new Set(['cat_tech-dystopia_2']) };
   const access2 = openTranchesFor(t2, td);
   assert.equal(isQuestionLocked(td, 20, access2), false, 'Q21 open with tranche-2 entitlement');
@@ -99,10 +99,10 @@ test('F5b: the sell switch is on, so kids and teen categories sell like grown-up
   assert.equal(questions.isTrancheSellable(adult), true);
 });
 
-test('the paywall sells the category product, with no tranche product id', () => {
+test('the paywall uses the tranche-specific product id (#238)', () => {
   const src = readFileSync('app/unlock/[id].tsx', 'utf8');
-  assert.doesNotMatch(src, /productForTranche/);
-  assert.match(src, /productForCategory\(/);
+  assert.match(src, /trancheProductId\(/);
+  assert.match(src, /nextTranche\?\.k/);
 });
 
 test('the RevenueCat sync has no tranche logic', () => {
