@@ -32,6 +32,7 @@ import { categoryJsonLd } from '@/lib/seo';
 import { questionPageUrl } from '@/lib/seoLinks';
 import { useAnsweredQuestions } from '@/hooks/useAnsweredQuestions';
 import { useUnlocked, WEB_FREE_UNLOCK } from '@/contexts/UnlockedContext';
+import { openUnlockRoute } from '@/lib/categoryAccess';
 import { useThemedStyles } from '@/contexts/ThemeContext';
 
 // Inline env test so the minifier drops the copy when the flag is off (see app/unlock/[id].tsx).
@@ -86,6 +87,8 @@ export default function CategoryScreen() {
     router.push(`/game/${q.id}?cat=${category.id}&idx=${startIdx}`);
   };
 
+  const openUnlock = () => router.push(openUnlockRoute(category.id) as never);
+
   const pageTitle = `${category.label} — Would You Rather? ${category.emoji}`;
   const pageDescription = `${total} Would You Rather dilemmas in the ${category.label} category. ${freeCount} free to play, ${lockedCount} more to unlock. See how your answers compare.`;
 
@@ -131,11 +134,20 @@ export default function CategoryScreen() {
           </>
         )}
 
-        {nextTranche && (
+        {nextTranche && (sellable ? (
+          <Pressable
+            onPress={openUnlock}
+            accessibilityRole="button"
+            accessibilityLabel={`Unlock ${stillLocked} more dilemmas`}
+            style={({ pressed }) => [styles.trialBanner, styles.trialBannerPressable, pressed && styles.buttonPressed]}
+          >
+            <Text style={styles.trialBannerText}>{COPY.lockedBanner(freeCount, stillLocked)}</Text>
+          </Pressable>
+        ) : (
           <View style={styles.trialBanner}>
             <Text style={styles.trialBannerText}>{COPY.lockedBanner(freeCount, stillLocked)}</Text>
           </View>
-        )}
+        ))}
         {paid && !nextTranche && (
           <View style={[styles.trialBanner, styles.unlockedBanner]}>
             <Text style={[styles.trialBannerText, styles.unlockedBannerText]}>
@@ -188,7 +200,7 @@ export default function CategoryScreen() {
             <Pressable
               onPress={() => {
                 if (isLocked) {
-                  router.push(`/unlock/${category.id}`);
+                  openUnlock();
                 } else {
                   handlePlay(idx);
                 }
@@ -255,7 +267,7 @@ export default function CategoryScreen() {
       {nextTranche && (
         <Pressable
           disabled={!sellable}
-          onPress={() => router.push(`/unlock/${category.id}`)}
+          onPress={openUnlock}
           style={({ pressed }) => [
             styles.unlockCta,
             pressed && styles.buttonPressed,
@@ -371,6 +383,11 @@ function makeStyles(colors: ThemeColors) {
       fontSize: FONTS.sizes.sm,
       fontWeight: FONTS.weights.semibold,
       textAlign: 'center',
+    },
+    trialBannerPressable: {
+      ...Platform.select({
+        web: { cursor: 'pointer', transition: 'opacity 0.15s ease' },
+      }),
     },
     unlockedBanner: {
       backgroundColor: colors.freeBg,

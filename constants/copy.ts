@@ -5,6 +5,8 @@ export const COPY = {
     `Every category has ${free} free questions to spark the conversation before you decide`,
   freeMoreHint: (free: number, more: number) => `${free} free · ${more} more`,
   freePill: (free: number) => `${free} FREE`,
+  /** Home badge and category header when at least one tranche is open (#436). One place: Tim can change it here. */
+  unlockedPill: 'UNLOCKED',
   lockedBanner: (free: number, more: number) => `✓ ${free} free dilemmas · 👑 ${more} more to unlock`,
   moreDilemmas: (n: number) => `👑 ${n} MORE DILEMMAS`,
   openNext: (n: number) => `Open the next ${n} questions`,
