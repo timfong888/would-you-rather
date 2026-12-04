@@ -9,7 +9,8 @@ import {
 } from 'react-native';
 import { Link, useRouter } from 'expo-router';
 import { FONTS, SPACING, RADIUS, type ThemeColors } from '@/constants/theme';
-import { CATEGORIES, getCategoryQuestions, getAccessibleQuestions, getFreeQuestionCount } from '@/constants/questions';
+import { CATEGORIES, getCategoryQuestions, getAccessibleQuestions } from '@/constants/questions';
+import { homeBadgeSummary } from '@/lib/categoryAccess';
 import ModeSwitch from '@/components/ModeSwitch';
 import { categoriesForMode } from '@/lib/browse';
 import { COPY } from '@/constants/copy';
@@ -150,9 +151,15 @@ export default function HomeScreen() {
                   <Text style={styles.categoryRowLabel}>{cat.label.toUpperCase()}</Text>
                   <Text style={styles.categoryRowCount}>{COPY.dilemmaCount(count)}</Text>
                 </View>
-                <View style={styles.freeBadge}>
-                  <Text style={styles.freeBadgeText}>{COPY.freePill(getFreeQuestionCount(cat))}</Text>
-                </View>
+                {(() => {
+                  const badge = homeBadgeSummary(openTranches(cat), cat);
+                  const isUnlocked = badge.kind !== 'locked';
+                  return (
+                    <View style={[styles.freeBadge, isUnlocked && styles.unlockedBadge]}>
+                      <Text style={[styles.freeBadgeText, isUnlocked && styles.unlockedBadgeText]}>{badge.text}</Text>
+                    </View>
+                  );
+                })()}
                 <Text style={styles.rowChevron}>›</Text>
               </Pressable>
             );
@@ -521,6 +528,13 @@ function makeStyles(colors: ThemeColors, viewportWidth: number) {
       fontSize: 9,
       fontWeight: FONTS.weights.bold,
       letterSpacing: 0.5,
+    },
+    unlockedBadge: {
+      backgroundColor: colors.premiumBg,
+      borderColor: colors.premium,
+    },
+    unlockedBadgeText: {
+      color: colors.premium,
     },
     rowChevron: {
       color: colors.textMuted,
