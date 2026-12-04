@@ -288,12 +288,16 @@ jobs:
           retention-days: 7
 
   # Commits the 6 composed PNGs to screenshots/auto and opens/updates a PR to main.
-  # Runs when the trigger's ref is the default branch. When called as a reusable workflow,
-  # github.ref inherits from the caller, so this naturally restricts publish to main-based runs.
+  # Restricted to workflow_dispatch (direct or via apple-screenshots-69.yml), so comment
+  # and label trigger paths are capture-only: they produce artifacts but do not write to
+  # the repo or auto-merge. When called as a reusable workflow, github.event_name is the
+  # caller's trigger (workflow_dispatch), not 'workflow_call'.
   publish-screenshots:
     name: Publish screenshots to repo
     needs: screenshots
-    if: github.ref == 'refs/heads/main'
+    if: >
+      github.ref == 'refs/heads/main' &&
+      github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
 
     permissions:

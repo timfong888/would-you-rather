@@ -32,11 +32,12 @@ permissions:
 
 jobs:
   # Capture fresh screenshots before an apply run so the upload always uses current art.
-  # Skipped for dry-run dispatches (apply=false). Requires write permissions so
-  # ios-simulator-screenshots.yml can commit to screenshots/auto and merge to main.
+  # Skipped for dry-run dispatches (apply=false). Actor-gated so a collaborator who
+  # dispatches with apply=true is blocked here rather than triggering a 60-min macOS
+  # build and an auto-merge before reaching the upload actor check.
   capture:
     name: Capture screenshots (apply only)
-    if: inputs.apply
+    if: inputs.apply && github.actor == 'timfong888'
     permissions:
       contents: write
       pull-requests: write
