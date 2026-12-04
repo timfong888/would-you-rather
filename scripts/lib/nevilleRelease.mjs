@@ -140,10 +140,50 @@ export async function pollBuild(get, { appId = NEVILLE_APP_ID, build, version, s
   return { state: sawOk ? state : (httpState || state), polls: maxPolls };
 }
 
-export function summaryMarkdown(build, state, version, dir) {
+export function summaryMarkdown(build, state, version, dir, sha) {
   const v = version ? `Version ${version}, build ${build}` : `Build ${build}`;
   const d = dir === undefined ? '' : `Directory: \`${validateNevilleDir(dir)}\`\n\n`;
-  return `### Neville iOS build\n\n${d}${v}: ${state === 'VALID' ? 'processed by Apple, ready in TestFlight' : state}\n\n| Build number | TestFlight processing state |\n| --- | --- |\n| ${build} | ${state} |\n`;
+  const shaTag = sha ? ` at ${String(sha).slice(0, 7)}` : '';
+  const headline = version && dir ? `**Neville ${version} (${build}) from ${validateNevilleDir(dir)}${shaTag}**\n\n` : '';
+  return `### Neville iOS build\n\n${headline}${d}${v}: ${state === 'VALID' ? 'processed by Apple, ready in TestFlight' : state}\n\n| Build number | TestFlight processing state |\n| --- | --- |\n| ${build} | ${state} |\n`;
+}
+
+// Read the highest existing iOS pre-release version from App Store Connect (GET only).
+// Follows links.next pagination with a hard cap of MAX_PREFLIGHT_PAGES pages.
+// Returns the highest version string across all pages, or null if no pre-release versions exist.
+export const MAX_PREFLIGHT_PAGES = 20;
+export async function getHighestPreReleaseVersion(get, { appId = NEVILLE_APP_ID } = {}) {
+  let path = `/v1/preReleaseVersions?filter[app]=${appId}&filter[platform]=IOS&limit=50` +
+    '&fields[preReleaseVersions]=version';
+  let best = null;
+  for (let page = 1; ; page++) {
+    const r = await get(path);
+    if (r.status !== 200) throw new Error(`Failed to read pre-release versions from App Store Connect (HTTP ${r.status}).`);
+    const versions = (r.body?.data || [])
+      .map((d) => d.attributes?.version)
+      .filter((v) => v && /^\d+(\.\d+)*$/.test(v));
+    for (const v of versions) {
+      if (best === null || versionAtLeast(v, versionParts(best))) best = v;
+    }
+    const next = r.body?.links?.next;
+    if (!next) break;
+    if (page >= MAX_PREFLIGHT_PAGES) throw new Error(`getHighestPreReleaseVersion: stopped after ${MAX_PREFLIGHT_PAGES} pages; too many pre-release versions to scan safely.`);
+    // Only follow same-host links (never a redirect to another origin).
+    const u = new URL(next);
+    if (u.origin !== 'https://api.appstoreconnect.apple.com') throw new Error('getHighestPreReleaseVersion: links.next points to an unexpected host; aborting.');
+    path = u.pathname + u.search;
+  }
+  return best;
+}
+
+// Fail if buildVersion is lower than highestVersion (would be hidden in TestFlight).
+export function assertVersionNotHidden(buildVersion, highestVersion) {
+  if (!highestVersion) return; // no existing versions: any build is fine
+  if (!versionAtLeast(buildVersion, versionParts(highestVersion))) {
+    throw new Error(
+      `this build would be hidden under an older version train: building ${buildVersion} but ${highestVersion} already exists in TestFlight`,
+    );
+  }
 }
 
 // Secretless check that the chosen neville directory builds on its own. Reads files only; prints no file content
