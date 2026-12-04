@@ -32,7 +32,7 @@ import { categoryJsonLd } from '@/lib/seo';
 import { questionPageUrl } from '@/lib/seoLinks';
 import { useAnsweredQuestions } from '@/hooks/useAnsweredQuestions';
 import { useUnlocked, WEB_FREE_UNLOCK } from '@/contexts/UnlockedContext';
-import { openUnlockRoute } from '@/lib/categoryAccess';
+import { openUnlockRoute, homeBadgeSummary } from '@/lib/categoryAccess';
 import { useThemedStyles } from '@/contexts/ThemeContext';
 
 // Inline env test so the minifier drops the copy when the flag is off (see app/unlock/[id].tsx).
@@ -76,6 +76,10 @@ export default function CategoryScreen() {
   const sellable = nextTranche !== undefined && isTrancheSellable(category);
   const freeCount = getFreeQuestionCount(category);
   const lockedCount = getLockedQuestionCount(category);
+  const badgeSummary = homeBadgeSummary(access, category);
+  const bannerText = badgeSummary.kind === 'locked'
+    ? COPY.lockedBanner(freeCount, stillLocked)
+    : COPY.partialUnlockBanner(stillLocked);
   const total = questions.length;
 
   const answeredCount = questions.filter((q) => answered[q.id] !== undefined).length;
@@ -141,11 +145,11 @@ export default function CategoryScreen() {
             accessibilityLabel={`Unlock ${stillLocked} more dilemmas`}
             style={({ pressed }) => [styles.trialBanner, styles.trialBannerPressable, pressed && styles.buttonPressed]}
           >
-            <Text style={styles.trialBannerText}>{COPY.lockedBanner(freeCount, stillLocked)}</Text>
+            <Text style={styles.trialBannerText}>{bannerText}</Text>
           </Pressable>
         ) : (
           <View style={styles.trialBanner}>
-            <Text style={styles.trialBannerText}>{COPY.lockedBanner(freeCount, stillLocked)}</Text>
+            <Text style={styles.trialBannerText}>{bannerText}</Text>
           </View>
         ))}
         {paid && !nextTranche && (

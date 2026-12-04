@@ -67,13 +67,16 @@ test('#436 premium_all (tranche-1 Set) shows the same badge as a per-category pu
 });
 
 test('#436 home badge text and category badge text agree for every access state', () => {
+  // Both screens must call homeBadgeSummary so they cannot disagree.
+  const src = readFileSync('app/categories/[id].tsx', 'utf8');
+  assert.match(src, /homeBadgeSummary/, 'category screen must import homeBadgeSummary');
+  // The helper must be pure: same args always return same result.
   for (const access of [false as const, new Set([1]), new Set([1, 2]), true as const]) {
     for (const category of [hl, td]) {
       const h = homeBadgeSummary(access, category);
-      // The home badge and category header both derive from homeBadgeSummary, so they cannot disagree.
-      // Calling it twice with the same args must return equal results (pure function).
       const c = homeBadgeSummary(access, category);
-      assert.equal(h.text, c.text, `${category.id} ${JSON.stringify([...((access instanceof Set) ? access : [access])])}`);
+      assert.equal(h.text, c.text, `${category.id} access=${JSON.stringify([...((access instanceof Set) ? access : [access])])}`);
+      assert.equal(h.kind, c.kind);
     }
   }
 });

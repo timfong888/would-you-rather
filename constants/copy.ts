@@ -8,6 +8,8 @@ export const COPY = {
   /** Home badge and category header when at least one tranche is open (#436). One place: Tim can change it here. */
   unlockedPill: 'UNLOCKED',
   lockedBanner: (free: number, more: number) => `✓ ${free} free dilemmas · 👑 ${more} more to unlock`,
+  /** Category banner when at least one tranche is open but more remain (#436). */
+  partialUnlockBanner: (more: number) => `🔓 UNLOCKED · 👑 ${more} more to unlock`,
   moreDilemmas: (n: number) => `👑 ${n} MORE DILEMMAS`,
   openNext: (n: number) => `Open the next ${n} questions`,
   restoredNotIncluded: 'Your purchases were restored, but they do not include this upgrade.',
