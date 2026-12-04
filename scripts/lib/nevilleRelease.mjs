@@ -14,7 +14,7 @@ export const MIN_BUILD = 158;
 export const NEVILLE_DIRS = ['native'];
 export function validateNevilleDir(name) {
   if (typeof name !== 'string' || !NEVILLE_DIRS.includes(name)) {
-    throw new Error(`neville_dir must be: ${NEVILLE_DIRS.join(', ')}.`); // never echo the offending value
+    throw new Error(`neville_dir must be one of: ${NEVILLE_DIRS.join(', ')}.`); // never echo the offending value
   }
   return name;
 }
