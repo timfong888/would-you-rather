@@ -18,6 +18,7 @@ import PageHead from '@/components/PageHead';
 import JsonLd from '@/components/JsonLd';
 import { questionPageJsonLd } from '@/lib/seo';
 import { isSeoBatchId } from '@/lib/seoBatch';
+import { truncateAtWord } from '@/lib/questionPage';
 import OptionButton from '@/components/OptionButton';
 import { useAnsweredQuestions } from '@/hooks/useAnsweredQuestions';
 import { useUnlocked } from '@/contexts/UnlockedContext';
@@ -418,14 +419,10 @@ export default function GameScreen() {
     confirmed && result.kind === 'percent' ? (label === 'A' ? result.a : result.b) : undefined;
 
   const rawQuestionTitle = `Would You Rather ${question.optionA} or ${question.optionB}?`;
-  const questionTitlePart = rawQuestionTitle.length > 60
-    ? rawQuestionTitle.slice(0, rawQuestionTitle.lastIndexOf(' ', 59) || 59) + '…'
-    : rawQuestionTitle;
+  const questionTitlePart = truncateAtWord(rawQuestionTitle, 60);
   const truncatedTitle = `${questionTitlePart} | Would You Rather`;
   const rawDescription = `Would you rather ${question.optionA.toLowerCase()} or ${question.optionB.toLowerCase()}? Pick a side and see how others voted.`;
-  const pageDescription = rawDescription.length > 155
-    ? rawDescription.slice(0, rawDescription.lastIndexOf(' ', 154) || 154) + '…'
-    : rawDescription;
+  const pageDescription = truncateAtWord(rawDescription, 155);
 
   return (
     <ScrollView
