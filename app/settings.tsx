@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   View,
   Text,
@@ -7,6 +7,7 @@ import {
   Pressable,
   Switch,
   Alert,
+  ActivityIndicator,
   Platform,
 } from 'react-native';
 import { useRouter } from 'expo-router';
@@ -17,6 +18,9 @@ import { useAnsweredQuestions } from '@/hooks/useAnsweredQuestions';
 import { CATEGORIES, hasAnyTranche, hasPaidContent } from '@/constants/questions';
 import { FONTS, SPACING, RADIUS, type ThemeColors } from '@/constants/theme';
 import { track } from '@/lib/analytics';
+import { purchases } from '@/lib/purchases';
+import { restoreResultMessage } from '@/lib/settings-restore';
+import { reportError } from '@/lib/errorTracking';
 
 
 export default function SettingsScreen() {
@@ -27,7 +31,32 @@ export default function SettingsScreen() {
     reset: resetUnlocked,
     ownerAccess,
     revokeOwnerAccess,
+    purchasesAvailable,
+    applyEntitlements,
   } = useUnlocked();
+
+  const [restoring, setRestoring] = useState(false);
+  const [restoreMsg, setRestoreMsg] = useState<string | null>(null);
+
+  const handleRestorePurchases = async () => {
+    if (restoring) return;
+    setRestoreMsg(null);
+    if (!purchasesAvailable) {
+      setRestoreMsg('Purchases are not available right now.');
+      return;
+    }
+    setRestoring(true);
+    try {
+      const active = await purchases.restore();
+      applyEntitlements(active);
+      setRestoreMsg(restoreResultMessage(active));
+    } catch (e) {
+      reportError(e, 'manual');
+      setRestoreMsg('Could not restore purchases. Check your connection and try again.');
+    } finally {
+      setRestoring(false);
+    }
+  };
   const { reset: resetAnswered } = useAnsweredQuestions();
   const { styles, colors } = useThemedStyles(makeStyles);
 
@@ -158,6 +187,30 @@ export default function SettingsScreen() {
               </View>
             </React.Fragment>
           ))
+        )}
+      </View>
+
+      {/* Purchases */}
+      <Text style={styles.sectionHeader}>PURCHASES</Text>
+      <View style={styles.section}>
+        <Pressable
+          onPress={handleRestorePurchases}
+          disabled={restoring}
+          style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
+          accessibilityRole="button"
+          accessibilityLabel="Restore purchases"
+        >
+          <Text style={styles.rowLabel}>Restore purchases</Text>
+          {restoring ? (
+            <ActivityIndicator size="small" color={colors.textMuted} />
+          ) : (
+            <Text style={styles.rowChevron}>›</Text>
+          )}
+        </Pressable>
+        {restoreMsg !== null && (
+          <View style={styles.restoreMsgRow}>
+            <Text style={styles.restoreMsgText}>{restoreMsg}</Text>
+          </View>
         )}
       </View>
 
@@ -302,6 +355,15 @@ function makeStyles(colors: ThemeColors) {
     ownerSecondaryBtnText: {
       color: colors.textMuted,
       fontSize: FONTS.sizes.sm,
+    },
+    restoreMsgRow: {
+      paddingHorizontal: SPACING.lg,
+      paddingBottom: SPACING.md,
+    },
+    restoreMsgText: {
+      color: colors.textMuted,
+      fontSize: FONTS.sizes.sm,
+      fontStyle: 'italic',
     },
     version: {
       textAlign: 'center',
