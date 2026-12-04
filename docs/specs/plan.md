@@ -62,7 +62,7 @@ until Unit 4 shows parents buy the written unlock.
 
 **Tranche rule (Tim, 2026-12-03, #238) — supersedes D22:** positions 1-5 are free; tranche 1 (6-20) costs $1.99; tranche 2 (21-end) costs an additional $1.99. `wyr_premium_all` opens tranche 1 of **every** category, adult and kids alike (not just adult). iOS and web share the same rule (`lib/tranche-rule.ts`). D22 (#255: "no tranches, one purchase") is superseded by this decision.
 
-Product ids: tranche 1 `wyr_unlock_<category>` / `cat_<id>`, tranche 2 `wyr_unlock_<category>_2` / `cat_<id>_2`. See `store/ios/iap.md` for the full product table; 17 tranche-1 products EXIST in App Store Connect; 13 tranche-2 products are NEW and require Tim's action to create.
+Product ids: tranche 1 `wyr_unlock_<category>` / `cat_<id>_1`, tranche 2 `wyr_unlock_<category>_2` / `cat_<id>_2`. See `store/ios/iap.md` for the full product table; 17 tranche-1 products EXIST in App Store Connect; 13 tranche-2 products are NEW and require Tim's action to create.
 
 **The superseded D22 design (2026-11-25)** was: one product per category, one purchase opens every question after the free 5. This is now replaced by the tranche rule above.
 

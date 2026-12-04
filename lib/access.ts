@@ -21,7 +21,12 @@ export interface AccessState {
 export function canPlayCategory(state: AccessState, id: string): boolean {
   if (state.ownerAccess) return true;
   if (isCategoryEntitled(state.entitlements, id)) return true;
-  return state.testUnlockEnabled && (state.testUnlocks.has(id) || state.testUnlocks.has(ENTITLEMENT_ALL));
+  if (!state.testUnlockEnabled) return false;
+  if (state.testUnlocks.has(id) || state.testUnlocks.has(ENTITLEMENT_ALL)) return true;
+  // Also accept tranche-specific test unlocks written by handleFreeUnlock (cat_<id>_k).
+  const prefix = `cat_${id}_`;
+  for (const e of state.testUnlocks) if (e.startsWith(prefix)) return true;
+  return false;
 }
 
 /**

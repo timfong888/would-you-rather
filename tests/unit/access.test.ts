@@ -127,13 +127,21 @@ test('#238: premium_all restore succeeds for any category tranche 1 (not just ad
   assert.equal(restoreOpensTranche(['premium_all'], cat('moral-compass'), 2), false, 'premium_all does not restore tranche 2');
 });
 
-test('#238: bare category id in testUnlocks opens the category (canPlayCategory) but grants no tranches in openTranchesFor', () => {
-  const webFree = { ...base, testUnlocks: new Set(['moral-compass']), testUnlockEnabled: true };
-  assert.equal(canPlayCategory(webFree, 'moral-compass'), true, 'canPlayCategory still honors bare id test unlock');
-  const access = openTranchesFor(webFree, cat('moral-compass'));
-  assert.ok(access instanceof Set);
-  assert.equal((access as Set<number>).has(1), false, 'no tranche from bare id — use cat_<id>_1 test unlock instead');
-  assert.equal((access as Set<number>).has(2), false);
+test('#238: cat_<id>_1 testUnlock opens tranche 1; bare id still accepted by canPlayCategory (session compat)', () => {
+  // handleFreeUnlock now writes cat_<id>_1; this is the primary path.
+  const webFreeT1 = { ...base, testUnlocks: new Set(['cat_moral-compass_1']), testUnlockEnabled: true };
+  assert.equal(canPlayCategory(webFreeT1, 'moral-compass'), true, 'tranche entitlement accepted by canPlayCategory');
+  const accessT1 = openTranchesFor(webFreeT1, cat('moral-compass'));
+  assert.ok(accessT1 instanceof Set);
+  assert.equal((accessT1 as Set<number>).has(1), true, 'cat_<id>_1 opens tranche 1');
+  assert.equal((accessT1 as Set<number>).has(2), false, 'cat_<id>_1 does not open tranche 2');
+
+  // Bare id may already be in session storage from earlier visits; canPlayCategory keeps it valid.
+  const webFreeBare = { ...base, testUnlocks: new Set(['moral-compass']), testUnlockEnabled: true };
+  assert.equal(canPlayCategory(webFreeBare, 'moral-compass'), true, 'bare id still accepted (session compat)');
+  const accessBare = openTranchesFor(webFreeBare, cat('moral-compass'));
+  assert.ok(accessBare instanceof Set);
+  assert.equal((accessBare as Set<number>).has(1), false, 'bare id grants no tranches in openTranchesFor');
 });
 
 test('paywallLateUnlock: entitlements arriving after the timeout send an idle visitor to the category (Sinatra P2)', () => {

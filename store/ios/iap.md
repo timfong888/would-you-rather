@@ -50,7 +50,9 @@ For App Store Connect: use the **Apple IAP create** workflow with `apply=true` a
 | 29 | `wyr_unlock_real_talk_2` | Real Talk: Part 2 | 21-30 | $1.99 |
 | 30 | `wyr_unlock_holiday_table_2` | Holiday Table: Part 2 | 21-33 | $1.99 |
 
-**Tim's action required before tranche 2 can be sold:** create the 13 NEW products in App Store Connect (dry-run the create workflow first, then `apply=true`). Until then, tranche 2 questions remain locked; the buy button for tranche 2 appears on the paywall but the product does not yet exist in App Store Connect.
+**Tim's action required before tranche 2 can be sold:** create the 13 NEW products in App Store Connect (dry-run the create workflow first, then `apply=true`). Until then, tranche 2 questions remain locked and the paywall shows "MORE AVAILABLE SOON" for tranche-2 categories.
+
+**RevenueCat re-sync required before this build ships:** tranche-1 entitlements were renamed from `cat_<id>` to `cat_<id>_1`. Run `npm run rc:sync` to create the new entitlement ids and attach the existing `wyr_unlock_<slug>` products to them. Without this step, every tranche-1 purchase is charged but unlocks nothing on the live build.
 
 ## Text changes after creation
 The create workflow never changes a product that already exists. Text edits to existing products go through the **Apple IAP text update** workflow (`.github/workflows/apple-iap-update.yml`, `scripts/asc-iap-update.mjs`, #252): dry run by default, writes only with `apply=true` and `confirm=UPDATE-IAP-TEXT`, run only with Tim's go. Under the tranche rule (#238), multi-tranche tranche-1 descriptions change to "Unlock questions 6-20 of <category>"; single-tranche descriptions stay "Unlock all of <category>". It changes the en-US name and description only (never price, availability or review state) and skips products that are in review or approved.

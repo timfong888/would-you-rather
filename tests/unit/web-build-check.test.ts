@@ -77,8 +77,8 @@ test('the simulated checkout is gone; the pack button needs real purchases or th
   const src = readFileSync('app/unlock/[id].tsx', 'utf8');
   assert.doesNotMatch(src, /TEST_UNLOCK|EXPO_PUBLIC_TEST_UNLOCK|TEST MODE|'sheet'/);
   assert.match(src, /\{offersAllCategoriesPack\(category\) && nextTranche\?\.k === 1 && \(purchasesAvailable \|\| WEB_FREE_UI\) && \(/);
-  // One tap, one category (D22, #255): the web free unlock opens the whole category, like the $1.99 purchase.
-  assert.match(src, /if \(kind === 'all'\) unlockAll\(\);\s*else unlock\(id as CategoryId\);/);
+  // The web free unlock stores the tranche entitlement id (cat_<id>_k) so openTranchesFor recognises it.
+  assert.match(src, /if \(kind === 'all'\) unlockAll\(\);\s*else unlock\(trancheEntitlementId\(id as string, nextTranche\?\.k \?\? 1\) as CategoryId\);/);
   assert.doesNotMatch(src, /unlockTranche/);
   // unlockAll is a no-op without a free unlock (it goes through unlock()).
   const ctx = readFileSync('contexts/UnlockedContext.tsx', 'utf8');

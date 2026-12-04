@@ -39,7 +39,7 @@ import { ParentalGate } from '@/components/ParentalGate';
 import {
   PRODUCT_ALL,
 } from '@/lib/catalog';
-import { trancheProductId } from '@/lib/tranche-rule';
+import { trancheEntitlementId, trancheProductId } from '@/lib/tranche-rule';
 import { purchases } from '@/lib/purchases';
 import { purchaseErrorMessage, isPurchasePending } from '@/lib/purchaseErrors';
 import { reportError } from '@/lib/errorTracking';
@@ -144,8 +144,8 @@ export default function UnlockScreen() {
   // What the all-categories unlock opens in this category: everything still locked for this player.
   const remainingLocked = category ? questions.filter((_, i) => isQuestionLocked(category, i, access)).length : 0;
   const trancheStart = nextTranche ? nextTranche.first - 1 : freeCount;
-  // Tranche 2 and every kids or teen tranche have no store product until step F5; the web free unlock is for grown-ups only.
-  const sellable = nextTranche === undefined || (!!category && isTrancheSellable(category));
+  // Tranche-2 products don't exist in App Store Connect yet; gate the buy button to tranche 1 only until they're created.
+  const sellable = nextTranche === undefined || (!!category && isTrancheSellable(category) && nextTranche.k === 1);
   const nothingToSell = category ? !hasLockedRemaining(category, access) : isUnlocked(id as CategoryId);
   const purchasedStartRef = useRef(trancheStart);
   const purchasedSizeRef = useRef(nextSize);
@@ -269,7 +269,7 @@ export default function UnlockScreen() {
       payment_method: 'free_unlock',
     });
     if (kind === 'all') unlockAll();
-    else unlock(id as CategoryId);
+    else unlock(trancheEntitlementId(id as string, nextTranche?.k ?? 1) as CategoryId);
     setPaymentState('success');
   };
 
