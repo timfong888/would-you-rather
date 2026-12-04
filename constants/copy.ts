@@ -8,10 +8,12 @@ export const COPY = {
   /** Home badge and category header when at least one tranche is open (#436). One place: Tim can change it here. */
   unlockedPill: 'UNLOCKED',
   lockedBanner: (free: number, more: number) => `✓ ${free} free dilemmas · 👑 ${more} more to unlock`,
-  /** Short home-pill for partial unlock: shows the purchased question range. */
+  /** Short home-pill for partial or fully unlocked: shows the open question range. */
   openRangePill: (range: string) => `${range} OPEN`,
   /** Category banner for partial unlock: shows open range and remaining locked count. */
   openRangeBanner: (range: string, more: number) => `🔓 ${range} OPEN · 👑 ${more} more to unlock`,
+  /** Category banner when every paid question is open. Tim can change it here. */
+  fullyUnlockedBanner: (range: string) => `🔓 ${range} OPEN · All questions unlocked`,
   moreDilemmas: (n: number) => `👑 ${n} MORE DILEMMAS`,
   openNext: (n: number) => `Open the next ${n} questions`,
   restoredNotIncluded: 'Your purchases were restored, but they do not include this upgrade.',

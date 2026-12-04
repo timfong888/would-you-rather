@@ -35,7 +35,17 @@ export function homeBadgeSummary(access: Access, category: CategoryDef): HomeBad
     return { kind: 'locked', text: pill, bannerText: pill, openRange: null };
   }
   if (access === true || getNextTranche(category, access) === undefined) {
-    return { kind: 'fullyUnlocked', text: COPY.unlockedPill, bannerText: COPY.unlockedPill, openRange: null };
+    const allTranches = getTranches(category);
+    if (allTranches.length === 0) {
+      return { kind: 'fullyUnlocked', text: COPY.unlockedPill, bannerText: COPY.unlockedPill, openRange: null };
+    }
+    const openRange = `Q${allTranches[0].first}-${allTranches[allTranches.length - 1].last}`;
+    return {
+      kind: 'fullyUnlocked',
+      text: COPY.openRangePill(openRange),
+      bannerText: COPY.fullyUnlockedBanner(openRange),
+      openRange,
+    };
   }
   // Partial unlock: derive the open range from the owned tranches.
   const tranches = getTranches(category);

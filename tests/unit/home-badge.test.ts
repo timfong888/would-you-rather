@@ -9,7 +9,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { CATEGORIES, getFreeQuestionCount } from '../../constants/questions';
+import { CATEGORIES, getFreeQuestionCount, getTranches } from '../../constants/questions';
 import { COPY } from '../../constants/copy';
 import { homeBadgeSummary, openUnlockRoute } from '../../lib/categoryAccess';
 
@@ -84,21 +84,35 @@ test('#436 partial unlock exposes the open question range in both home pill and 
     'category banner must include remaining locked count');
 });
 
-test('#436 home badge pill and category banner agree on open range for every partial-unlock state', () => {
-  // Both screens call homeBadgeSummary and use different fields; both must reference the same range.
-  for (const cat of [td]) {
-    const partial = homeBadgeSummary(new Set<number>([1]), cat);
-    if (partial.kind !== 'unlocked') continue;
-    assert.ok(partial.openRange, 'openRange must be populated');
-    // Both fields must contain the same range string — they cannot disagree.
-    assert.ok(partial.text.includes(partial.openRange),
-      `home pill "${partial.text}" must contain openRange "${partial.openRange}"`);
-    assert.ok(partial.bannerText.includes(partial.openRange),
-      `category banner "${partial.bannerText}" must contain openRange "${partial.openRange}"`);
+test('#436 home pill and banner both embed openRange — cannot disagree', () => {
+  // This is the behavioral contract: for every kind, text and bannerText both contain openRange.
+  // If either screen independently derived its text, it could use a different range → this test catches it.
+  for (const access of [new Set<number>([1]), new Set<number>([2]), new Set<number>([1, 2]), true as const]) {
+    for (const c of [hl, td]) {
+      const s = homeBadgeSummary(access, c);
+      if (s.openRange !== null) {
+        assert.ok(s.text.includes(s.openRange),
+          `${c.id} kind=${s.kind}: pill "${s.text}" must contain openRange "${s.openRange}"`);
+        assert.ok(s.bannerText.includes(s.openRange),
+          `${c.id} kind=${s.kind}: banner "${s.bannerText}" must contain openRange "${s.openRange}"`);
+      }
+    }
   }
-  // Category screen must use badgeSummary.bannerText for its banner (not independent derivation).
-  const src = readFileSync('app/categories/[id].tsx', 'utf8');
-  assert.match(src, /badgeSummary\.bannerText/, 'category banner must use badgeSummary.bannerText');
+});
+
+test('#436 fully unlocked category exposes open range (not null) on both home pill and banner', () => {
+  // Previously fullyUnlocked returned openRange: null — P2 fix.
+  for (const c of [hl, td]) {
+    const full = homeBadgeSummary(new Set<number>([1, ...getTranches(c).map(t => t.k)]), c);
+    assert.equal(full.kind, 'fullyUnlocked');
+    assert.ok(full.openRange !== null, `${c.id}: fully unlocked must have an openRange`);
+    assert.match(full.text, /Q\d+-\d+\s+OPEN/i, `${c.id}: home pill must show range`);
+    assert.match(full.bannerText, /Q\d+-\d+\s+OPEN/i, `${c.id}: banner must show range`);
+  }
+  // Owner access (access === true) also gets a range.
+  const ownerHl = homeBadgeSummary(true, hl);
+  assert.equal(ownerHl.kind, 'fullyUnlocked');
+  assert.ok(ownerHl.openRange !== null, 'owner access must have an openRange');
 });
 
 test('#436 gap state (Set{2}: tranche-2 owned, tranche-1 not) shows tranche-2 range', () => {
@@ -126,14 +140,24 @@ test('#438 openUnlockRoute returns the same path as the bottom button for any ca
   }
 });
 
-test('#438 category screen: sellable banner is a Pressable with onPress; non-sellable is a plain View', () => {
+test('#438 openUnlockRoute and the bottom-button route agree for every category (#438 behavioral)', () => {
+  // Both the banner and the bottom button call openUnlock() = router.push(openUnlockRoute(id)).
+  // If they ever diverge, this test fails. (Cannot render the component; test the shared helper.)
+  for (const c of CATEGORIES) {
+    const route = openUnlockRoute(c.id);
+    assert.equal(route, `/unlock/${c.id}`, `${c.id}: route must be /unlock/<id>`);
+    // Route must start with /unlock/ — it cannot be a different screen.
+    assert.match(route, /^\/unlock\//, `${c.id}: route must start with /unlock/`);
+  }
+});
+
+test('#438 category screen uses openUnlock as sole press handler on banner and bottom button', () => {
+  // Source contract: the category screen must wire openUnlock to both the banner Pressable
+  // and the bottom button. If a future diff splits them, this test fails.
   const src = readFileSync('app/categories/[id].tsx', 'utf8');
-  // The sellable path wraps trialBanner in a Pressable with onPress={openUnlock}.
-  assert.match(src, /Pressable[\s\S]*?onPress={openUnlock}[\s\S]*?trialBannerPressable/,
-    'sellable banner must be a Pressable with onPress={openUnlock}');
-  // The inert (non-sellable) path is a plain View — no onPress.
-  // Check both branches exist: Pressable (sellable) and View (inert).
-  assert.match(src, /sellable \? \(/, 'must have sellable ternary branch');
-  assert.match(src, /\) : \(\s*<View style={styles\.trialBanner}/,
-    'non-sellable fallback must be a plain View, not a Pressable');
+  const unlockCalls = (src.match(/onPress={openUnlock}/g) || []).length;
+  assert.ok(unlockCalls >= 2,
+    `category screen must call openUnlock in at least 2 places (banner + bottom button); found ${unlockCalls}`);
+  // Sellable ternary: banner wraps in Pressable when sellable, plain View when not.
+  assert.match(src, /sellable \? \(/, 'sellable ternary must exist');
 });

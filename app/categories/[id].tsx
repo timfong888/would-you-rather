@@ -155,7 +155,7 @@ export default function CategoryScreen() {
         {paid && !nextTranche && (
           <View style={[styles.trialBanner, styles.unlockedBanner]}>
             <Text style={[styles.trialBannerText, styles.unlockedBannerText]}>
-              🔓 Unlocked — all {total} questions available
+              {badgeSummary.bannerText}
             </Text>
           </View>
         )}
