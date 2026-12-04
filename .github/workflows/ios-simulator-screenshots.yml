@@ -48,37 +48,40 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
+      # getCollaboratorPermissionLevel is a GitHub App administration endpoint;
+      # administration:read is required for the token to call it.
+      administration: read
+    # Rerun guard: on a rerun triggered by a different actor, triggering_actor != actor;
+    # the gate is skipped, which also skips all downstream jobs silently.
     if: >
-      github.event_name == 'workflow_dispatch' ||
-      (github.event_name == 'issues' && github.event.label.name == 'capture-screenshots') ||
-      (github.event_name == 'issue_comment' && startsWith(github.event.comment.body, '/capture'))
+      github.triggering_actor == github.actor && (
+        github.event_name == 'workflow_dispatch' ||
+        github.event_name == 'workflow_call' ||
+        (github.event_name == 'issues' && github.event.label.name == 'capture-screenshots') ||
+        (github.event_name == 'issue_comment' && contains(github.event.comment.body, '/capture'))
+      )
     steps:
-      - name: Check label sender is repo owner
-        if: github.event_name == 'issues'
-        run: |
-          SENDER="${{ github.event.sender.login }}"
-          OWNER="${{ github.repository_owner }}"
-          if [ "$SENDER" = "$OWNER" ]; then
-            echo "sender=$SENDER is repo owner — authorized"
-          else
-            echo "ERROR: sender=$SENDER is not repo owner ($OWNER) — only the repo owner can trigger via label"
-            exit 1
-          fi
-
-      - name: Check commenter has write access
-        if: github.event_name == 'issue_comment'
-        env:
-          ASSOC: ${{ github.event.comment.author_association }}
-        run: |
-          case "$ASSOC" in
-            OWNER|MEMBER|COLLABORATOR)
-              echo "author_association=$ASSOC — authorized"
-              ;;
-            *)
-              echo "ERROR: author_association=$ASSOC — OWNER, MEMBER, or COLLABORATOR required"
-              exit 1
-              ;;
-          esac
+      # issues.labeled has no author_association field on the sender; use the
+      # Collaborators API to verify OWNER/MEMBER/COLLABORATOR (write+) for both
+      # issues.labeled and issue_comment in one unified step.
+      - name: Check actor has write access (issues.labeled and issue_comment)
+        if: github.event_name == 'issues' || github.event_name == 'issue_comment'
+        uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7
+        with:
+          github-token: ${{ github.token }}
+          script: |
+            const { data } = await github.rest.repos.getCollaboratorPermissionLevel({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              username: context.actor,
+            });
+            const perm = data.permission;
+            if (!['admin', 'write'].includes(perm)) {
+              core.setFailed(
+                `${context.actor} needs write access to trigger capture (got: ${perm})`
+              );
+            }
+            core.info(`${context.actor} (${perm}) — authorized`);
 
   # Fast gate: validates every Maestro assertion text exists in app source.
   # Runs on ubuntu-latest in <1 min so a stale assertion fails before the

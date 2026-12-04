@@ -37,7 +37,8 @@ jobs:
   # build and an auto-merge before reaching the upload actor check.
   capture:
     name: Capture screenshots (apply only)
-    if: inputs.apply && github.actor == 'timfong888'
+    # Rerun guard: triggering_actor differs from actor on a rerun initiated by another user.
+    if: inputs.apply && github.actor == 'timfong888' && github.triggering_actor == 'timfong888'
     permissions:
       contents: write
       pull-requests: write
@@ -51,6 +52,7 @@ jobs:
     if: >
       always() &&
       github.actor == 'timfong888' &&
+      github.triggering_actor == 'timfong888' &&
       (!inputs.apply || needs.capture.result == 'success')
     environment: apple-ops
     timeout-minutes: 15
