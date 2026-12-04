@@ -44,22 +44,22 @@ test('the tranche cut rule is gone', () => {
   assert.equal('SELLABLE_TRANCHE_MAX' in questions, false);
 });
 
-test('buying cat_<id> opens all tranches (backward compat); single-tranche fully open; cat_<id>_2 opens tranche 2', () => {
-  // Single-tranche categories: cat_<id> opens everything
+test('cat_<id>_1 opens tranche 1 only; cat_<id>_1 + cat_<id>_2 opens everything; cat_<id>_2 opens tranche 2 only', () => {
+  // Single-tranche categories: cat_<id>_1 opens everything (only one tranche exists)
   for (const c of paidCats.filter((c) => getTranches(c).length === 1)) {
-    const state = { ...base, entitlements: new Set([`cat_${c.id}`]) };
+    const state = { ...base, entitlements: new Set([`cat_${c.id}_1`]) };
     const access = openTranchesFor(state, c);
     getCategoryQuestions(c.id).forEach((_, i) => assert.equal(isQuestionLocked(c, i, access), false, `${c.id} ${i}`));
     assert.equal(getAccessibleQuestions(c, access).length, getCategoryQuestions(c.id).length, c.id);
   }
-  // Multi-tranche (40q): cat_<id> opens ALL tranches (backward compat — was sold as "all questions after free 5")
+  // Multi-tranche (40q): cat_<id>_1 opens only tranche 1
   const td = CATEGORIES.find((c) => c.id === 'tech-dystopia')!;
-  const t1 = { ...base, entitlements: new Set(['cat_tech-dystopia']) };
+  const t1 = { ...base, entitlements: new Set(['cat_tech-dystopia_1']) };
   const access1 = openTranchesFor(t1, td);
   assert.equal(isQuestionLocked(td, 5, access1), false, 'Q6 open');
   assert.equal(isQuestionLocked(td, 19, access1), false, 'Q20 open');
-  assert.equal(isQuestionLocked(td, 20, access1), false, 'Q21 open (cat_<id> grants all tranches)');
-  assert.equal(getAccessibleQuestions(td, access1).length, 40, 'all 40 questions accessible');
+  assert.equal(isQuestionLocked(td, 20, access1), true, 'Q21 locked (tranche 2 not purchased)');
+  assert.equal(getAccessibleQuestions(td, access1).length, 20, 'tranche 1 (Q6-Q20) + 5 free = 20 accessible');
   // cat_<id>_2 opens tranche 2 only (not tranche 1)
   const t2 = { ...base, entitlements: new Set(['cat_tech-dystopia_2']) };
   const access2 = openTranchesFor(t2, td);
@@ -70,7 +70,7 @@ test('buying cat_<id> opens all tranches (backward compat); single-tranche fully
 test('with nothing bought only the first 5 play; another category\'s purchase opens nothing; cat_<id>_2 opens tranche 2', () => {
   const td = CATEGORIES.find((c) => c.id === 'tech-dystopia')!;
   assert.equal(getAccessibleQuestions(td, openTranchesFor(base, td)).length, 5);
-  assert.equal(getAccessibleQuestions(td, openTranchesFor({ ...base, entitlements: new Set(['cat_high-life']) }, td)).length, 5);
+  assert.equal(getAccessibleQuestions(td, openTranchesFor({ ...base, entitlements: new Set(['cat_high-life_1']) }, td)).length, 5);
   // cat_tech-dystopia_2 opens tranche 2 (q21-q40 = 20q) + 5 free = 25 accessible
   assert.equal(getAccessibleQuestions(td, openTranchesFor({ ...base, entitlements: new Set(['cat_tech-dystopia_2']) }, td)).length, 25, 'tranche 2 without tranche 1 adds 20 questions to the 5 free');
 });
@@ -81,10 +81,10 @@ test('premium_all opens tranche 1 of all categories (adult and kids); owner acce
     assert.ok(premiumAll instanceof Set, `${c.id}: premium_all returns Set (#238)`);
     assert.ok((premiumAll as Set<number>).has(1), `${c.id}: tranche 1 open`);
     assert.equal(openTranchesFor({ ...base, ownerAccess: true }, c), true, c.id);
-    // web bare-id unlock opens tranche 1 only
-    const web = openTranchesFor({ ...base, testUnlockEnabled: true, testUnlocks: new Set([c.id]) }, c);
-    assert.ok(web instanceof Set, `${c.id}: web unlock returns Set`);
-    assert.ok((web as Set<number>).has(1), `${c.id}: web unlock opens tranche 1`);
+    // cat_<id>_1 test unlock opens tranche 1
+    const web = openTranchesFor({ ...base, testUnlockEnabled: true, testUnlocks: new Set([`cat_${c.id}_1`]) }, c);
+    assert.ok(web instanceof Set, `${c.id}: cat_<id>_1 test unlock returns Set`);
+    assert.ok((web as Set<number>).has(1), `${c.id}: cat_<id>_1 test unlock opens tranche 1`);
   }
 });
 

@@ -55,14 +55,13 @@ export function paidCategories(categories: CategoryDef[] = CATEGORIES): Category
 
 /**
  * A category is "entitled" when the entitlement set contains premium_all (tranche 1 of every
- * category), the new tranche-1 entitlement (cat_<id>_1), or the legacy D22 entitlement (cat_<id>).
+ * category) or the tranche-1 entitlement (cat_<id>_1).
  * Used for binary category-level access checks (can the player enter this category at all?);
  * per-question access uses openTranchesFor.
  */
 export function isCategoryEntitled(active: ReadonlySet<string> | readonly string[], id: CategoryId | string): boolean {
   const set = active instanceof Set ? active : new Set(active as readonly string[]);
-  const legacyEntId = `cat_${id}`;
-  return set.has(ENTITLEMENT_ALL) || set.has(entitlementForCategory(id)) || set.has(legacyEntId);
+  return set.has(ENTITLEMENT_ALL) || set.has(entitlementForCategory(id));
 }
 
 export interface CatalogProduct {

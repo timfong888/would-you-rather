@@ -14,13 +14,13 @@ function fakeSdk(overrides: Partial<SdkLike> = {}) {
     configure: () => {
       calls.configure++;
     },
-    getCustomerInfo: async () => info('cat_high-life'),
+    getCustomerInfo: async () => info('cat_high-life_1'),
     getOfferings: async () => ({
       all: { default: { availablePackages: [pkg('wyr_premium_all', '$4.99'), pkg('wyr_unlock_high_life', '$1.99')] } },
       current: null,
     }),
     purchasePackage: async () => ({ customerInfo: info('premium_all') }),
-    restorePurchases: async () => info('cat_high-life'),
+    restorePurchases: async () => info('cat_high-life_1'),
     addCustomerInfoUpdateListener: () => {
       calls.added++;
     },
@@ -54,7 +54,7 @@ test('configure runs once however many calls', async () => {
 
 test('getEntitlements and getPrices read the default offering', async () => {
   const p = createPurchases(fakeSdk().sdk, 'test_key');
-  assert.deepEqual(await p.getEntitlements(), ['cat_high-life']);
+  assert.deepEqual(await p.getEntitlements(), ['cat_high-life_1']);
   assert.deepEqual(await p.getPrices(), { wyr_premium_all: '$4.99', wyr_unlock_high_life: '$1.99' });
 });
 
@@ -100,7 +100,7 @@ test('user cancel is quiet; any other error is thrown', async () => {
 });
 
 test('restore returns the active entitlements', async () => {
-  assert.deepEqual(await createPurchases(fakeSdk().sdk, 'k').restore(), ['cat_high-life']);
+  assert.deepEqual(await createPurchases(fakeSdk().sdk, 'k').restore(), ['cat_high-life_1']);
 });
 
 test('listener: registered after configure, delivers entitlements, removed on cleanup', async () => {
@@ -115,8 +115,8 @@ test('listener: registered after configure, delivers entitlements, removed on cl
   const off = p.onEntitlementsChange((a) => seen.push(a));
   await new Promise((r) => setTimeout(r, 0));
   assert.ok(registered);
-  registered!(info('cat_deep-desires'));
-  assert.deepEqual(seen, [['cat_deep-desires']]);
+  registered!(info('cat_deep-desires_1'));
+  assert.deepEqual(seen, [['cat_deep-desires_1']]);
   off();
   assert.equal(calls.removed, 1);
 });

@@ -14,14 +14,14 @@ function memStore(init: Record<string, string> = {}): KeyValueStore & { data: Re
 function fakeSdk(instance: Partial<WebPurchasesInstance> = {}) {
   const calls = { load: 0, configure: [] as { apiKey: string; appUserId: string }[], purchased: [] as string[] };
   const inst: WebPurchasesInstance = {
-    getCustomerInfo: async () => info('cat_high-life'),
+    getCustomerInfo: async () => info('cat_high-life_1'),
     getOfferings: async () => ({
       all: { default: { availablePackages: [pkg('wyr_premium_all', '$4.99'), pkg('wyr_unlock_high_life', '$1.99')] } },
       current: null,
     }),
     purchase: async ({ rcPackage }) => {
       calls.purchased.push(rcPackage.webBillingProduct.identifier);
-      return { customerInfo: info('cat_high-life', 'premium_all') };
+      return { customerInfo: info('cat_high-life_1', 'premium_all') };
     },
     ...instance,
   };
@@ -87,7 +87,7 @@ test('first purchase creates and stores an anonymous id, buys the right package,
   const store = memStore();
   const p = createWebPurchases({ apiKey: SANDBOX, deployEnv: 'preview', loadSdk, store });
   const r = await p.purchase('wyr_unlock_high_life');
-  assert.deepEqual(r, { status: 'success', entitlements: ['cat_high-life', 'premium_all'] });
+  assert.deepEqual(r, { status: 'success', entitlements: ['cat_high-life_1', 'premium_all'] });
   assert.equal(store.data[WEB_USER_STORAGE_KEY], '$RCAnonymousID:abc');
   assert.deepEqual(calls.configure, [{ apiKey: SANDBOX, appUserId: '$RCAnonymousID:abc' }]);
   assert.deepEqual(calls.purchased, ['wyr_unlock_high_life']);
@@ -100,9 +100,9 @@ test('a returning buyer: entitlements and prices are read for the stored id', as
   const { loadSdk, calls } = fakeSdk();
   const store = memStore({ [WEB_USER_STORAGE_KEY]: 'user-1' });
   const p = createWebPurchases({ apiKey: LIVE, deployEnv: 'production', loadSdk, store });
-  assert.deepEqual(await p.getEntitlements(), ['cat_high-life']);
+  assert.deepEqual(await p.getEntitlements(), ['cat_high-life_1']);
   assert.deepEqual(await p.getPrices(), { wyr_premium_all: '$4.99', wyr_unlock_high_life: '$1.99' });
-  assert.deepEqual(await p.restore(), ['cat_high-life']);
+  assert.deepEqual(await p.restore(), ['cat_high-life_1']);
   assert.equal(calls.configure[0].appUserId, 'user-1');
 });
 
@@ -140,5 +140,5 @@ test('a failed SDK load is retried on the next call', async () => {
   };
   const p = createWebPurchases({ apiKey: SANDBOX, deployEnv: 'preview', loadSdk, store: memStore({ [WEB_USER_STORAGE_KEY]: 'u' }) });
   await assert.rejects(p.getEntitlements(), /network/);
-  assert.deepEqual(await p.getEntitlements(), ['cat_high-life']);
+  assert.deepEqual(await p.getEntitlements(), ['cat_high-life_1']);
 });

@@ -60,19 +60,14 @@ test('with nothing owned, exactly the first 5 are playable in every grown-up cat
   }
 });
 
-test('openTranchesFor: cat_<id> (legacy D22) opens all tranches (backward compat); new cat_<id>_1 opens only tranche 1; another category opens nothing', () => {
+test('openTranchesFor: cat_<id>_1 opens only tranche 1; cat_<id>_1 + cat_<id>_2 opens all tranches; another category opens nothing', () => {
   const td = adult.find((c) => c.id === 'tech-dystopia')!;
   assert.deepEqual([...(openTranchesFor(base, td) as Set<number>)], []);
-  // Legacy D22 entitlement: cat_<id> (no suffix) must still open all tranches.
-  const legacy = openTranchesFor({ ...base, entitlements: new Set(['cat_tech-dystopia']) }, td);
-  assert.equal(getAccessibleQuestions(td, legacy).length, 40, 'cat_tech-dystopia (legacy) opens all tranches (backward compat)');
-  assert.equal(isQuestionLocked(td, 19, legacy), false, 'Q20 is open');
-  assert.equal(isQuestionLocked(td, 20, legacy), false, 'Q21 also open (tranche 2 included via backward compat)');
-  // New tranche-1 entitlement: cat_<id>_1 opens only tranche 1 so tranche 2 can be sold.
+  // Tranche-1 entitlement: cat_<id>_1 opens only tranche 1 so tranche 2 can be sold separately.
   const newT1 = openTranchesFor({ ...base, entitlements: new Set(['cat_tech-dystopia_1']) }, td);
   assert.equal(getAccessibleQuestions(td, newT1).length, 20, 'cat_tech-dystopia_1 opens only Q6-Q20');
-  assert.equal(isQuestionLocked(td, 20, newT1), true, 'Q21 still locked for new tranche-1 buyer');
-  // Both new entitlements open all 40.
+  assert.equal(isQuestionLocked(td, 20, newT1), true, 'Q21 still locked for tranche-1 buyer');
+  // Both entitlements open all 40.
   const bought2 = openTranchesFor({ ...base, entitlements: new Set(['cat_tech-dystopia_1', 'cat_tech-dystopia_2']) }, td);
   assert.equal(getAccessibleQuestions(td, bought2).length, 40, 'tranche-1 + tranche-2 → all 40 questions');
   assert.equal(isQuestionLocked(td, 39, bought2), false);
@@ -89,10 +84,8 @@ test('premium_all yields Set({1}) for all adult categories (#238); owner access 
     const testPack = openTranchesFor({ ...base, testUnlocks: new Set([ENTITLEMENT_ALL]), testUnlockEnabled: true }, c);
     assert.ok(testPack instanceof Set, `${c.id}: test pack returns Set`);
     assert.ok((testPack as Set<number>).has(1), `${c.id}: test pack opens tranche 1`);
-    // web bare-id unlock is D22 backward compat — opens all tranches (including tranche 1)
-    const web = openTranchesFor({ ...base, testUnlocks: new Set([c.id]), testUnlockEnabled: true }, c);
-    assert.ok(web instanceof Set, `${c.id}: web unlock returns Set`);
-    assert.ok((web as Set<number>).has(1), `${c.id}: web unlock opens tranche 1`);
+    // bare id test unlock no longer grants tranches — use cat_<id>_1 test unlock instead
+    assert.deepEqual([...(openTranchesFor({ ...base, testUnlocks: new Set([c.id]), testUnlockEnabled: true }, c) as Set<number>)], [], `${c.id}: bare id test unlock grants no tranches`);
     assert.deepEqual([...(openTranchesFor({ ...base, testUnlocks: new Set([c.id]), testUnlockEnabled: false }, c) as Set<number>)], [], c.id);
   }
 });
