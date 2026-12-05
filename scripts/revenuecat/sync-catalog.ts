@@ -30,6 +30,9 @@ const KEY = process.env.REVENUECAT_API_KEY ?? 'proxy-injected';
 const argApp = process.argv.indexOf('--app');
 const APP_ID = argApp > -1 ? process.argv[argApp + 1] : (process.env.REVENUECAT_APP_ID ?? 'app4a3e1a9c34');
 
+const argMaxTranche = process.argv.indexOf('--max-tranche');
+const MAX_TRANCHE = argMaxTranche > -1 ? parseInt(process.argv[argMaxTranche + 1], 10) : Infinity;
+
 async function api<T = any>(method: string, path: string, body?: unknown): Promise<T> {
   const res = await fetch(`${BASE}${path}`, {
     method,
@@ -61,7 +64,7 @@ async function main() {
     throw new Error(`App ${APP_ID} is ${app.type}. This script handles ${SUPPORTED.join(', ')}.`);
   }
 
-  const catalog = buildCatalog();
+  const catalog = buildCatalog().filter((p) => p.tranche <= MAX_TRANCHE);
   const products = new Map<string, any>((await listAll('/products')).filter((p) => p.app_id === APP_ID).map((p) => [p.store_identifier, p]));
   const entitlements = new Map<string, any>((await listAll('/entitlements')).map((e) => [e.lookup_key, e]));
 
@@ -95,7 +98,7 @@ async function main() {
     // Entitlement
     let ent = entitlements.get(item.entitlementId);
     if (!ent) {
-      ent = await api('POST', '/entitlements', { lookup_key: item.entitlementId, display_name: item.title });
+      ent = await api('POST', '/entitlements', { lookup_key: item.entitlementId, display_name: item.entitlementId });
       entitlements.set(item.entitlementId, ent);
       summary.entitlements++;
     }
@@ -119,7 +122,7 @@ async function main() {
     const key = item.entitlementId; // package id = entitlement id, one package per product
     let pkg = packages.find((p) => p.lookup_key === key);
     if (!pkg) {
-      pkg = await api('POST', `/offerings/${offering.id}/packages`, { lookup_key: key, display_name: item.title });
+      pkg = await api('POST', `/offerings/${offering.id}/packages`, { lookup_key: key, display_name: key });
       summary.packages++;
     }
     const product = products.get(item.productId);
