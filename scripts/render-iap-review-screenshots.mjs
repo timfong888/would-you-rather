@@ -90,9 +90,12 @@ const inDist = (f) => {
 };
 
 /**
- * Build the web app in a temporary git worktree of HEAD with two patches applied:
- *  1. contexts/UnlockedContext.tsx: loadFromStorage() reads from localStorage unconditionally
- *     (removes the !FREE_UNLOCK guard) so the script can inject tranche-1 entitlements.
+ * Build the web app in a temporary git worktree of HEAD with three patches applied:
+ *  1. contexts/UnlockedContext.tsx: (a) remove the !FREE_UNLOCK guard so localStorage is
+ *     always readable; (b) set FREE_UNLOCK = true so openTranchesFor receives
+ *     testUnlockEnabled: true and grantSets() includes the injected entitlements.
+ *     Without (b), testUnlocks is never consulted and nextTranche.k stays 1, so the
+ *     script captures the tranche-1 paywall again instead of tranche-2.
  *  2. app/unlock/[id].tsx: sellable condition extended from k===1 to k<=2 so the tranche-2
  *     buy button is active.
  * Returns { dist, cleanup }. The caller's working tree is not touched.
@@ -114,11 +117,17 @@ export function buildTranche2Sellable() {
   try {
     execFileSync('git', ['worktree', 'add', '--detach', wt, 'HEAD'], { cwd: ROOT, stdio: 'ignore' });
 
-    // Patch 1: remove the !FREE_UNLOCK guard so localStorage is always readable.
+    // Patch 1a: remove the !FREE_UNLOCK guard so localStorage is always readable.
+    // Patch 1b: set FREE_UNLOCK = true so openTranchesFor receives testUnlockEnabled: true,
+    //           which causes grantSets() to include the injected localStorage entitlements.
+    //           Without this, testUnlocks is ignored and nextTranche.k stays 1, producing
+    //           another tranche-1 screenshot instead of the tranche-2 paywall.
     const ctxFile = path.join(wt, 'contexts/UnlockedContext.tsx');
     const ctxOriginal = fs.readFileSync(ctxFile, 'utf8');
-    const ctxPatched = ctxOriginal.replace(/if \(!FREE_UNLOCK\) return new Set\(\);[\r\n]+/, '');
+    let ctxPatched = ctxOriginal.replace(/if \(!FREE_UNLOCK\) return new Set\(\);[\r\n]+/, '');
     if (ctxPatched === ctxOriginal) throw new Error('!FREE_UNLOCK guard not found in contexts/UnlockedContext.tsx');
+    ctxPatched = ctxPatched.replace('export const FREE_UNLOCK = WEB_FREE_UNLOCK;', 'export const FREE_UNLOCK = true;');
+    if (!ctxPatched.includes('export const FREE_UNLOCK = true;')) throw new Error('FREE_UNLOCK constant not found in contexts/UnlockedContext.tsx');
     fs.writeFileSync(ctxFile, ctxPatched);
 
     // Patch 2: extend the sellable condition from k===1 to k<=2.
