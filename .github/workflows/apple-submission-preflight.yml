@@ -42,6 +42,4 @@ jobs:
         run: pip install -r scripts/requirements-header-assets.txt
 
       - name: Run preflight
-        # --headers-only skips the 26-byte fixture screenshots in store/ios/screenshots/.
-        # Remove this flag once real submission screenshots are committed.
-        run: python3 scripts/submission-preflight.py --headers-only
+        run: python3 scripts/submission-preflight.py
