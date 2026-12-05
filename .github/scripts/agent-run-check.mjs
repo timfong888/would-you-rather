@@ -16,7 +16,9 @@ function out(key, value) {
 
 const name = (process.env.WORKFLOW_NAME ?? '').trim();
 const allowlist = JSON.parse(readFileSync(allowlistPath, 'utf8'));
-const entry = allowlist.workflows[name];
+const entry = Object.prototype.hasOwnProperty.call(allowlist.workflows, name)
+  ? allowlist.workflows[name]
+  : undefined;
 
 if (!entry) {
   out('valid', 'false');

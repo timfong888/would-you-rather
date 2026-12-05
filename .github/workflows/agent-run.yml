@@ -2,7 +2,7 @@ name: Agent run (issue comment dispatch)
 
 # Dispatches allowlisted workflows from an issue comment: /run <workflow> [key=value ...]
 #
-# No commenter check: agent comments post under Tim's account, so a check proves nothing.
+# Author check: only comments from 'timfong888' are accepted.
 # Controls: .github/agent-run-allowlist.json (which workflows may run) + environment gate
 # (agent-dispatch-gate with required reviewer timfong888) for one-way actions.
 #
@@ -28,7 +28,7 @@ jobs:
 
   parse:
     name: Parse /run command
-    if: startsWith(github.event.comment.body, '/run ')
+    if: startsWith(github.event.comment.body, '/run ') && github.event.comment.user.login == 'timfong888'
     runs-on: ubuntu-latest
     outputs:
       workflow: ${{ steps.parse.outputs.workflow }}
@@ -90,10 +90,16 @@ jobs:
             --method POST \
             "/repos/${GITHUB_REPOSITORY}/actions/workflows/${WORKFLOW_FILE}/dispatches" \
             --input -
-          sleep 5
-          RUN_URL=$(gh api \
-            "/repos/${GITHUB_REPOSITORY}/actions/workflows/${WORKFLOW_FILE}/runs?per_page=1" \
-            --jq '.workflow_runs[0].html_url // "unknown"')
+          DISPATCH_TIME=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+          RUN_URL=""
+          for i in $(seq 1 12); do
+            sleep 5
+            RUN_URL=$(gh api \
+              "/repos/${GITHUB_REPOSITORY}/actions/workflows/${WORKFLOW_FILE}/runs?per_page=5&event=workflow_dispatch" \
+              --jq "first(.workflow_runs[] | select(.created_at >= \"${DISPATCH_TIME}\") | .html_url) // \"\"")
+            [ -n "$RUN_URL" ] && break
+          done
+          [ -z "$RUN_URL" ] && RUN_URL="(run not yet visible)"
           echo "run_url=$RUN_URL" >> "$GITHUB_OUTPUT"
 
       - name: Post run link on issue
