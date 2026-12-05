@@ -4,7 +4,9 @@
 
 Created in App Store Connect by hand, or by the **Apple IAP create** workflow (`.github/workflows/apple-iap-create.yml`, input `store/ios/iap-products.json`): dry run by default, writes only with `apply=true` and `confirm=CREATE-16-IAPS`, run only with Tim's go. The create workflow skips ids that exist. Prices are the ones Tim approved on 2026-11-18. Product ids match `lib/tranche-rule.ts` and the RevenueCat Test Store catalog exactly.
 
-**Status as of 2026-12-04:** 17 tranche-1 products EXIST in App Store Connect (`READY_TO_SUBMIT`). 16 tranche-2 products (all 16 categories now have ≥35 questions) are NEW — not yet created. `kids-family` is free and has no product. Midnight Secrets and Deep Desires are excluded from iOS v1 (Tim, 2026-11-18); their products are not listed.
+**Status as of 2026-12-05:** 17 tranche-1 products EXIST in App Store Connect (`READY_TO_SUBMIT`). 16 tranche-2 products (all 16 categories now have ≥35 questions) are NEW — not yet created. `kids-family` is free and has no product. Midnight Secrets and Deep Desires are excluded from iOS v1 (Tim, 2026-11-18); their products are not listed.
+
+**Review screenshots (2026-12-05):** 33 PNGs committed to `store/ios/iap-review/` — 17 tranche-1 and 16 tranche-2. The 16 tranche-2 PNGs are placeholder copies of their tranche-1 counterparts (same paywall component, same $1.99 price). Tim should re-generate them with `node scripts/render-iap-review-screenshots.mjs --t2-sellable` (after `npm install` and `npm run build:web`) before uploading to App Store Connect. The script builds a patched dist that shows the tranche-2 paywall with an active buy button, then renders each shot from `/unlock/<slug>` with tranche-1 localStorage injection.
 
 All products are **Non-Consumable**, USD $1.99 (pack: $4.99). Localization: English (US). Family Sharing: off.
 

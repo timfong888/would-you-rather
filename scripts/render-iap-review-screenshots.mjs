@@ -43,15 +43,22 @@ const spec = JSON.parse(fs.readFileSync(path.join(ROOT, 'store/ios/iap-products.
 /** Which paywall sells each product, and the text the shot must show. */
 export const YOUNG_PRODUCTS = /^wyr_unlock_(tiny_choices|make_believe|giggle_factory|road_trip_rally|dinner_table|heart_to_heart|future_me|real_talk|holiday_table)$/;
 
-export function shotPlan(products, { youngSellable = false } = {}) {
+/** Tranche-2 product id pattern. */
+const TRANCHE2_PRODUCT = /^wyr_unlock_.+_2$/;
+
+export function shotPlan(products, { youngSellable = false, t2Sellable = false } = {}) {
   return products.map((p) => {
-    // Tranche-2 products need a device screenshot (requires tranche 1 to be purchased first).
-    if (p.reviewShot === 'device') {
-      return { ...p, route: null, mustShow: [], renderable: false };
-    }
     if (p.productId === 'wyr_premium_all') {
       // The pack is sold on every category paywall ("Or unlock every category").
       return { ...p, route: '/unlock/high-life', mustShow: [`$${p.priceUsd}`, 'unlock every category'], renderable: youngSellable || !YOUNG_PRODUCTS.test(p.productId) };
+    }
+    // Tranche-2 products: render from the base-category paywall in the t2 state.
+    // The script simulates tranche-1 ownership (localStorage injection) and builds a patched
+    // dist (--t2-sellable worktree) that shows k=2 as purchasable. Without the flag these are
+    // skipped and the caller must generate them via a device screenshot instead.
+    if (TRANCHE2_PRODUCT.test(p.productId)) {
+      const baseSlug = p.productId.replace(/^wyr_unlock_/, '').replace(/_2$/, '').replace(/_/g, '-');
+      return { ...p, isTranche2: true, route: `/unlock/${baseSlug}`, mustShow: [`$${p.priceUsd}`], renderable: t2Sellable };
     }
     const category = p.productId.replace(/^wyr_unlock_/, '').replace(/_/g, '-');
     return { ...p, route: `/unlock/${category}`, mustShow: [`$${p.priceUsd}`, p.displayName], renderable: youngSellable || !YOUNG_PRODUCTS.test(p.productId) };
@@ -81,6 +88,61 @@ const inDist = (f) => {
     return null;
   }
 };
+
+/**
+ * Build the web app in a temporary git worktree of HEAD with two patches applied:
+ *  1. contexts/UnlockedContext.tsx: loadFromStorage() reads from localStorage unconditionally
+ *     (removes the !FREE_UNLOCK guard) so the script can inject tranche-1 entitlements.
+ *  2. app/unlock/[id].tsx: sellable condition extended from k===1 to k<=2 so the tranche-2
+ *     buy button is active.
+ * Returns { dist, cleanup }. The caller's working tree is not touched.
+ * The render loop injects localStorage with the tranche-1 entitlement id via addInitScript.
+ */
+export function buildTranche2Sellable() {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wyr-t2-'));
+  const wt = path.join(dir, 'wt');
+  let done = false;
+  const cleanup = () => {
+    if (done) return;
+    done = true;
+    try { fs.unlinkSync(path.join(wt, 'node_modules')); } catch {}
+    try { execFileSync('git', ['worktree', 'remove', '--force', wt], { cwd: ROOT, stdio: 'ignore' }); } catch {}
+    try { execFileSync('git', ['worktree', 'prune'], { cwd: ROOT, stdio: 'ignore' }); } catch {}
+    fs.rmSync(dir, { recursive: true, force: true });
+  };
+  for (const [sig, code] of [['SIGINT', 130], ['SIGTERM', 143], ['SIGHUP', 129]]) process.once(sig, () => { cleanup(); process.exit(code); });
+  try {
+    execFileSync('git', ['worktree', 'add', '--detach', wt, 'HEAD'], { cwd: ROOT, stdio: 'ignore' });
+
+    // Patch 1: remove the !FREE_UNLOCK guard so localStorage is always readable.
+    const ctxFile = path.join(wt, 'contexts/UnlockedContext.tsx');
+    const ctxOriginal = fs.readFileSync(ctxFile, 'utf8');
+    const ctxPatched = ctxOriginal.replace(/if \(!FREE_UNLOCK\) return new Set\(\);[\r\n]+/, '');
+    if (ctxPatched === ctxOriginal) throw new Error('!FREE_UNLOCK guard not found in contexts/UnlockedContext.tsx');
+    fs.writeFileSync(ctxFile, ctxPatched);
+
+    // Patch 2: extend the sellable condition from k===1 to k<=2.
+    const unlockFile = path.join(wt, 'app/unlock/[id].tsx');
+    const unlockOriginal = fs.readFileSync(unlockFile, 'utf8');
+    const unlockPatched = unlockOriginal.replace(
+      /\(WEB_FREE_UI \|\| nextTranche\.k === 1\)/,
+      '(WEB_FREE_UI || nextTranche.k <= 2)'
+    );
+    if (unlockPatched === unlockOriginal) throw new Error('sellable condition not found in app/unlock/[id].tsx');
+    fs.writeFileSync(unlockFile, unlockPatched);
+
+    fs.symlinkSync(path.join(ROOT, 'node_modules'), path.join(wt, 'node_modules'));
+    execFileSync('npm', ['run', 'build:web'], {
+      cwd: wt,
+      stdio: 'inherit',
+      env: { ...process.env, EXPO_PUBLIC_DEPLOY_ENV: 'development', EXPO_PUBLIC_RC_WEB_KEY: 'rcb_sb_screenshot' },
+    });
+  } catch (e) {
+    cleanup();
+    throw e;
+  }
+  return { dist: path.join(wt, 'dist'), cleanup };
+}
 
 /**
  * Build the web app in a temporary git worktree of HEAD with SELLABLE_YOUNG_TRANCHES = true.
@@ -131,16 +193,22 @@ async function passGate(page) {
 
 async function main() {
   const youngSellable = process.argv.includes('--young-sellable');
-  const build = youngSellable ? buildYoungSellable() : null;
+  const t2Sellable = process.argv.includes('--t2-sellable');
+  if (youngSellable && t2Sellable) {
+    console.error('error: --young-sellable and --t2-sellable cannot be used together; run each separately.');
+    process.exitCode = 1;
+    return;
+  }
+  const build = youngSellable ? buildYoungSellable() : (t2Sellable ? buildTranche2Sellable() : null);
   try {
-    const failed = await render(build ? build.dist : process.env.DIST || path.join(ROOT, 'dist'), youngSellable);
-    if (failed) process.exitCode = 1; // set after cleanup below, so the worktree is always removed
+    const failed = await render(build ? build.dist : process.env.DIST || path.join(ROOT, 'dist'), youngSellable, t2Sellable);
+    if (failed) process.exitCode = 1;
   } finally {
     if (build) build.cleanup();
   }
 }
 
-async function render(distDir, youngSellable) {
+async function render(distDir, youngSellable, t2Sellable = false) {
   DIST = fs.realpathSync(path.resolve(distDir));
   const server = http.createServer((req, res) => {
     let u;
@@ -158,9 +226,9 @@ async function render(distDir, youngSellable) {
   const { chromium } = require('playwright');
   const browser = await chromium.launch();
   let failed = 0;
-  for (const shot of shotPlan(spec.products, { youngSellable })) {
+  for (const shot of shotPlan(spec.products, { youngSellable, t2Sellable })) {
     if (!shot.renderable) {
-      if (shot.reviewShot === 'device') console.log(`SKIP ${shot.productId}: needs device shot (render after purchasing tranche 1)`);
+      if (shot.isTranche2) console.log(`SKIP ${shot.productId}: needs --t2-sellable`);
       else console.log(`SKIP ${shot.productId}: needs --young-sellable`);
       continue;
     }
@@ -169,6 +237,16 @@ async function render(distDir, youngSellable) {
     const page = await ctx.newPage();
     // Belt and braces: nothing leaves the machine (no RevenueCat, no analytics).
     await page.route('**/*', (route) => (route.request().url().startsWith(host) ? route.continue() : route.abort()));
+    // Tranche-2 shots: inject tranche-1 entitlement into localStorage before the page loads.
+    // The t2 dist has the !FREE_UNLOCK guard removed (loadFromStorage reads unconditionally)
+    // and the sellable condition extended to k<=2, so the page shows the tranche-2 paywall
+    // with an active buy button.
+    if (shot.isTranche2) {
+      const entitlementId = `cat_${shot.route.replace('/unlock/', '')}_1`;
+      await page.addInitScript((id) => {
+        try { localStorage.setItem('wyr_unlocked_categories', JSON.stringify([id])); } catch {}
+      }, entitlementId);
+    }
     await page.goto(host + shot.route, { waitUntil: 'networkidle' });
     await page.waitForTimeout(1500);
     await passGate(page);
@@ -176,8 +254,13 @@ async function render(distDir, youngSellable) {
       // The pack button, with the category price and buy button above it.
       await page.getByText(/unlock every category/i).first().evaluate((el) => el.scrollIntoView({ block: 'center' }));
     } else {
+      // For tranche-2 shots the IAP displayName has ": Part 2" which is not on the page;
+      // scroll to the base category label instead (strip the " Part N" suffix).
+      const scrollTarget = shot.isTranche2
+        ? shot.displayName.replace(/: Part \d+$/, '')
+        : shot.displayName;
       // Start the frame at the line naming the category, so the category name, price and buy button all show.
-      await page.getByText(shot.displayName).first().evaluate((el) => el.scrollIntoView({ block: 'start' }));
+      await page.getByText(scrollTarget).first().evaluate((el) => el.scrollIntoView({ block: 'start' }));
       await page.mouse.wheel(0, -120);
     }
     await page.waitForTimeout(300);
