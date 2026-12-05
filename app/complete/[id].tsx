@@ -38,6 +38,7 @@ import { useTally } from '@/lib/useTally';
 import { INVITE_TITLE, INVITE_TEXT } from '@/lib/results';
 import { pickNextCategory } from '@/lib/nextCategory';
 import SafeScrollView from '@/components/SafeScrollView';
+import BrandMark from '@/components/BrandMark';
 
 export default function CompleteScreen() {
   const { id, voted, q } = useLocalSearchParams<{ id: string; voted: 'A' | 'B'; q: string }>();
@@ -170,6 +171,9 @@ export default function CompleteScreen() {
       contentContainerStyle={styles.content}
       showsVerticalScrollIndicator={false}
     >
+      <View style={styles.topBar}>
+        <BrandMark size={28} />
+      </View>
       <Animated.View style={{ opacity: anim, transform: [{ translateY: anim.interpolate({ inputRange: [0, 1], outputRange: [20, 0] }) }] }}>
 
         {/* Completion Header */}
@@ -349,6 +353,11 @@ function makeStyles(colors: ThemeColors) {
       padding: SPACING.lg,
       gap: SPACING.lg,
       paddingBottom: SPACING.xxl,
+    },
+    topBar: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      marginBottom: -SPACING.sm,
     },
     errorContainer: {
       flex: 1,

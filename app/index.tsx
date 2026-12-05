@@ -23,6 +23,7 @@ import { randomPlayCategories } from '@/lib/nextCategory';
 import { useThemedStyles } from '@/contexts/ThemeContext';
 import { useUnlocked } from '@/contexts/UnlockedContext';
 import ThemeToggle from '@/components/ThemeToggle';
+import BrandMark from '@/components/BrandMark';
 import SafeScrollView from '@/components/SafeScrollView';
 import VersionText from '@/components/VersionText';
 
@@ -73,16 +74,19 @@ export default function HomeScreen() {
       <JsonLd data={homeJsonLd(SEO.defaultDescription)} />
       {/* Top bar for headerless home screen */}
       <View style={styles.topBar}>
-        <ThemeToggle />
-        <Pressable
-          onPress={() => router.push('/settings')}
-          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-          style={({ pressed }) => [styles.settingsButton, pressed && { opacity: 0.6 }]}
-          accessibilityLabel="Open settings"
-          accessibilityRole="button"
-        >
-          <Text style={styles.settingsIcon}>⚙️</Text>
-        </Pressable>
+        <BrandMark size={28} />
+        <View style={styles.topBarRight}>
+          <ThemeToggle />
+          <Pressable
+            onPress={() => router.push('/settings')}
+            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+            style={({ pressed }) => [styles.settingsButton, pressed && { opacity: 0.6 }]}
+            accessibilityLabel="Open settings"
+            accessibilityRole="button"
+          >
+            <Text style={styles.settingsIcon}>⚙️</Text>
+          </Pressable>
+        </View>
       </View>
 
       <ModeSwitch mode="grownups" />
@@ -201,10 +205,14 @@ function makeStyles(colors: ThemeColors, viewportWidth: number) {
     },
     topBar: {
       flexDirection: 'row',
-      justifyContent: 'flex-end',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      marginBottom: SPACING.sm,
+    },
+    topBarRight: {
+      flexDirection: 'row',
       alignItems: 'center',
       gap: SPACING.xs,
-      marginBottom: SPACING.sm,
     },
     settingsButton: {
       padding: 4,

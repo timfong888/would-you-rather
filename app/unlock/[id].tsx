@@ -43,6 +43,7 @@ import { trancheEntitlementId, trancheProductId } from '@/lib/tranche-rule';
 import { purchases } from '@/lib/purchases';
 import { purchaseErrorMessage, isPurchasePending } from '@/lib/purchaseErrors';
 import { reportError } from '@/lib/errorTracking';
+import BrandMark from '@/components/BrandMark';
 
 type IoniconsName = React.ComponentProps<typeof Ionicons>['name'];
 
@@ -380,19 +381,22 @@ export default function UnlockScreen() {
         showsVerticalScrollIndicator={false}
         scrollEnabled={paymentState === 'idle'}
       >
-        {/* Close Button */}
-        <Pressable
-          onPress={() => router.back()}
-          style={({ pressed }) => [
-            styles.closeBtn,
-            pressed && { opacity: 0.6 },
-          ]}
-          hitSlop={12}
-          accessibilityLabel="Close"
-          accessibilityRole="button"
-        >
-          <Ionicons name="close" size={20} color={colors.textSecondary} style={ICON_20_WEB} />
-        </Pressable>
+        {/* Top bar: brand mark left, close button right */}
+        <View style={styles.topBar}>
+          <BrandMark size={28} />
+          <Pressable
+            onPress={() => router.back()}
+            style={({ pressed }) => [
+              styles.closeBtn,
+              pressed && { opacity: 0.6 },
+            ]}
+            hitSlop={12}
+            accessibilityLabel="Close"
+            accessibilityRole="button"
+          >
+            <Ionicons name="close" size={20} color={colors.textSecondary} style={ICON_20_WEB} />
+          </Pressable>
+        </View>
 
         {/* Premium Badge */}
         <View style={styles.badgeContainer}>
@@ -746,8 +750,13 @@ function makeStyles(colors: ThemeColors) {
       color: colors.textOnColor,
       fontWeight: FONTS.weights.bold,
     },
+    topBar: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      marginBottom: SPACING.sm,
+    },
     closeBtn: {
-      alignSelf: 'flex-end',
       width: 36,
       height: 36,
       borderRadius: RADIUS.full,
