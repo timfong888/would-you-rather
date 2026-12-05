@@ -101,7 +101,8 @@ test('the paywall uses the tranche-specific product id (#238)', () => {
   assert.match(src, /nextTranche\?\.k/);
 });
 
-test('the RevenueCat sync has no tranche logic', () => {
+test('--max-tranche: sync script accepts the flag and defaults to all tranches', () => {
   const src = readFileSync('scripts/revenuecat/sync-catalog.ts', 'utf8');
-  assert.doesNotMatch(src, /ranche/);
+  assert.match(src, /--max-tranche/);
+  assert.match(src, /MAX_TRANCHE/);
 });
