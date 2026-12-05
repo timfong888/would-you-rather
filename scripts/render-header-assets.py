@@ -29,15 +29,32 @@ def font(candidates, size):
     raise RuntimeError(f"None of the required fonts are available: {', '.join(candidates)}")
 
 def mark(h):
-    """Load the approved concept E Liquid Glass render and scale it to height h."""
+    """Load the approved concept E Liquid Glass render and scale it to height h.
+
+    The render file is a solid-background RGB image (no alpha channel).  We
+    derive alpha by measuring each pixel's colour distance from the navy
+    background (BG1) so the mark composites cleanly over the header gradient.
+    """
     if not ICON_SRC.exists():
         raise FileNotFoundError(
             f"Liquid Glass render not found: {ICON_SRC}\n"
             "Run the icon render step first (design/icon/_renders/)."
         )
-    c = Image.open(ICON_SRC).convert("RGBA")
-    w = round(c.width * h / c.height)
-    return c.resize((w, h), Image.LANCZOS)
+    rgb = Image.open(ICON_SRC).convert("RGB")
+    # Key out the BG1 (#0D1B2A) background: pixels close to BG1 → transparent,
+    # pixels far from BG1 (the mark itself) → opaque.
+    bg_r, bg_g, bg_b = BG1
+    r_ch, g_ch, b_ch = rgb.split()
+    dr = r_ch.point(lambda v: abs(v - bg_r))
+    dg = g_ch.point(lambda v: abs(v - bg_g))
+    db = b_ch.point(lambda v: abs(v - bg_b))
+    # alpha = max channel distance from BG, boosted for a crisp edge
+    alpha = ImageChops.lighter(ImageChops.lighter(dr, dg), db)
+    alpha = alpha.point(lambda v: min(255, v * 4))
+    rgba = rgb.convert("RGBA")
+    rgba.putalpha(alpha)
+    w = round(rgba.width * h / rgba.height)
+    return rgba.resize((w, h), Image.LANCZOS)
 
 def background(W, H):
     img = Image.new("RGB", (W, H))

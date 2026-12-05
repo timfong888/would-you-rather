@@ -85,6 +85,10 @@ else:
                     bad.append(f"{p.name}: {im.size} ≠ {spec['size']}")
                 if "A" in im.getbands():
                     bad.append(f"{p.name}: has alpha channel")
+                # Detect solid-colour placeholder (all pixels identical)
+                extrema = im.getextrema()
+                if all(mn == mx for mn, mx in extrema):
+                    bad.append(f"{p.name}: solid-colour placeholder — replace with a real screenshot before upload")
             except Exception as e:
                 bad.append(f"{p.name}: {e}")
         if len(pngs) > 10:
@@ -97,13 +101,15 @@ else:
             report(PASS, spec["label"], f"{len(pngs)} files  [{names}]")
 
 def _art_mask(im):
-    """Return a mask of brand-significant pixels (white, coral, teal)."""
+    """Return a mask of brand-significant pixels (white, coral, teal, or blue from Liquid Glass render)."""
     r, g, b = im.split()
     _on = lambda ch, test: ch.point(lambda v: 255 if test(v) else 0)
     white = ImageChops.darker(ImageChops.darker(_on(r, lambda v: v > 150), _on(g, lambda v: v > 150)), _on(b, lambda v: v > 150))
     coral = ImageChops.darker(_on(r, lambda v: v > 200), _on(g, lambda v: v < 140))
     teal  = ImageChops.darker(_on(g, lambda v: v > 180), _on(r, lambda v: v < 120))
-    return ImageChops.lighter(ImageChops.lighter(white, coral), teal)
+    # blue: covers #2196F3 (33,150,243) used in the Liquid Glass two-bubbles render
+    blue  = ImageChops.darker(_on(b, lambda v: v > 180), _on(r, lambda v: v < 100))
+    return ImageChops.lighter(ImageChops.lighter(ImageChops.lighter(white, coral), teal), blue)
 
 
 # --- Header artwork ---
