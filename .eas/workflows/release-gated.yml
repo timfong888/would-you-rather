@@ -1,0 +1,65 @@
+name: TestFlight gated by smoke (EAS)
+
+# Full release pipeline on EAS: simulator build → Maestro smoke gate → signed preview build → TestFlight.
+# A failed smoke job blocks both the release build and the submission — TestFlight never receives a binary
+# that did not pass smoke.
+#
+# Manual only (workflow_dispatch). No auto-trigger on PRs.
+# No GitHub secrets needed: build, smoke, and submit all run on EAS infrastructure using EAS project
+# credentials (configure via `eas credentials` or the Expo dashboard before first use).
+#
+# Job sequence:
+#   build_smoke   – unsigned simulator build (simulator-smoke profile, no analytics/RevenueCat key)
+#   smoke         – Maestro kids-smoke + adult-paywall-smoke (environment: development)
+#   build_release – signed preview build (only runs if smoke passes)
+#   submit        – TestFlight upload via submit.preview profile in eas.json (only runs if build_release passes)
+#
+# Known issue (docs/ios-simulator-smoke.md, PR #218, 2026-11-24): Maestro could not see the home controls
+# on a prior EAS-built binary. The first manual run documents whether this is still the case.
+#
+# Credits (EAS pricing, Dec 2026):
+#   build_smoke: iOS medium simulator  ~$2.00
+#   smoke:       Maestro job           ~$0.05 + CI/CD minutes
+#   build_release: iOS medium preview  ~$2.00
+#   submit:      (no additional charge)
+#   Estimated per release:              ~$4.80 total if smoke passes; ~$2.80 if smoke blocks
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build_smoke:
+    type: build
+    permissions:
+      account:
+        role: runner
+    params:
+      platform: ios
+      profile: simulator-smoke
+
+  smoke:
+    needs: [build_smoke]
+    type: maestro
+    environment: development
+    permissions:
+      account:
+        role: runner
+    params:
+      build_id: ${{ needs.build_smoke.outputs.build_id }}
+      flow_path:
+        - .maestro/kids-smoke.yaml
+        - .maestro/adult-paywall-smoke.yaml
+
+  build_release:
+    needs: [smoke]
+    type: build
+    params:
+      platform: ios
+      profile: preview
+
+  submit:
+    needs: [build_release]
+    type: submit
+    params:
+      build_id: ${{ needs.build_release.outputs.build_id }}
+      profile: preview
