@@ -31,7 +31,11 @@ const argApp = process.argv.indexOf('--app');
 const APP_ID = argApp > -1 ? process.argv[argApp + 1] : (process.env.REVENUECAT_APP_ID ?? 'app4a3e1a9c34');
 
 const argMaxTranche = process.argv.indexOf('--max-tranche');
-const MAX_TRANCHE = argMaxTranche > -1 ? parseInt(process.argv[argMaxTranche + 1], 10) : Infinity;
+const rawMaxTranche = argMaxTranche > -1 ? process.argv[argMaxTranche + 1] : undefined;
+const MAX_TRANCHE = rawMaxTranche === undefined ? Infinity : Number(rawMaxTranche);
+if (!Number.isInteger(MAX_TRANCHE) || MAX_TRANCHE < 0) {
+  throw new Error('--max-tranche must be a non-negative integer');
+}
 
 async function api<T = any>(method: string, path: string, body?: unknown): Promise<T> {
   const res = await fetch(`${BASE}${path}`, {
