@@ -1,11 +1,14 @@
 #!/usr/bin/env node
 // Ready report: lists what is missing before App Store submission.
-// Checks (read-only GETs): build selected, screenshots state, listing text,
-// review contact, and IAP review screenshots.
+// Checks (read-only GETs): build, screenshots, listing text, review contact,
+// IAP review screenshots, plus: release type, build processing state, age rating
+// declaration, content rights, privacy/support URLs, IAP catalog (v1.0 set),
+// IAP price schedules, app price schedule, app availability, review submission.
 // NEVER writes, submits for review, or changes any state.
 // Env: ASC_KEY_ID, ASC_ISSUER_ID, ASC_PRIVATE_KEY (.p8 contents). Never printed.
 // Usage: node scripts/asc-ready.mjs --app <ascAppId>
 import { createPrivateKey, sign } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 const DISPLAY_TYPE = 'APP_IPHONE_69';
@@ -19,6 +22,36 @@ const EDITABLE_STATES = [
   'METADATA_REJECTED',
   'DEVELOPER_REMOVED_FROM_SALE',
 ];
+
+const AGE_RATING_FIELDS = [
+  // Legacy content descriptors (original 14)
+  'alcoholTobaccoOrDrugUseOrReferences',
+  'contests',
+  'gambling',
+  'gamblingSimulated',
+  'horrorOrFearThemes',
+  'matureOrSuggestiveThemes',
+  'medicalOrTreatmentInformation',
+  'profanityOrCrudeHumor',
+  'sexualContentGraphicAndNudity',
+  'sexualContentOrNudity',
+  'unrestrictedWebAccess',
+  'violenceCartoonOrFantasy',
+  'violenceRealistic',
+  'violenceRealisticProlongedGraphicOrSadistic',
+  // Updated questionnaire fields — required by ASC before submission
+  'advertising',
+  'ageAssurance',
+  'datingAndRelationships',
+  'gunsOrOtherWeapons',
+  'healthOrWellnessTopics',
+  'lootBox',
+  'messagingAndChat',
+  'parentalControls',
+  'userGeneratedContent',
+];
+
+export { AGE_RATING_FIELDS };
 
 export function buildJwt({ keyId, issuerId, privateKeyPem }) {
   const b64u = (b) => Buffer.from(b).toString('base64url');
@@ -47,8 +80,13 @@ export function makeApiClient({ keyId, issuerId, privateKeyPem }) {
   };
 }
 
+// ok: true → '[ OK ]', false → '[MISS]', 'info' → '[INFO]'
 function item(label, ok, detail) {
   return { label, ok, detail: detail ?? '' };
+}
+
+function infoItem(label, detail) {
+  return { label, ok: 'info', detail: detail ?? '' };
 }
 
 export async function getAllPages(ascApi, path) {
@@ -70,18 +108,37 @@ export async function getAllPages(ascApi, path) {
   return all;
 }
 
+function httpStatus(err) {
+  const m = /→ HTTP (\d+)/.exec(String(err?.message ?? err));
+  return m ? Number(m[1]) : null;
+}
+
+async function tryGet(ascApi, path) {
+  try {
+    return { res: await ascApi('GET', path), status: null };
+  } catch (e) {
+    const st = httpStatus(e);
+    if (st === 404 || st === 403) return { res: null, status: st };
+    throw e;
+  }
+}
+
 /**
  * Run all readiness checks. Returns { version, items, missingCount }.
  * ascApi(method, path) — read-only GETs only.
+ * opts.expectedProducts — array from store/ios/iap-products.json (optional).
+ *   Products ending in _2 are reported as [INFO] held for v1.0.1; they do not
+ *   count toward the v1.0 catalog or price-schedule checks.
  */
-export async function runReadyCheck(ascApi, appId) {
+export async function runReadyCheck(ascApi, appId, opts = {}) {
+  const { expectedProducts = [] } = opts;
   const items = [];
 
   // --- 1. Build selected ---
   const verRes = await ascApi('GET',
     `/v1/apps/${appId}/appStoreVersions?limit=10&filter[platform]=IOS` +
-    '&include=build&fields[appStoreVersions]=versionString,appStoreState,copyright,build' +
-    '&fields[builds]=version,iconAssetToken');
+    '&include=build&fields[appStoreVersions]=versionString,appStoreState,copyright,releaseType,build' +
+    '&fields[builds]=version,iconAssetToken,processingState');
   const verData = (verRes.data ?? []).find((v) => EDITABLE_STATES.includes(v.attributes?.appStoreState));
   const versionId = verData?.id;
   const versionString = verData?.attributes?.versionString ?? '?';
@@ -90,7 +147,7 @@ export async function runReadyCheck(ascApi, appId) {
   const included = verRes.included ?? [];
   const buildRef = verData?.relationships?.build?.data;
   const build = buildRef ? included.find((x) => x.id === buildRef.id) : null;
-  const iconPresent = build?.attributes?.iconAssetToken ? true : false;
+  const iconPresent = !!(build?.attributes?.iconAssetToken);
   if (buildRef && build) {
     items.push(item('Build', iconPresent, `build ${build.attributes?.version ?? buildRef.id} selected, icon ${iconPresent ? 'present' : 'MISSING'}`));
   } else if (buildRef) {
@@ -100,7 +157,6 @@ export async function runReadyCheck(ascApi, appId) {
   }
 
   // --- 2. Screenshots ---
-  // Screenshot sets are under localizations, not directly on the version.
   let screenshotOk = false;
   let screenshotDetail = `no APP_IPHONE_69 set found`;
   if (versionId) {
@@ -130,36 +186,35 @@ export async function runReadyCheck(ascApi, appId) {
   // --- 3. Listing text ---
   let listingOk = false;
   let listingDetail = 'version not found';
-  const missing = [];
+  const listingMissing = [];
+  let appInfoId = null;
+  let aiLoc = {}, verLoc = {};
   if (versionId) {
-    // App info (name, subtitle, privacyPolicyUrl) — select the editable record
     const aiRes = await ascApi('GET', `/v1/apps/${appId}/appInfos?limit=10&fields[appInfos]=appStoreState`);
-    const appInfoId = (aiRes.data ?? []).find((ai) => EDITABLE_STATES.includes(ai.attributes?.appStoreState))?.id
+    appInfoId = (aiRes.data ?? []).find((ai) => EDITABLE_STATES.includes(ai.attributes?.appStoreState))?.id
       ?? aiRes.data?.[0]?.id;
-    let aiLoc = {};
     if (appInfoId) {
       const aiLocRes = await ascApi('GET',
         `/v1/appInfos/${appInfoId}/appInfoLocalizations` +
         `?filter[locale]=${LOCALE}&fields[appInfoLocalizations]=name,subtitle,privacyPolicyUrl`);
       aiLoc = aiLocRes.data?.[0]?.attributes ?? {};
     }
-    // Version localizations (description, keywords, etc.)
     const verLocRes = await ascApi('GET',
       `/v1/appStoreVersions/${versionId}/appStoreVersionLocalizations` +
       `?filter[locale]=${LOCALE}` +
       '&fields[appStoreVersionLocalizations]=description,keywords,promotionalText,supportUrl,marketingUrl');
-    const verLoc = verLocRes.data?.[0]?.attributes ?? {};
+    verLoc = verLocRes.data?.[0]?.attributes ?? {};
 
     for (const [obj, key] of [
-      [aiLoc, 'name'], [aiLoc, 'subtitle'], [aiLoc, 'privacyPolicyUrl'],
+      [aiLoc, 'name'], [aiLoc, 'subtitle'],
       [verLoc, 'description'], [verLoc, 'keywords'],
-      [verLoc, 'supportUrl'], [verLoc, 'marketingUrl'],
+      [verLoc, 'marketingUrl'],
       [{ copyright }, 'copyright'],
     ]) {
-      if (!obj[key]) missing.push(key);
+      if (!obj[key]) listingMissing.push(key);
     }
-    listingOk = missing.length === 0;
-    listingDetail = listingOk ? 'all required fields set' : `missing: ${missing.join(', ')}`;
+    listingOk = listingMissing.length === 0;
+    listingDetail = listingOk ? 'all required fields set' : `missing: ${listingMissing.join(', ')}`;
   }
   items.push(item('Listing text', listingOk, listingDetail));
 
@@ -181,8 +236,11 @@ export async function runReadyCheck(ascApi, appId) {
   // --- 5. IAP review screenshots ---
   const iaps = await getAllPages(ascApi,
     `/v1/apps/${appId}/inAppPurchasesV2?limit=50&fields[inAppPurchases]=name,productId,state`);
+  const iapsForScreenshotCheck = expectedProducts.length > 0
+    ? iaps.filter((iap) => !((iap.attributes?.productId ?? '').endsWith('_2')))
+    : iaps;
   const iapsMissingShot = [];
-  for (const iap of iaps) {
+  for (const iap of iapsForScreenshotCheck) {
     let shot = null;
     try {
       const shotRes = await ascApi('GET',
@@ -190,25 +248,178 @@ export async function runReadyCheck(ascApi, appId) {
         '?fields[inAppPurchaseAppStoreReviewScreenshots]=assetDeliveryState');
       shot = shotRes.data;
     } catch (e) {
-      if (!/→ 404/.test(String(e.message))) throw e;
+      if (httpStatus(e) !== 404) throw e;
     }
     const state = shot?.attributes?.assetDeliveryState?.state ?? shot?.attributes?.assetDeliveryState;
     if (!shot || state !== 'COMPLETE') {
       iapsMissingShot.push(iap.attributes?.productId ?? iap.id);
     }
   }
-  const iapOk = iapsMissingShot.length === 0;
+  const iapShotOk = iapsMissingShot.length === 0;
   items.push(item(
     'IAP review screenshots',
-    iapOk,
-    iaps.length === 0
+    iapShotOk,
+    iapsForScreenshotCheck.length === 0
       ? 'no IAPs found'
-      : iapOk
-        ? `${iaps.length} IAP(s) all have COMPLETE review screenshot`
-        : `${iapsMissingShot.length}/${iaps.length} missing: ${iapsMissingShot.join(', ')}`,
+      : iapShotOk
+        ? `${iapsForScreenshotCheck.length} IAP(s) all have COMPLETE review screenshot`
+        : `${iapsMissingShot.length}/${iapsForScreenshotCheck.length} missing: ${iapsMissingShot.join(', ')}`,
   ));
 
-  const missingCount = items.filter((i) => !i.ok).length;
+  // --- 6. Release type ---
+  const releaseType = verData?.attributes?.releaseType;
+  items.push(item('Release type', releaseType === 'MANUAL',
+    `releaseType=${releaseType ?? 'unknown'}`));
+
+  // --- 7. Build processing state ---
+  if (buildRef && build) {
+    const procState = build.attributes?.processingState ?? 'unknown';
+    items.push(item('Build processing state', procState === 'VALID',
+      `processingState=${procState} (build ${build.attributes?.version ?? buildRef.id})`));
+  }
+
+  // --- 8. Age rating declaration ---
+  if (appInfoId) {
+    let ageOk = false;
+    let ageDetail = 'appInfo not found';
+    try {
+      const ageRes = await ascApi('GET',
+        `/v1/appInfos/${appInfoId}/ageRatingDeclaration` +
+        `?fields[ageRatingDeclarations]=${AGE_RATING_FIELDS.join(',')}`);
+      const ageAttrs = ageRes.data?.attributes ?? {};
+      const unanswered = AGE_RATING_FIELDS.filter((f) => ageAttrs[f] == null);
+      ageOk = unanswered.length === 0;
+      ageDetail = ageOk
+        ? `all ${AGE_RATING_FIELDS.length} fields answered`
+        : `${unanswered.length} unanswered: ${unanswered.join(', ')}`;
+    } catch (e) {
+      ageDetail = `fetch error: ${String(e.message ?? e)}`;
+    }
+    items.push(item('Age rating declaration', ageOk, ageDetail));
+  }
+
+  // --- 9. Content rights declaration ---
+  let contentRightsOk = false;
+  let contentRightsDetail = 'unknown';
+  try {
+    const appRes = await ascApi('GET',
+      `/v1/apps/${appId}?fields[apps]=contentRightsDeclaration`);
+    const cr = appRes.data?.attributes?.contentRightsDeclaration;
+    contentRightsOk = cr != null;
+    contentRightsDetail = cr ?? 'not set';
+  } catch (e) {
+    contentRightsDetail = `fetch error: ${String(e.message ?? e)}`;
+  }
+  items.push(item('Content rights', contentRightsOk, contentRightsDetail));
+
+  // --- 10. Privacy policy URL ---
+  items.push(item('Privacy policy URL', !!aiLoc.privacyPolicyUrl,
+    aiLoc.privacyPolicyUrl ? '(url set)' : 'not set'));
+
+  // --- 11. Support URL ---
+  items.push(item('Support URL', !!verLoc.supportUrl,
+    verLoc.supportUrl ? '(url set)' : 'not set'));
+
+  // --- 12. IAP catalog ---
+  if (expectedProducts.length > 0) {
+    const v1Products = expectedProducts.filter((p) => !p.productId.endsWith('_2'));
+    const v2Products = expectedProducts.filter((p) => p.productId.endsWith('_2'));
+    const iapMap = new Map(iaps.map((iap) => [iap.attributes?.productId, iap]));
+
+    const absentV1 = v1Products.filter((p) => !iapMap.has(p.productId));
+    const catalogOk = absentV1.length === 0;
+    const stateMap = {};
+    for (const p of v1Products) {
+      const st = iapMap.get(p.productId)?.attributes?.state ?? 'MISSING';
+      stateMap[st] = (stateMap[st] || 0) + 1;
+    }
+    const stateStr = Object.entries(stateMap)
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([s, n]) => `${n}×${s}`).join(', ');
+    items.push(item('IAP catalog (v1.0 set)',
+      catalogOk,
+      catalogOk
+        ? `all ${v1Products.length} v1.0 IDs exist; states: ${stateStr}`
+        : `${absentV1.length}/${v1Products.length} absent: ${absentV1.map((p) => p.productId).slice(0, 5).join(', ')}${absentV1.length > 5 ? ` +${absentV1.length - 5}` : ''}; states: ${stateStr}`,
+    ));
+
+    if (v2Products.length > 0) {
+      const v2Summary = v2Products.map((p) => {
+        const iap = iapMap.get(p.productId);
+        const slug = p.productId.replace(/^wyr_unlock_/, '').replace(/_2$/, '');
+        return `${slug}=${iap?.attributes?.state ?? 'NOT_IN_ASC'}`;
+      });
+      const preview = v2Summary.slice(0, 6).join(', ') + (v2Summary.length > 6 ? ` +${v2Summary.length - 6} more` : '');
+      items.push(infoItem('IAP catalog (v1.0.1 tranche-2, held)',
+        `${v2Products.length} _2 products held for v1.0.1: ${preview}`,
+      ));
+    }
+  }
+
+  // --- 13. IAP price schedules (v1 products only; _2 products excluded) ---
+  const v1Iaps = expectedProducts.length > 0
+    ? iaps.filter((iap) => !((iap.attributes?.productId ?? '').endsWith('_2')))
+    : iaps;
+  if (v1Iaps.length > 0) {
+    const noPriceList = [];
+    for (const iap of v1Iaps) {
+      const pid = iap.attributes?.productId ?? iap.id;
+      const { status: pst } = await tryGet(ascApi, `/v2/inAppPurchases/${iap.id}/iapPriceSchedule`);
+      if (pst === 404) noPriceList.push(pid);
+      else if (pst === 403) noPriceList.push(`${pid}(403-perm-error — Paid Apps agreement may be missing)`);
+    }
+    const allOk = noPriceList.length === 0;
+    const detailParts = [];
+    if (allOk) {
+      detailParts.push(`${v1Iaps.length} v1.0 IAPs all have price schedules (exact USD not verified — requires pricePoint chain)`);
+    } else {
+      detailParts.push(`${noPriceList.length} no price schedule: ${noPriceList.slice(0, 5).join(', ')}${noPriceList.length > 5 ? ` +${noPriceList.length - 5}` : ''}`);
+    }
+    items.push(item('IAP price schedules', allOk, detailParts.join('; ')));
+  }
+
+  // --- 14. App price schedule ---
+  {
+    const { res: psRes, status: psSt } = await tryGet(ascApi, `/v1/apps/${appId}/appPriceSchedule`);
+    if (psSt === 404) items.push(item('App price schedule', false, 'no price schedule (app may be unpriced)'));
+    else if (psSt === 403) items.push(item('App price schedule', false, '403 — Paid Apps agreement is likely missing'));
+    else items.push(item('App price schedule', psRes?.data != null, psRes?.data ? 'price schedule exists' : 'no price schedule returned'));
+  }
+
+  // --- 15. App availability (US) ---
+  {
+    const { res: avRes, status: avSt } = await tryGet(ascApi, `/v1/apps/${appId}/appAvailabilityV2`);
+    if (avSt === 404) items.push(item('App availability (US)', false, 'appAvailabilityV2 not found — no availability record; configure territories in App Store Connect'));
+    else if (avSt === 403) items.push(infoItem('App availability (US)', '403 reading appAvailabilityV2 — may indicate missing agreement'));
+    else {
+      const avNewTerr = avRes?.data?.attributes?.availableInNewTerritories;
+      items.push(item('App availability (US)', avRes?.data != null,
+        avRes?.data
+          ? `appAvailabilityV2 record exists; availableInNewTerritories=${avNewTerr ?? 'unknown'} (US-specific territory list not fetched — verify in ASC)`
+          : 'no availability record returned'));
+    }
+  }
+
+  // --- 16. Review submission ---
+  {
+    const { res: rsRes, status: rsSt } = await tryGet(ascApi,
+      `/v1/apps/${appId}/reviewSubmissions?filter[platform]=IOS&limit=5&fields[reviewSubmissions]=state,platform`);
+    if (rsSt === 404) items.push(infoItem('Review submission', 'reviewSubmissions endpoint not found — check in ASC'));
+    else if (rsSt === 403) items.push(infoItem('Review submission', '403 reading reviewSubmissions'));
+    else {
+      const submissions = rsRes?.data ?? [];
+      const states = submissions.map((s) => s.attributes?.state ?? 'unknown').join(', ');
+      items.push(infoItem('Review submission',
+        submissions.length === 0 ? 'no open review submissions (ready to initiate)' : `${submissions.length} submission(s): ${states}`));
+    }
+  }
+
+  // --- INFO: Not verifiable by API ---
+  items.push(infoItem('App Privacy (nutrition label)', 'not verifiable by API — answer questions in App Store Connect > Privacy'));
+  items.push(infoItem('Paid Apps agreement', 'not verifiable by API — confirm in Agreements, Tax and Banking; a 403 on price/availability endpoints may be evidence it is missing'));
+  items.push(infoItem('Banking & tax setup', 'not verifiable by API — confirm in Agreements, Tax and Banking'));
+
+  const missingCount = items.filter((i) => i.ok === false).length;
   return { version: { versionString, appStoreState }, items, missingCount };
 }
 
@@ -228,11 +439,19 @@ async function main() {
   }
   const ascApi = makeApiClient({ keyId: ASC_KEY_ID, issuerId: ASC_ISSUER_ID, privateKeyPem: ASC_PRIVATE_KEY });
 
-  const { version, items, missingCount } = await runReadyCheck(ascApi, appId);
+  let expectedProducts = [];
+  try {
+    const productsPath = new URL('../store/ios/iap-products.json', import.meta.url);
+    expectedProducts = JSON.parse(readFileSync(productsPath, 'utf8')).products ?? [];
+  } catch (e) {
+    if (e.code !== 'ENOENT') throw e;
+  }
+
+  const { version, items, missingCount } = await runReadyCheck(ascApi, appId, { expectedProducts });
   console.log(`=== Ready report  app ${appId}  version ${version.versionString} (${version.appStoreState}) ===`);
   for (const it of items) {
-    const tag = it.ok ? '[ OK ]' : '[MISS]';
-    console.log(`${tag} ${it.label.padEnd(26)} ${it.detail}`);
+    const tag = it.ok === true ? '[ OK ]' : it.ok === false ? '[MISS]' : '[INFO]';
+    console.log(`${tag} ${it.label.padEnd(36)} ${it.detail}`);
   }
   console.log('---');
   if (missingCount === 0) {
