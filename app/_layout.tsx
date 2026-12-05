@@ -12,6 +12,29 @@ import { flushPendingVotes } from '@/lib/votes';
 import { track, syncKidsMode, setRouterPath } from '@/lib/analytics';
 import { installErrorTracking, reportError } from '@/lib/errorTracking';
 
+/** On web, `headerLeft` replaces the back button regardless of `headerBackVisible`.
+ *  This component re-inserts a back chevron on web when the stack has a previous screen. */
+function HeaderLeft({ canGoBack, tintColor }: { canGoBack?: boolean; tintColor?: string }) {
+  const router = useRouter();
+  if (Platform.OS === 'web' && canGoBack) {
+    return (
+      <View style={styles.headerLeft}>
+        <Pressable
+          onPress={() => router.back()}
+          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+          style={({ pressed }) => [styles.backBtn, pressed && { opacity: 0.6 }]}
+          accessibilityLabel="Go back"
+          accessibilityRole="button"
+        >
+          <Text style={[styles.backIcon, { color: tintColor ?? '#007AFF' }]}>‹</Text>
+        </Pressable>
+        <BrandMark size={28} />
+      </View>
+    );
+  }
+  return <BrandMark size={28} />;
+}
+
 function HeaderActions() {
   const router = useRouter();
   const pathname = usePathname();
@@ -68,7 +91,7 @@ function AppLayout() {
           },
           headerShadowVisible: false,
           headerBackVisible: true,
-          headerLeft: () => <BrandMark size={28} />,
+          headerLeft: (props) => <HeaderLeft {...props} />,
           headerRight: () => <HeaderActions />,
           contentStyle: {
             backgroundColor: colors.background,
@@ -200,5 +223,19 @@ const styles = StyleSheet.create({
   },
   settingsIcon: {
     fontSize: 20,
+  },
+  headerLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
+  backBtn: {
+    padding: 4,
+    ...Platform.select({ web: { cursor: 'pointer' } }),
+  },
+  backIcon: {
+    fontSize: 24,
+    fontWeight: '300',
+    lineHeight: 28,
   },
 });

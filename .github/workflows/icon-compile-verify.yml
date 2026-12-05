@@ -51,6 +51,34 @@ jobs:
       - name: Install Python image libs
         run: pip3 install cairosvg Pillow
 
+      - name: Validate icon.json and referenced assets
+        run: |
+          python3 - << 'PYEOF'
+          import json, sys, os
+
+          bundle = "design/icon/two-bubbles/two-bubbles.icon"
+          icon_json_path = os.path.join(bundle, "icon.json")
+
+          with open(icon_json_path) as f:
+              icon = json.load(f)
+
+          if "layers" not in icon:
+              print("::error::icon.json missing required 'layers' key", file=sys.stderr)
+              sys.exit(1)
+
+          referenced = set()
+          for layer in icon.get("layers", []):
+              for _, filename in layer.get("files", {}).items():
+                  referenced.add(filename)
+
+          missing = [f for f in referenced if not os.path.exists(os.path.join(bundle, f))]
+          if missing:
+              print(f"::error::icon.json references missing asset files: {missing}", file=sys.stderr)
+              sys.exit(1)
+
+          print(f"icon.json OK — {len(icon['layers'])} layers, {len(referenced)} asset files verified.")
+          PYEOF
+
       - name: Render two-bubbles layers to PNG
         run: |
           python3 - << 'PYEOF'
