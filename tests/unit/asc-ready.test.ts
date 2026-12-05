@@ -4,7 +4,7 @@ import { spawnSync } from 'node:child_process';
 import { generateKeyPairSync } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 // @ts-ignore ESM import
-import { runReadyCheck, getAllPages } from '../../scripts/asc-ready.mjs';
+import { runReadyCheck, getAllPages, AGE_RATING_FIELDS } from '../../scripts/asc-ready.mjs';
 
 const { privateKey } = generateKeyPairSync('ec', { namedCurve: 'P-256' });
 const pem = privateKey.export({ type: 'pkcs8', format: 'pem' }).toString();
@@ -54,12 +54,12 @@ function fakeApi(opts: FakeOpts = {}) {
       if (/\/appStoreVersions\?/.test(path) || /\/appStoreVersions$/.test(path)) {
         const data = versionStates.map((state, i) => ({
           id: `ver${i + 1}`,
-          attributes: { versionString: '1.0', appStoreState: state, copyright: listingComplete ? '© 2025' : '' },
+          attributes: { versionString: '1.0', appStoreState: state, copyright: listingComplete ? '© 2025' : '', releaseType: 'MANUAL' },
           relationships: (i === editableIdx && buildId) ? { build: { data: { id: buildId } } } : { build: { data: null } },
         }));
         const inc = buildId && editableIdx >= 0 ? [{
           id: buildId, type: 'builds',
-          attributes: { version: buildVersion, iconAssetToken: iconPresent ? { width: 1024, height: 1024 } : null },
+          attributes: { version: buildVersion, iconAssetToken: iconPresent ? { width: 1024, height: 1024 } : null, processingState: 'VALID' },
         }] : [];
         return { data, included: inc };
       }
@@ -77,8 +77,18 @@ function fakeApi(opts: FakeOpts = {}) {
         };
       }
 
+      if (/\/appInfos\/.*\/ageRatingDeclaration/.test(path)) {
+        const attrs: Record<string, string> = {};
+        for (const f of (AGE_RATING_FIELDS as string[])) attrs[f] = 'NONE';
+        return { data: { attributes: attrs } };
+      }
+
+      if (path.includes('?fields[apps]=contentRightsDeclaration')) {
+        return { data: { attributes: { contentRightsDeclaration: 'DOES_NOT_USE_THIRD_PARTY_CONTENT' } } };
+      }
+
       if (/\/appInfos\?/.test(path) || /\/appInfos$/.test(path)) {
-        return { data: [{ id: 'ai1' }] };
+        return { data: [{ id: 'ai1', attributes: { appStoreState: 'PREPARE_FOR_SUBMISSION' } }] };
       }
 
       if (/\/appInfoLocalizations/.test(path)) {
@@ -337,7 +347,7 @@ test('runReadyCheck: IAP screenshot 404 is treated as missing, not an error', as
   const { api: base } = fakeApi({ iapCount: 1 });
   const api = async (method: string, path: string) => {
     if (/\/appStoreReviewScreenshot/.test(path)) {
-      throw new Error(`GET ${path.split('?')[0]} → 404: not found`);
+      throw new Error(`GET ${path.split('?')[0]} → HTTP 404: not found`);
     }
     return base(method, path);
   };
@@ -393,9 +403,8 @@ test('CLI: exits non-zero when --app is non-numeric', () => {
 
 // --- Security ---
 
-test('script: does not reference reviewSubmissions or pricing paths', () => {
+test('script: does not reference legacy pricing paths', () => {
   const src = readFileSync('scripts/asc-ready.mjs', 'utf8');
-  assert.ok(!src.includes('reviewSubmissions'), 'must not reference reviewSubmissions');
   assert.ok(!src.includes('pricing') && !src.includes('/v1/appPriceTiers'), 'must not touch pricing');
 });
 

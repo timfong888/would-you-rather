@@ -31,8 +31,6 @@ function makeMockApi(handlers) {
 /** Full set of "happy path" handlers. Override specific handlers by prepending. */
 function baseHandlers() {
   const ageAttrs = Object.fromEntries(AGE_RATING_FIELDS.map((f) => [f, 'NONE']));
-  ageAttrs.overallAgeRating = '4+';
-  ageAttrs.unrestrictedWebAccess = false;
 
   return [
     // 1. App Store Versions (with build included)
@@ -78,7 +76,7 @@ function baseHandlers() {
     [(p) => p.includes('?fields[apps]=contentRightsDeclaration'),
       { data: { attributes: { contentRightsDeclaration: 'DOES_NOT_USE_THIRD_PARTY_CONTENT' } } }],
     // 13. IAP price schedule (never called when IAPs=[] — but here for completeness)
-    [(p) => p.includes('/v2/inAppPurchases/') && p.includes('/priceSchedule'),
+    [(p) => p.includes('/v2/inAppPurchases/') && p.includes('/iapPriceSchedule'),
       { data: { id: 'ips1', type: 'inAppPurchasePriceSchedules' } }],
     // 14. App price schedule
     [(p) => p.includes('/appPriceSchedule'),
@@ -202,7 +200,7 @@ test('runReadyCheck: age rating all answered → [ OK ]', async () => {
   const { items } = await runReadyCheck(ascApi, '123');
   const ar = items.find((i) => i.label === 'Age rating declaration');
   assert.equal(ar?.ok, true);
-  assert.match(ar?.detail, /rating=4\+/);
+  assert.match(ar?.detail, /fields answered/);
 });
 
 test('runReadyCheck: age rating missing fields → [MISS]', async () => {
@@ -214,18 +212,6 @@ test('runReadyCheck: age rating missing fields → [MISS]', async () => {
   const ar = items.find((i) => i.label === 'Age rating declaration');
   assert.equal(ar?.ok, false);
   assert.match(ar?.detail, /unanswered/);
-});
-
-test('runReadyCheck: overallAgeRating absent → [MISS]', async () => {
-  const ageAttrs = Object.fromEntries(AGE_RATING_FIELDS.map((f) => [f, 'NONE']));
-  // no overallAgeRating
-  const ascApi = makeTestApi([
-    [(p) => p.includes('ageRatingDeclaration'), { data: { attributes: ageAttrs } }],
-  ]);
-  const { items } = await runReadyCheck(ascApi, '123');
-  const ar = items.find((i) => i.label === 'Age rating declaration');
-  assert.equal(ar?.ok, false);
-  assert.match(ar?.detail, /rating=unknown/);
 });
 
 // ── Content rights ────────────────────────────────────────────────────────────
@@ -303,7 +289,7 @@ test('runReadyCheck: IAP catalog — all v1 products exist → [ OK ]', async ()
   const ascApi = makeTestApi([
     [(p) => p.includes('/inAppPurchasesV2?limit=50'), { data: allIaps, links: {} }],
     [(p) => p.includes('/appStoreReviewScreenshot'), () => { throw new Error('GET /path → HTTP 404: not_found'); }],
-    [(p) => p.includes('/v2/inAppPurchases/') && p.includes('/priceSchedule'), { data: { id: 'ps' } }],
+    [(p) => p.includes('/v2/inAppPurchases/') && p.includes('/iapPriceSchedule'), { data: { id: 'ps' } }],
   ]);
 
   const { items } = await runReadyCheck(ascApi, '123', {
@@ -324,7 +310,7 @@ test('runReadyCheck: IAP catalog — v1 product missing → [MISS]', async () =>
   const ascApi = makeTestApi([
     [(p) => p.includes('/inAppPurchasesV2?limit=50'), { data: mockIaps, links: {} }],
     [(p) => p.includes('/appStoreReviewScreenshot'), () => { throw new Error('GET /path → HTTP 404: not_found'); }],
-    [(p) => p.includes('/v2/inAppPurchases/') && p.includes('/priceSchedule'), { data: { id: 'ps' } }],
+    [(p) => p.includes('/v2/inAppPurchases/') && p.includes('/iapPriceSchedule'), { data: { id: 'ps' } }],
   ]);
 
   const { items } = await runReadyCheck(ascApi, '123', {
@@ -344,7 +330,7 @@ test('runReadyCheck: IAP catalog — _2 products reported as [INFO]', async () =
   const ascApi = makeTestApi([
     [(p) => p.includes('/inAppPurchasesV2?limit=50'), { data: mockIaps, links: {} }],
     [(p) => p.includes('/appStoreReviewScreenshot'), () => { throw new Error('GET /path → HTTP 404: not_found'); }],
-    [(p) => p.includes('/v2/inAppPurchases/') && p.includes('/priceSchedule'), { data: { id: 'ps' } }],
+    [(p) => p.includes('/v2/inAppPurchases/') && p.includes('/iapPriceSchedule'), { data: { id: 'ps' } }],
   ]);
 
   const { items } = await runReadyCheck(ascApi, '123', {
@@ -365,8 +351,8 @@ test('runReadyCheck: IAP price 404 → [MISS]', async () => {
   const ascApi = makeTestApi([
     [(p) => p.includes('/inAppPurchasesV2?limit=50'), { data: mockIaps, links: {} }],
     [(p) => p.includes('/appStoreReviewScreenshot'), () => { throw new Error('GET /path → HTTP 404: not_found'); }],
-    [(p) => p.includes('/v2/inAppPurchases/') && p.includes('/priceSchedule'),
-      () => { throw new Error('GET /v2/inAppPurchases/iap1/priceSchedule → HTTP 404: not_found detail'); }],
+    [(p) => p.includes('/v2/inAppPurchases/') && p.includes('/iapPriceSchedule'),
+      () => { throw new Error('GET /v2/inAppPurchases/iap1/iapPriceSchedule → HTTP 404: not_found detail'); }],
   ]);
 
   const { items } = await runReadyCheck(ascApi, '123');
@@ -381,8 +367,8 @@ test('runReadyCheck: IAP price 403 → [INFO] (possible agreement issue)', async
   const ascApi = makeTestApi([
     [(p) => p.includes('/inAppPurchasesV2?limit=50'), { data: mockIaps, links: {} }],
     [(p) => p.includes('/appStoreReviewScreenshot'), () => { throw new Error('GET /path → HTTP 404: not_found'); }],
-    [(p) => p.includes('/v2/inAppPurchases/') && p.includes('/priceSchedule'),
-      () => { throw new Error('GET /v2/inAppPurchases/iap1/priceSchedule → HTTP 403: forbidden detail'); }],
+    [(p) => p.includes('/v2/inAppPurchases/') && p.includes('/iapPriceSchedule'),
+      () => { throw new Error('GET /v2/inAppPurchases/iap1/iapPriceSchedule → HTTP 403: forbidden detail'); }],
   ]);
 
   const { items } = await runReadyCheck(ascApi, '123');

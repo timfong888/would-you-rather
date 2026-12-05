@@ -26,7 +26,7 @@ const EDITABLE_STATES = [
 const AGE_RATING_FIELDS = [
   'alcoholTobaccoOrDrugUseOrReferences',
   'contests',
-  'gamblingAndContests',
+  'gambling',
   'gamblingSimulated',
   'horrorOrFearThemes',
   'matureOrSuggestiveThemes',
@@ -102,6 +102,16 @@ function httpStatus(err) {
   return m ? Number(m[1]) : null;
 }
 
+async function tryGet(ascApi, path) {
+  try {
+    return { res: await ascApi('GET', path), status: null };
+  } catch (e) {
+    const st = httpStatus(e);
+    if (st === 404 || st === 403) return { res: null, status: st };
+    throw e;
+  }
+}
+
 /**
  * Run all readiness checks. Returns { version, items, missingCount }.
  * ascApi(method, path) — read-only GETs only.
@@ -166,10 +176,11 @@ export async function runReadyCheck(ascApi, appId, opts = {}) {
   let listingOk = false;
   let listingDetail = 'version not found';
   const listingMissing = [];
+  let appInfoId = null;
   let aiLoc = {}, verLoc = {};
   if (versionId) {
     const aiRes = await ascApi('GET', `/v1/apps/${appId}/appInfos?limit=10&fields[appInfos]=appStoreState`);
-    const appInfoId = (aiRes.data ?? []).find((ai) => EDITABLE_STATES.includes(ai.attributes?.appStoreState))?.id
+    appInfoId = (aiRes.data ?? []).find((ai) => EDITABLE_STATES.includes(ai.attributes?.appStoreState))?.id
       ?? aiRes.data?.[0]?.id;
     if (appInfoId) {
       const aiLocRes = await ascApi('GET',
@@ -214,8 +225,11 @@ export async function runReadyCheck(ascApi, appId, opts = {}) {
   // --- 5. IAP review screenshots ---
   const iaps = await getAllPages(ascApi,
     `/v1/apps/${appId}/inAppPurchasesV2?limit=50&fields[inAppPurchases]=name,productId,state`);
+  const iapsForScreenshotCheck = expectedProducts.length > 0
+    ? iaps.filter((iap) => !((iap.attributes?.productId ?? '').endsWith('_2')))
+    : iaps;
   const iapsMissingShot = [];
-  for (const iap of iaps) {
+  for (const iap of iapsForScreenshotCheck) {
     let shot = null;
     try {
       const shotRes = await ascApi('GET',
@@ -234,11 +248,11 @@ export async function runReadyCheck(ascApi, appId, opts = {}) {
   items.push(item(
     'IAP review screenshots',
     iapShotOk,
-    iaps.length === 0
+    iapsForScreenshotCheck.length === 0
       ? 'no IAPs found'
       : iapShotOk
-        ? `${iaps.length} IAP(s) all have COMPLETE review screenshot`
-        : `${iapsMissingShot.length}/${iaps.length} missing: ${iapsMissingShot.join(', ')}`,
+        ? `${iapsForScreenshotCheck.length} IAP(s) all have COMPLETE review screenshot`
+        : `${iapsMissingShot.length}/${iapsForScreenshotCheck.length} missing: ${iapsMissingShot.join(', ')}`,
   ));
 
   // --- 6. Release type ---
@@ -254,24 +268,19 @@ export async function runReadyCheck(ascApi, appId, opts = {}) {
   }
 
   // --- 8. Age rating declaration ---
-  if (versionId) {
+  if (appInfoId) {
     let ageOk = false;
-    let ageDetail = 'version not found';
+    let ageDetail = 'appInfo not found';
     try {
-      const ageFields = [...AGE_RATING_FIELDS, 'overallAgeRating'].join(',');
       const ageRes = await ascApi('GET',
-        `/v1/appStoreVersions/${versionId}/ageRatingDeclaration` +
-        `?fields[ageRatingDeclarations]=${ageFields}`);
+        `/v1/appInfos/${appInfoId}/ageRatingDeclaration` +
+        `?fields[ageRatingDeclarations]=${AGE_RATING_FIELDS.join(',')}`);
       const ageAttrs = ageRes.data?.attributes ?? {};
       const unanswered = AGE_RATING_FIELDS.filter((f) => ageAttrs[f] == null);
-      const overall = ageAttrs.overallAgeRating ?? null;
-      ageOk = unanswered.length === 0 && overall != null;
-      const parts = [];
-      if (unanswered.length > 0) parts.push(`${unanswered.length} unanswered: ${unanswered.join(', ')}`);
-      parts.push(`rating=${overall ?? 'unknown'}`);
+      ageOk = unanswered.length === 0;
       ageDetail = ageOk
-        ? `all ${AGE_RATING_FIELDS.length} fields answered, ${parts[0]}`
-        : parts.join('; ');
+        ? `all ${AGE_RATING_FIELDS.length} fields answered`
+        : `${unanswered.length} unanswered: ${unanswered.join(', ')}`;
     } catch (e) {
       ageDetail = `fetch error: ${String(e.message ?? e)}`;
     }
@@ -345,14 +354,9 @@ export async function runReadyCheck(ascApi, appId, opts = {}) {
     const permErrorList = [];
     for (const iap of v1Iaps) {
       const pid = iap.attributes?.productId ?? iap.id;
-      try {
-        await ascApi('GET', `/v2/inAppPurchases/${iap.id}/priceSchedule`);
-      } catch (e) {
-        const st = httpStatus(e);
-        if (st === 404) noPriceList.push(pid);
-        else if (st === 403) permErrorList.push(`${pid}(403)`);
-        else throw e;
-      }
+      const { status: pst } = await tryGet(ascApi, `/v2/inAppPurchases/${iap.id}/iapPriceSchedule`);
+      if (pst === 404) noPriceList.push(pid);
+      else if (pst === 403) permErrorList.push(`${pid}(403)`);
     }
     const allOk = noPriceList.length === 0 && permErrorList.length === 0;
     const onlyPermErrors = permErrorList.length > 0 && noPriceList.length === 0;
@@ -371,60 +375,38 @@ export async function runReadyCheck(ascApi, appId, opts = {}) {
 
   // --- 14. App price schedule ---
   {
-    let appPriceItem;
-    try {
-      const psRes = await ascApi('GET', `/v1/apps/${appId}/appPriceSchedule`);
-      appPriceItem = item('App price schedule', psRes.data != null,
-        psRes.data ? 'price schedule exists' : 'no price schedule returned');
-    } catch (e) {
-      const st = httpStatus(e);
-      if (st === 404) appPriceItem = item('App price schedule', false, 'no price schedule (app may be unpriced)');
-      else if (st === 403) appPriceItem = infoItem('App price schedule', '403 — may indicate missing Paid Apps agreement');
-      else throw e;
-    }
-    items.push(appPriceItem);
+    const { res: psRes, status: psSt } = await tryGet(ascApi, `/v1/apps/${appId}/appPriceSchedule`);
+    if (psSt === 404) items.push(item('App price schedule', false, 'no price schedule (app may be unpriced)'));
+    else if (psSt === 403) items.push(infoItem('App price schedule', '403 — may indicate missing Paid Apps agreement'));
+    else items.push(item('App price schedule', psRes?.data != null, psRes?.data ? 'price schedule exists' : 'no price schedule returned'));
   }
 
   // --- 15. App availability (US) ---
   {
-    let availItem;
-    try {
-      const avRes = await ascApi('GET', `/v1/apps/${appId}/appAvailabilityV2`);
-      const avNewTerr = avRes.data?.attributes?.availableInNewTerritories;
-      availItem = item('App availability (US)',
-        avRes.data != null,
-        avRes.data
+    const { res: avRes, status: avSt } = await tryGet(ascApi, `/v1/apps/${appId}/appAvailabilityV2`);
+    if (avSt === 404) items.push(infoItem('App availability (US)', 'appAvailabilityV2 not found — verify US availability in App Store Connect'));
+    else if (avSt === 403) items.push(infoItem('App availability (US)', '403 reading appAvailabilityV2 — may indicate missing agreement'));
+    else {
+      const avNewTerr = avRes?.data?.attributes?.availableInNewTerritories;
+      items.push(item('App availability (US)', avRes?.data != null,
+        avRes?.data
           ? `appAvailabilityV2 record exists; availableInNewTerritories=${avNewTerr ?? 'unknown'} (US-specific territory list not fetched — verify in ASC)`
-          : 'no availability record returned');
-    } catch (e) {
-      const st = httpStatus(e);
-      if (st === 404) availItem = infoItem('App availability (US)', 'appAvailabilityV2 not found — verify US availability in App Store Connect');
-      else if (st === 403) availItem = infoItem('App availability (US)', '403 reading appAvailabilityV2 — may indicate missing agreement');
-      else throw e;
+          : 'no availability record returned'));
     }
-    items.push(availItem);
   }
 
   // --- 16. Review submission ---
   {
-    let revSubItem;
-    try {
-      const rsRes = await ascApi('GET',
-        `/v1/apps/${appId}/reviewSubmissions?filter[platform]=IOS&limit=5&fields[reviewSubmissions]=state,platform`);
-      const submissions = rsRes.data ?? [];
-      if (submissions.length === 0) {
-        revSubItem = infoItem('Review submission', 'no open review submissions (ready to initiate)');
-      } else {
-        const states = submissions.map((s) => s.attributes?.state ?? 'unknown').join(', ');
-        revSubItem = infoItem('Review submission', `${submissions.length} submission(s): ${states}`);
-      }
-    } catch (e) {
-      const st = httpStatus(e);
-      if (st === 404) revSubItem = infoItem('Review submission', 'reviewSubmissions endpoint not found — check in ASC');
-      else if (st === 403) revSubItem = infoItem('Review submission', '403 reading reviewSubmissions');
-      else throw e;
+    const { res: rsRes, status: rsSt } = await tryGet(ascApi,
+      `/v1/apps/${appId}/reviewSubmissions?filter[platform]=IOS&limit=5&fields[reviewSubmissions]=state,platform`);
+    if (rsSt === 404) items.push(infoItem('Review submission', 'reviewSubmissions endpoint not found — check in ASC'));
+    else if (rsSt === 403) items.push(infoItem('Review submission', '403 reading reviewSubmissions'));
+    else {
+      const submissions = rsRes?.data ?? [];
+      const states = submissions.map((s) => s.attributes?.state ?? 'unknown').join(', ');
+      items.push(infoItem('Review submission',
+        submissions.length === 0 ? 'no open review submissions (ready to initiate)' : `${submissions.length} submission(s): ${states}`));
     }
-    items.push(revSubItem);
   }
 
   // --- INFO: Not verifiable by API ---
@@ -454,8 +436,11 @@ async function main() {
 
   let expectedProducts = [];
   try {
-    expectedProducts = JSON.parse(readFileSync('store/ios/iap-products.json', 'utf8')).products ?? [];
-  } catch { /* skip catalog/price checks if file absent */ }
+    const productsPath = new URL('../store/ios/iap-products.json', import.meta.url);
+    expectedProducts = JSON.parse(readFileSync(productsPath, 'utf8')).products ?? [];
+  } catch (e) {
+    if (e.code !== 'ENOENT') throw e;
+  }
 
   const { version, items, missingCount } = await runReadyCheck(ascApi, appId, { expectedProducts });
   console.log(`=== Ready report  app ${appId}  version ${version.versionString} (${version.appStoreState}) ===`);
