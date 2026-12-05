@@ -61,6 +61,25 @@ jobs:
     runs-on: ubuntu-latest
     environment: ${{ needs.parse.outputs.gate == 'one-way' && 'agent-dispatch-gate' || '' }}
     steps:
+      - name: Verify gate environment has required reviewers (one-way only)
+        if: needs.parse.outputs.gate == 'one-way'
+        env:
+          GH_TOKEN: ${{ secrets.AGENT_DISPATCH_TOKEN }}
+        run: |
+          # Fail fast if agent-dispatch-gate has no required reviewers configured.
+          # GitHub auto-creates missing environments with no protection rules; without
+          # this check, apple-iap-create would dispatch without any approval gate.
+          REVIEWERS=$(gh api \
+            "/repos/${GITHUB_REPOSITORY}/environments/agent-dispatch-gate" \
+            --jq '[.protection_rules[]? | select(.type=="required_reviewers") | .reviewers[]] | length' \
+            2>/dev/null || echo "0")
+          if [ "$REVIEWERS" -eq 0 ]; then
+            echo "FATAL: agent-dispatch-gate environment has no required reviewers."
+            echo "Create the environment in Repo Settings → Environments and add timfong888 as a required reviewer before one-way dispatches can run."
+            exit 1
+          fi
+          echo "Gate environment verified: ${REVIEWERS} required reviewer(s) ✓"
+
       - name: Validate SHA ancestry (if wyr_sha is provided)
         env:
           GH_TOKEN: ${{ secrets.AGENT_DISPATCH_TOKEN }}
