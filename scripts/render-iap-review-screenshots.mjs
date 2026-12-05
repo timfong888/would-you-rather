@@ -12,8 +12,8 @@
  * With no stored RevenueCat user the web SDK is never configured, so nothing
  * goes over the network and the paywall shows the approved $1.99 / $4.99.
  *
- * The 9 kids and teen paywalls sit behind the grown-ups gate and show "MORE AVAILABLE SOON" while the committed
- * SELLABLE_YOUNG_TRANCHES is false (constants/questions.ts). To shoot them, pass --young-sellable: the script
+ * The 9 kids and teen paywalls sit behind the grown-ups gate and require SELLABLE_YOUNG_TRANCHES = true
+ * (constants/questions.ts) to show an active buy button. To shoot them, pass --young-sellable: the script
  * adds a temporary git worktree of HEAD, patches the constant to true there, links node_modules, builds there and
  * renders from that dist, then removes the worktree (also on error, Ctrl-C, SIGTERM and SIGHUP). Your working
  * tree is never modified, so nothing needs restoring, and the patch is never committed. The gate is answered by
@@ -152,8 +152,8 @@ export function buildTranche2Sellable() {
     const questionsFile = path.join(wt, 'constants/questions.ts');
     const questionsOriginal = fs.readFileSync(questionsFile, 'utf8');
     const questionsPatched = questionsOriginal.replace(/SELLABLE_YOUNG_TRANCHES = false/, 'SELLABLE_YOUNG_TRANCHES = true');
-    if (questionsPatched === questionsOriginal) throw new Error('SELLABLE_YOUNG_TRANCHES = false not found in constants/questions.ts');
-    fs.writeFileSync(questionsFile, questionsPatched);
+    if (!questionsPatched.includes('SELLABLE_YOUNG_TRANCHES = true')) throw new Error('SELLABLE_YOUNG_TRANCHES not found in constants/questions.ts');
+    if (questionsPatched !== questionsOriginal) fs.writeFileSync(questionsFile, questionsPatched);
 
     fs.symlinkSync(path.join(ROOT, 'node_modules'), path.join(wt, 'node_modules'));
     execFileSync('npm', ['run', 'build:web'], {
@@ -190,8 +190,8 @@ export function buildYoungSellable() {
     const file = path.join(wt, 'constants/questions.ts');
     const original = fs.readFileSync(file, 'utf8');
     const patched = original.replace(/SELLABLE_YOUNG_TRANCHES = false/, 'SELLABLE_YOUNG_TRANCHES = true');
-    if (patched === original) throw new Error('SELLABLE_YOUNG_TRANCHES = false not found in constants/questions.ts');
-    fs.writeFileSync(file, patched);
+    if (!patched.includes('SELLABLE_YOUNG_TRANCHES = true')) throw new Error('SELLABLE_YOUNG_TRANCHES not found in constants/questions.ts');
+    if (patched !== original) fs.writeFileSync(file, patched);
     fs.symlinkSync(path.join(ROOT, 'node_modules'), path.join(wt, 'node_modules'));
     execFileSync('npm', ['run', 'build:web'], {
       cwd: wt,
