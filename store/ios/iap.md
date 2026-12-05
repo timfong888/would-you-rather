@@ -14,23 +14,23 @@ All products are **Non-Consumable**, USD $1.99 (pack: $4.99). Localization: Engl
 
 | # | Category | Product ID | Positions | Price |
 |---|---|---|---|---|
-| 1 | All (pack) | `wyr_premium_all` | 6-20 all categories | $4.99 |
-| 2 | The High Life | `wyr_unlock_high_life` | 6-20 | $1.99 |
-| 3 | Moral Compass | `wyr_unlock_moral_compass` | 6-20 | $1.99 |
-| 4 | Social Blunders | `wyr_unlock_social_blunders` | 6-20 | $1.99 |
-| 5 | Time Traveler | `wyr_unlock_time_traveler` | 6-20 | $1.99 |
-| 6 | Career Climber | `wyr_unlock_career_climber` | 6-20 | $1.99 |
-| 7 | Tech Dystopia | `wyr_unlock_tech_dystopia` | 6-20 | $1.99 |
-| 8 | Wildest Dreams | `wyr_unlock_wildest_dreams` | 6-20 | $1.99 |
-| 9 | Tiny Choices | `wyr_unlock_tiny_choices` | 6-20 | $1.99 |
-| 10 | Make-Believe | `wyr_unlock_make_believe` | 6-20 | $1.99 |
-| 11 | Giggle Factory | `wyr_unlock_giggle_factory` | 6-20 | $1.99 |
-| 12 | Road Trip Rally | `wyr_unlock_road_trip_rally` | 6-20 | $1.99 |
-| 13 | Dinner Table | `wyr_unlock_dinner_table` | 6-20 | $1.99 |
-| 14 | Heart to Heart | `wyr_unlock_heart_to_heart` | 6-20 | $1.99 |
-| 15 | Future Me | `wyr_unlock_future_me` | 6-20 | $1.99 |
-| 16 | Real Talk | `wyr_unlock_real_talk` | 6-20 | $1.99 |
-| 17 | Holiday Table | `wyr_unlock_holiday_table` | 6-20 | $1.99 |
+| 1 | All (pack) | [`wyr_premium_all`](https://github.com/timfong888/would-you-rather/blob/feature/iap-t2-review-screenshots/store/ios/iap-review/wyr_premium_all.png) | 6-20 all categories | $4.99 |
+| 2 | The High Life | [`wyr_unlock_high_life`](https://github.com/timfong888/would-you-rather/blob/feature/iap-t2-review-screenshots/store/ios/iap-review/wyr_unlock_high_life.png) | 6-20 | $1.99 |
+| 3 | Moral Compass | [`wyr_unlock_moral_compass`](https://github.com/timfong888/would-you-rather/blob/feature/iap-t2-review-screenshots/store/ios/iap-review/wyr_unlock_moral_compass.png) | 6-20 | $1.99 |
+| 4 | Social Blunders | [`wyr_unlock_social_blunders`](https://github.com/timfong888/would-you-rather/blob/feature/iap-t2-review-screenshots/store/ios/iap-review/wyr_unlock_social_blunders.png) | 6-20 | $1.99 |
+| 5 | Time Traveler | [`wyr_unlock_time_traveler`](https://github.com/timfong888/would-you-rather/blob/feature/iap-t2-review-screenshots/store/ios/iap-review/wyr_unlock_time_traveler.png) | 6-20 | $1.99 |
+| 6 | Career Climber | [`wyr_unlock_career_climber`](https://github.com/timfong888/would-you-rather/blob/feature/iap-t2-review-screenshots/store/ios/iap-review/wyr_unlock_career_climber.png) | 6-20 | $1.99 |
+| 7 | Tech Dystopia | [`wyr_unlock_tech_dystopia`](https://github.com/timfong888/would-you-rather/blob/feature/iap-t2-review-screenshots/store/ios/iap-review/wyr_unlock_tech_dystopia.png) | 6-20 | $1.99 |
+| 8 | Wildest Dreams | [`wyr_unlock_wildest_dreams`](https://github.com/timfong888/would-you-rather/blob/feature/iap-t2-review-screenshots/store/ios/iap-review/wyr_unlock_wildest_dreams.png) | 6-20 | $1.99 |
+| 9 | Tiny Choices | [`wyr_unlock_tiny_choices`](https://github.com/timfong888/would-you-rather/blob/feature/iap-t2-review-screenshots/store/ios/iap-review/wyr_unlock_tiny_choices.png) | 6-20 | $1.99 |
+| 10 | Make-Believe | [`wyr_unlock_make_believe`](https://github.com/timfong888/would-you-rather/blob/feature/iap-t2-review-screenshots/store/ios/iap-review/wyr_unlock_make_believe.png) | 6-20 | $1.99 |
+| 11 | Giggle Factory | [`wyr_unlock_giggle_factory`](https://github.com/timfong888/would-you-rather/blob/feature/iap-t2-review-screenshots/store/ios/iap-review/wyr_unlock_giggle_factory.png) | 6-20 | $1.99 |
+| 12 | Road Trip Rally | [`wyr_unlock_road_trip_rally`](https://github.com/timfong888/would-you-rather/blob/feature/iap-t2-review-screenshots/store/ios/iap-review/wyr_unlock_road_trip_rally.png) | 6-20 | $1.99 |
+| 13 | Dinner Table | [`wyr_unlock_dinner_table`](https://github.com/timfong888/would-you-rather/blob/feature/iap-t2-review-screenshots/store/ios/iap-review/wyr_unlock_dinner_table.png) | 6-20 | $1.99 |
+| 14 | Heart to Heart | [`wyr_unlock_heart_to_heart`](https://github.com/timfong888/would-you-rather/blob/feature/iap-t2-review-screenshots/store/ios/iap-review/wyr_unlock_heart_to_heart.png) | 6-20 | $1.99 |
+| 15 | Future Me | [`wyr_unlock_future_me`](https://github.com/timfong888/would-you-rather/blob/feature/iap-t2-review-screenshots/store/ios/iap-review/wyr_unlock_future_me.png) | 6-20 | $1.99 |
+| 16 | Real Talk | [`wyr_unlock_real_talk`](https://github.com/timfong888/would-you-rather/blob/feature/iap-t2-review-screenshots/store/ios/iap-review/wyr_unlock_real_talk.png) | 6-20 | $1.99 |
+| 17 | Holiday Table | [`wyr_unlock_holiday_table`](https://github.com/timfong888/would-you-rather/blob/feature/iap-t2-review-screenshots/store/ios/iap-review/wyr_unlock_holiday_table.png) | 6-20 | $1.99 |
 
 ### Tranche 2 products (NEW — Tim must create before selling)
 
@@ -38,22 +38,22 @@ For App Store Connect: use the **Apple IAP create** workflow with `apply=true` a
 
 | # | Category | Product ID | Positions | Price |
 |---|---|---|---|---|
-| 18 | The High Life | `wyr_unlock_high_life_2` | 21-35 | $1.99 |
-| 19 | Moral Compass | `wyr_unlock_moral_compass_2` | 21-35 | $1.99 |
-| 20 | Social Blunders | `wyr_unlock_social_blunders_2` | 21-35 | $1.99 |
-| 21 | Time Traveler | `wyr_unlock_time_traveler_2` | 21-35 | $1.99 |
-| 22 | Career Climber | `wyr_unlock_career_climber_2` | 21-35 | $1.99 |
-| 23 | Tech Dystopia | `wyr_unlock_tech_dystopia_2` | 21-35 | $1.99 |
-| 24 | Wildest Dreams | `wyr_unlock_wildest_dreams_2` | 21-35 | $1.99 |
-| 25 | Tiny Choices | `wyr_unlock_tiny_choices_2` | 21-35 | $1.99 |
-| 26 | Make-Believe | `wyr_unlock_make_believe_2` | 21-35 | $1.99 |
-| 27 | Giggle Factory | `wyr_unlock_giggle_factory_2` | 21-35 | $1.99 |
-| 28 | Road Trip Rally | `wyr_unlock_road_trip_rally_2` | 21-35 | $1.99 |
-| 29 | Dinner Table | `wyr_unlock_dinner_table_2` | 21-35 | $1.99 |
-| 30 | Heart to Heart | `wyr_unlock_heart_to_heart_2` | 21-35 | $1.99 |
-| 31 | Future Me | `wyr_unlock_future_me_2` | 21-35 | $1.99 |
-| 32 | Real Talk | `wyr_unlock_real_talk_2` | 21-35 | $1.99 |
-| 33 | Holiday Table | `wyr_unlock_holiday_table_2` | 21-35 | $1.99 |
+| 18 | The High Life | [`wyr_unlock_high_life_2`](https://github.com/timfong888/would-you-rather/blob/feature/iap-t2-review-screenshots/store/ios/iap-review/wyr_unlock_high_life_2.png) | 21-35 | $1.99 |
+| 19 | Moral Compass | [`wyr_unlock_moral_compass_2`](https://github.com/timfong888/would-you-rather/blob/feature/iap-t2-review-screenshots/store/ios/iap-review/wyr_unlock_moral_compass_2.png) | 21-35 | $1.99 |
+| 20 | Social Blunders | [`wyr_unlock_social_blunders_2`](https://github.com/timfong888/would-you-rather/blob/feature/iap-t2-review-screenshots/store/ios/iap-review/wyr_unlock_social_blunders_2.png) | 21-35 | $1.99 |
+| 21 | Time Traveler | [`wyr_unlock_time_traveler_2`](https://github.com/timfong888/would-you-rather/blob/feature/iap-t2-review-screenshots/store/ios/iap-review/wyr_unlock_time_traveler_2.png) | 21-35 | $1.99 |
+| 22 | Career Climber | [`wyr_unlock_career_climber_2`](https://github.com/timfong888/would-you-rather/blob/feature/iap-t2-review-screenshots/store/ios/iap-review/wyr_unlock_career_climber_2.png) | 21-35 | $1.99 |
+| 23 | Tech Dystopia | [`wyr_unlock_tech_dystopia_2`](https://github.com/timfong888/would-you-rather/blob/feature/iap-t2-review-screenshots/store/ios/iap-review/wyr_unlock_tech_dystopia_2.png) | 21-35 | $1.99 |
+| 24 | Wildest Dreams | [`wyr_unlock_wildest_dreams_2`](https://github.com/timfong888/would-you-rather/blob/feature/iap-t2-review-screenshots/store/ios/iap-review/wyr_unlock_wildest_dreams_2.png) | 21-35 | $1.99 |
+| 25 | Tiny Choices | [`wyr_unlock_tiny_choices_2`](https://github.com/timfong888/would-you-rather/blob/feature/iap-t2-review-screenshots/store/ios/iap-review/wyr_unlock_tiny_choices_2.png) | 21-35 | $1.99 |
+| 26 | Make-Believe | [`wyr_unlock_make_believe_2`](https://github.com/timfong888/would-you-rather/blob/feature/iap-t2-review-screenshots/store/ios/iap-review/wyr_unlock_make_believe_2.png) | 21-35 | $1.99 |
+| 27 | Giggle Factory | [`wyr_unlock_giggle_factory_2`](https://github.com/timfong888/would-you-rather/blob/feature/iap-t2-review-screenshots/store/ios/iap-review/wyr_unlock_giggle_factory_2.png) | 21-35 | $1.99 |
+| 28 | Road Trip Rally | [`wyr_unlock_road_trip_rally_2`](https://github.com/timfong888/would-you-rather/blob/feature/iap-t2-review-screenshots/store/ios/iap-review/wyr_unlock_road_trip_rally_2.png) | 21-35 | $1.99 |
+| 29 | Dinner Table | [`wyr_unlock_dinner_table_2`](https://github.com/timfong888/would-you-rather/blob/feature/iap-t2-review-screenshots/store/ios/iap-review/wyr_unlock_dinner_table_2.png) | 21-35 | $1.99 |
+| 30 | Heart to Heart | [`wyr_unlock_heart_to_heart_2`](https://github.com/timfong888/would-you-rather/blob/feature/iap-t2-review-screenshots/store/ios/iap-review/wyr_unlock_heart_to_heart_2.png) | 21-35 | $1.99 |
+| 31 | Future Me | [`wyr_unlock_future_me_2`](https://github.com/timfong888/would-you-rather/blob/feature/iap-t2-review-screenshots/store/ios/iap-review/wyr_unlock_future_me_2.png) | 21-35 | $1.99 |
+| 32 | Real Talk | [`wyr_unlock_real_talk_2`](https://github.com/timfong888/would-you-rather/blob/feature/iap-t2-review-screenshots/store/ios/iap-review/wyr_unlock_real_talk_2.png) | 21-35 | $1.99 |
+| 33 | Holiday Table | [`wyr_unlock_holiday_table_2`](https://github.com/timfong888/would-you-rather/blob/feature/iap-t2-review-screenshots/store/ios/iap-review/wyr_unlock_holiday_table_2.png) | 21-35 | $1.99 |
 
 **Tim's action required before tranche 2 can be sold:** create the 16 NEW products in App Store Connect (dry-run the create workflow first, then `apply=true`). Until then, tranche 2 questions remain locked; the buy button for tranche 2 appears on the paywall but the product does not yet exist in App Store Connect.
 
