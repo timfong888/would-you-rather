@@ -166,11 +166,16 @@ async function composeShot(shot, rawDir, outDir) {
   const captionSvg = await makeCaptionOverlay(shot.lines);
 
   // 4. Composite everything: background → screen → caption
-  const result = await sharp(bgBuf)
+  // Two-step pipeline: sharp applies flatten() before composite() internally, so
+  // SVG caption inputs (rendered as RGBA) would survive a chained .flatten() call.
+  // Composite first, then flatten in a fresh pipeline to guarantee RGB output.
+  const composited = await sharp(bgBuf)
     .composite([
       { input: screenBuf, left: SCREEN_X, top: SCREEN_Y },
       { input: captionSvg, left: 0, top: 0 },
     ])
+    .toBuffer();
+  const result = await sharp(composited)
     .flatten()   // strip any residual alpha → RGB PNG
     .png({ compressionLevel: 9 })
     .toBuffer();
