@@ -33,7 +33,12 @@ const APP_ID = argApp > -1 ? process.argv[argApp + 1] : (process.env.REVENUECAT_
 const argMaxTranche = process.argv.indexOf('--max-tranche');
 const rawMaxTranche = argMaxTranche > -1 ? process.argv[argMaxTranche + 1] : undefined;
 const MAX_TRANCHE = argMaxTranche === -1 ? Infinity : Number(rawMaxTranche);
-if (argMaxTranche !== -1 && (!Number.isInteger(MAX_TRANCHE) || MAX_TRANCHE < 0)) {
+if (argMaxTranche !== -1 && (
+  rawMaxTranche === undefined ||
+  rawMaxTranche.trim() === '' ||
+  !Number.isInteger(MAX_TRANCHE) ||
+  MAX_TRANCHE < 0
+)) {
   throw new Error('--max-tranche must be a non-negative integer');
 }
 
