@@ -5,6 +5,10 @@ name: iOS simulator smoke (Maestro)
 # Expo, RevenueCat or PostHog with credentials, so nothing is tracked on the kids routes either.
 # See docs/ios-simulator-smoke.md for what this covers and what stays manual.
 #
+# Path filter: runs only on changes that require a native rebuild (package, app config, bundler config,
+# or the Maestro flows themselves). JS-only changes (app/, components/, etc.) no longer trigger this job;
+# the EAS release workflow (gated by smoke) is the gate for native builds going to TestFlight.
+#
 # Security (public repo, public logs):
 # - `pull_request` only, never `pull_request_target`; fork PRs get a read-only token and no secrets (there are none);
 # - permissions: contents: read; checkout does not persist the token;
@@ -13,20 +17,11 @@ name: iOS simulator smoke (Maestro)
 on:
   pull_request:
     paths:
-      - 'app/**'
-      - 'components/**'
-      - 'constants/**'
-      - 'contexts/**'
-      - 'hooks/**'
-      - 'lib/**'
-      - 'store/**'
-      - 'assets/**'
+      - 'package.json'
+      - 'package-lock.json'
       - 'app.json'
       - 'babel.config.js'
       - 'metro.config.js'
-      - 'tsconfig.json'
-      - 'package.json'
-      - 'package-lock.json'
       - '.maestro/**'
       - '!.maestro/screenshots/**'
       - '.github/workflows/ios-simulator-smoke.yml'
