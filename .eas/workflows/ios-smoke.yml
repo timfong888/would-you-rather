@@ -1,33 +1,30 @@
 name: iOS simulator smoke (EAS)
 
 # Builds the app for the iOS simulator on EAS (Expo's M4 Pro workers) and runs the two Maestro
-# smoke flows. Triggered ONLY when native code or app config changes — JS-only changes skip this
-# and rely on the existing GitHub smoke job (ios-simulator-smoke.yml) instead.
+# smoke flows. Manual only (workflow_dispatch) until the five-run comparison against the GitHub
+# job is recorded on issue #461.
 #
 # No secrets, no TestFlight, no signing: simulator builds are unsigned and distribution: internal.
-# The existing GitHub smoke job is left untouched; this workflow runs alongside it during the trial.
+# Both jobs run in environment: development — no analytics key, no RevenueCat key, no network
+# backend credentials. The existing GitHub smoke job (ios-simulator-smoke.yml) is left untouched.
+#
+# Known issue from draft PR #218 (2026-11-24): Maestro could not see the home controls on the
+# EAS-built binary. First manual run is to reproduce or rule out this failure; result goes on #461.
 #
 # Credits (EAS pricing, Dec 2026):
 #   - iOS medium build: $2.00 flat per build
 #   - Maestro job: $0.05 per run + CI/CD minutes (macOS medium ~$0.075/min)
-#   Estimated cost per triggered PR: ~$2.80 total
+#   Estimated cost per triggered run: ~$2.80 total
 
 on:
-  pull_request:
-    branches:
-      - main
-    paths:
-      - app.json
-      - eas.json
-      - package.json
-      - package-lock.json
-      - babel.config.js
-      - metro.config.js
-      - .eas/workflows/**
+  workflow_dispatch:
 
 jobs:
   build:
     type: build
+    permissions:
+      account:
+        role: runner
     params:
       platform: ios
       profile: simulator-smoke
@@ -35,6 +32,10 @@ jobs:
   smoke:
     needs: [build]
     type: maestro
+    environment: development
+    permissions:
+      account:
+        role: runner
     params:
       build_id: ${{ needs.build.outputs.build_id }}
       flow_path:
