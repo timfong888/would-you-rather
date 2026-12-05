@@ -24,6 +24,7 @@ const EDITABLE_STATES = [
 ];
 
 const AGE_RATING_FIELDS = [
+  // Legacy content descriptors (original 14)
   'alcoholTobaccoOrDrugUseOrReferences',
   'contests',
   'gambling',
@@ -38,6 +39,16 @@ const AGE_RATING_FIELDS = [
   'violenceCartoonOrFantasy',
   'violenceRealistic',
   'violenceRealisticProlongedGraphicOrSadistic',
+  // Updated questionnaire fields — required by ASC before submission
+  'advertising',
+  'ageAssurance',
+  'datingAndRelationships',
+  'gunsOrOtherWeapons',
+  'healthOrWellnessTopics',
+  'lootBox',
+  'messagingAndChat',
+  'parentalControls',
+  'userGeneratedContent',
 ];
 
 export { AGE_RATING_FIELDS };
@@ -195,9 +206,9 @@ export async function runReadyCheck(ascApi, appId, opts = {}) {
     verLoc = verLocRes.data?.[0]?.attributes ?? {};
 
     for (const [obj, key] of [
-      [aiLoc, 'name'], [aiLoc, 'subtitle'], [aiLoc, 'privacyPolicyUrl'],
+      [aiLoc, 'name'], [aiLoc, 'subtitle'],
       [verLoc, 'description'], [verLoc, 'keywords'],
-      [verLoc, 'supportUrl'], [verLoc, 'marketingUrl'],
+      [verLoc, 'marketingUrl'],
       [{ copyright }, 'copyright'],
     ]) {
       if (!obj[key]) listingMissing.push(key);
@@ -351,40 +362,34 @@ export async function runReadyCheck(ascApi, appId, opts = {}) {
     : iaps;
   if (v1Iaps.length > 0) {
     const noPriceList = [];
-    const permErrorList = [];
     for (const iap of v1Iaps) {
       const pid = iap.attributes?.productId ?? iap.id;
       const { status: pst } = await tryGet(ascApi, `/v2/inAppPurchases/${iap.id}/iapPriceSchedule`);
       if (pst === 404) noPriceList.push(pid);
-      else if (pst === 403) permErrorList.push(`${pid}(403)`);
+      else if (pst === 403) noPriceList.push(`${pid}(403-perm-error — Paid Apps agreement may be missing)`);
     }
-    const allOk = noPriceList.length === 0 && permErrorList.length === 0;
-    const onlyPermErrors = permErrorList.length > 0 && noPriceList.length === 0;
+    const allOk = noPriceList.length === 0;
     const detailParts = [];
     if (allOk) {
       detailParts.push(`${v1Iaps.length} v1.0 IAPs all have price schedules (exact USD not verified — requires pricePoint chain)`);
-    }
-    if (noPriceList.length > 0) {
+    } else {
       detailParts.push(`${noPriceList.length} no price schedule: ${noPriceList.slice(0, 5).join(', ')}${noPriceList.length > 5 ? ` +${noPriceList.length - 5}` : ''}`);
     }
-    if (permErrorList.length > 0) {
-      detailParts.push(`${permErrorList.length} permission error(s) — may indicate missing Paid Apps agreement: ${permErrorList.slice(0, 3).join(', ')}`);
-    }
-    items.push(item('IAP price schedules', onlyPermErrors ? 'info' : allOk, detailParts.join('; ')));
+    items.push(item('IAP price schedules', allOk, detailParts.join('; ')));
   }
 
   // --- 14. App price schedule ---
   {
     const { res: psRes, status: psSt } = await tryGet(ascApi, `/v1/apps/${appId}/appPriceSchedule`);
     if (psSt === 404) items.push(item('App price schedule', false, 'no price schedule (app may be unpriced)'));
-    else if (psSt === 403) items.push(infoItem('App price schedule', '403 — may indicate missing Paid Apps agreement'));
+    else if (psSt === 403) items.push(item('App price schedule', false, '403 — Paid Apps agreement is likely missing'));
     else items.push(item('App price schedule', psRes?.data != null, psRes?.data ? 'price schedule exists' : 'no price schedule returned'));
   }
 
   // --- 15. App availability (US) ---
   {
     const { res: avRes, status: avSt } = await tryGet(ascApi, `/v1/apps/${appId}/appAvailabilityV2`);
-    if (avSt === 404) items.push(infoItem('App availability (US)', 'appAvailabilityV2 not found — verify US availability in App Store Connect'));
+    if (avSt === 404) items.push(item('App availability (US)', false, 'appAvailabilityV2 not found — no availability record; configure territories in App Store Connect'));
     else if (avSt === 403) items.push(infoItem('App availability (US)', '403 reading appAvailabilityV2 — may indicate missing agreement'));
     else {
       const avNewTerr = avRes?.data?.attributes?.availableInNewTerritories;

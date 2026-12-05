@@ -30,6 +30,8 @@ jobs:
         run: npm ci --no-audit --no-fund
       - name: Unit tests
         run: npm test
+      - name: ASC-ready script tests
+        run: node --test scripts/asc-ready.test.mjs
       - name: Type check against the baseline
         run: node scripts/check-tsc-baseline.mjs
 

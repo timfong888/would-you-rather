@@ -214,6 +214,21 @@ test('runReadyCheck: age rating missing fields → [MISS]', async () => {
   assert.match(ar?.detail, /unanswered/);
 });
 
+test('runReadyCheck: age rating newer fields (e.g. advertising) unanswered → [MISS]', async () => {
+  // All legacy fields answered but new questionnaire fields missing
+  const legacyAttrs = Object.fromEntries(AGE_RATING_FIELDS
+    .filter((f) => !['advertising', 'ageAssurance', 'datingAndRelationships', 'gunsOrOtherWeapons',
+      'healthOrWellnessTopics', 'lootBox', 'messagingAndChat', 'parentalControls', 'userGeneratedContent'].includes(f))
+    .map((f) => [f, 'NONE']));
+  const ascApi = makeTestApi([
+    [(p) => p.includes('ageRatingDeclaration'), { data: { attributes: legacyAttrs } }],
+  ]);
+  const { items } = await runReadyCheck(ascApi, '123');
+  const ar = items.find((i) => i.label === 'Age rating declaration');
+  assert.equal(ar?.ok, false);
+  assert.match(ar?.detail, /unanswered/);
+});
+
 // ── Content rights ────────────────────────────────────────────────────────────
 
 test('runReadyCheck: contentRightsDeclaration set → [ OK ]', async () => {
@@ -361,7 +376,7 @@ test('runReadyCheck: IAP price 404 → [MISS]', async () => {
   assert.match(priceItem?.detail, /no price schedule/);
 });
 
-test('runReadyCheck: IAP price 403 → [INFO] (possible agreement issue)', async () => {
+test('runReadyCheck: IAP price 403 → [MISS] (Paid Apps agreement blocking)', async () => {
   const mockIaps = [{ id: 'iap1', attributes: { productId: 'wyr_unlock_high_life', state: 'READY_TO_SUBMIT' } }];
 
   const ascApi = makeTestApi([
@@ -373,8 +388,8 @@ test('runReadyCheck: IAP price 403 → [INFO] (possible agreement issue)', async
 
   const { items } = await runReadyCheck(ascApi, '123');
   const priceItem = items.find((i) => i.label === 'IAP price schedules');
-  assert.equal(priceItem?.ok, 'info');
-  assert.match(priceItem?.detail, /Paid Apps/);
+  assert.equal(priceItem?.ok, false);
+  assert.match(priceItem?.detail, /403-perm-error/);
 });
 
 // ── App price schedule ────────────────────────────────────────────────────────
@@ -396,14 +411,14 @@ test('runReadyCheck: app price schedule 404 → [MISS]', async () => {
   assert.equal(ps?.ok, false);
 });
 
-test('runReadyCheck: app price schedule 403 → [INFO]', async () => {
+test('runReadyCheck: app price schedule 403 → [MISS] (Paid Apps agreement blocking)', async () => {
   const ascApi = makeTestApi([
     [(p) => p.includes('/appPriceSchedule'),
       () => { throw new Error('GET /v1/apps/123/appPriceSchedule → HTTP 403: forbidden detail'); }],
   ]);
   const { items } = await runReadyCheck(ascApi, '123');
   const ps = items.find((i) => i.label === 'App price schedule');
-  assert.equal(ps?.ok, 'info');
+  assert.equal(ps?.ok, false);
   assert.match(ps?.detail, /Paid Apps/);
 });
 
@@ -416,14 +431,14 @@ test('runReadyCheck: appAvailabilityV2 present → [ OK ]', async () => {
   assert.equal(av?.ok, true);
 });
 
-test('runReadyCheck: appAvailabilityV2 404 → [INFO]', async () => {
+test('runReadyCheck: appAvailabilityV2 404 → [MISS] (no availability configured)', async () => {
   const ascApi = makeTestApi([
     [(p) => p.includes('/appAvailabilityV2'),
       () => { throw new Error('GET /v1/apps/123/appAvailabilityV2 → HTTP 404: not_found detail'); }],
   ]);
   const { items } = await runReadyCheck(ascApi, '123');
   const av = items.find((i) => i.label === 'App availability (US)');
-  assert.equal(av?.ok, 'info');
+  assert.equal(av?.ok, false);
   assert.match(av?.detail, /not found/);
 });
 
