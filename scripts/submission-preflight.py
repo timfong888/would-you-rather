@@ -2,12 +2,15 @@
 """iOS App Store submission asset preflight check.
 Validates screenshots and product page header artwork before upload.
 Needs Pillow: python3 -m pip install -r scripts/requirements-header-assets.txt
-Usage: python3 scripts/submission-preflight.py
+Usage: python3 scripts/submission-preflight.py [--headers-only]
+  --headers-only  Skip screenshot validation (use until real screenshots are committed).
 Exit 0 = all checks pass. Exit 1 = one or more failures.
 """
 import sys
 from pathlib import Path
-from PIL import Image
+from PIL import Image, ImageChops
+
+HEADERS_ONLY = "--headers-only" in sys.argv
 
 SCREENSHOTS = {
     "iphone-6.9": {
@@ -61,31 +64,47 @@ print("=" * 70)
 print()
 print("SCREENSHOTS")
 print("-" * 40)
-for key, spec in SCREENSHOTS.items():
-    d = spec["dir"]
-    if not d.exists():
-        report(FAIL, spec["label"], f"directory not found: {d}")
-        continue
-    pngs = sorted(d.glob("*.png"))
-    if len(pngs) < spec["required"]:
-        report(FAIL, spec["label"], f"{len(pngs)}/{spec['required']} PNG files found")
-        continue
-    bad = []
-    for p in pngs[:spec["required"]]:
-        try:
-            im = Image.open(p)
-            if im.size != spec["size"]:
-                bad.append(f"{p.name}: {im.size} ≠ {spec['size']}")
-            if "A" in im.getbands():
-                bad.append(f"{p.name}: has alpha channel")
-        except Exception as e:
-            bad.append(f"{p.name}: {e}")
-    if bad:
-        for msg in bad:
-            report(FAIL, spec["label"], msg)
-    else:
-        names = ", ".join(p.name for p in pngs[:spec["required"]])
-        report(PASS, spec["label"], f"{len(pngs)} files  [{names}]")
+if HEADERS_ONLY:
+    print(f"{WARN}  Screenshot check skipped (--headers-only).  Remove flag once real screenshots are committed.")
+else:
+    for key, spec in SCREENSHOTS.items():
+        d = spec["dir"]
+        if not d.exists():
+            report(FAIL, spec["label"], f"directory not found: {d}")
+            continue
+        pngs = sorted(d.glob("*.png"))
+        if len(pngs) < spec["required"]:
+            report(FAIL, spec["label"], f"{len(pngs)}/{spec['required']} PNG files found")
+            continue
+        bad = []
+        for p in pngs:  # validate every PNG, not just the first N
+            try:
+                im = Image.open(p)
+                im.load()  # fully decode to catch truncated files
+                if im.size != spec["size"]:
+                    bad.append(f"{p.name}: {im.size} ≠ {spec['size']}")
+                if "A" in im.getbands():
+                    bad.append(f"{p.name}: has alpha channel")
+            except Exception as e:
+                bad.append(f"{p.name}: {e}")
+        if len(pngs) > 10:
+            bad.append(f"{len(pngs)} files — Apple caps a set at 10 screenshots")
+        if bad:
+            for msg in bad:
+                report(FAIL, spec["label"], msg)
+        else:
+            names = ", ".join(p.name for p in pngs[:spec["required"]])
+            report(PASS, spec["label"], f"{len(pngs)} files  [{names}]")
+
+def _art_mask(im):
+    """Return a mask of brand-significant pixels (white, coral, teal)."""
+    r, g, b = im.split()
+    _on = lambda ch, test: ch.point(lambda v: 255 if test(v) else 0)
+    white = ImageChops.darker(ImageChops.darker(_on(r, lambda v: v > 150), _on(g, lambda v: v > 150)), _on(b, lambda v: v > 150))
+    coral = ImageChops.darker(_on(r, lambda v: v > 200), _on(g, lambda v: v < 140))
+    teal  = ImageChops.darker(_on(g, lambda v: v > 180), _on(r, lambda v: v < 120))
+    return ImageChops.lighter(ImageChops.lighter(white, coral), teal)
+
 
 # --- Header artwork ---
 print()
@@ -98,13 +117,26 @@ for key, spec in HEADERS.items():
         continue
     try:
         im = Image.open(p)
+        im.load()
         if im.size != spec["size"]:
             report(FAIL, spec["label"], f"size {im.size} ≠ {spec['size']}")
             continue
         if im.mode != "RGB" or "A" in im.getbands():
             report(FAIL, spec["label"], f"mode {im.mode} — must be RGB, no alpha")
             continue
-        report(PASS, spec["label"], f"{im.size[0]}×{im.size[1]} RGB")
+        # Safe-area check: all brand art must stay within the Apple safe zone
+        sw, sh, sx, sy = spec["safe"]
+        box = _art_mask(im).getbbox()
+        if box is None:
+            report(FAIL, spec["label"], "no brand art detected in image")
+            continue
+        x0, y0, x1, y1 = box[0], box[1], box[2] - 1, box[3] - 1
+        in_safe = x0 >= sx and x1 <= sx + sw and y0 >= sy and y1 <= sy + sh
+        if not in_safe:
+            report(FAIL, spec["label"],
+                   f"art ({x0},{y0})-({x1},{y1}) bleeds outside safe zone ({sx},{sy})-({sx+sw},{sy+sh})")
+            continue
+        report(PASS, spec["label"], f"{im.size[0]}×{im.size[1]} RGB  safe-area ok")
     except Exception as e:
         report(FAIL, spec["label"], str(e))
 

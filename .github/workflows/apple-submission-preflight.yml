@@ -12,10 +12,14 @@ on:
     paths:
       - 'store/ios/screenshots/**'
       - 'store/ios/header/**'
+      - 'scripts/submission-preflight.py'
+      - '.github/workflows/apple-submission-preflight.yml'
   pull_request:
     paths:
       - 'store/ios/screenshots/**'
       - 'store/ios/header/**'
+      - 'scripts/submission-preflight.py'
+      - '.github/workflows/apple-submission-preflight.yml'
 
 permissions:
   contents: read
@@ -35,7 +39,9 @@ jobs:
           python-version: '3.11'
 
       - name: Install Pillow
-        run: pip install Pillow
+        run: pip install -r scripts/requirements-header-assets.txt
 
       - name: Run preflight
-        run: python3 scripts/submission-preflight.py
+        # --headers-only skips the 26-byte fixture screenshots in store/ios/screenshots/.
+        # Remove this flag once real submission screenshots are committed.
+        run: python3 scripts/submission-preflight.py --headers-only

@@ -158,7 +158,7 @@ Run these workflows in order before Tim submits for review.
 | 4 | Set categories | `apple-categories.yml` | `action=set-categories, apply=true` |
 | 5 | Set age rating | `apple-age-rating.yml` | `action=set, apply=true` |
 | 6 | Set review contact | `apple-review-info.yml` | `action=set, apply=true` |
-| 7 | Upload IAP review screenshots | `apple-iap-review-screenshot.yml` | `apply=true` |
+| 7 | Upload IAP review screenshots | `apple-iap-review-screenshot.yml` | `apply=true, confirm=UPLOAD-IAP-SCREENSHOTS` |
 | 8 | Confirm ready | `apple-ready.yml` | dispatch — all checks must be green |
 
 The preflight (`apple-submission-preflight.yml`) also runs automatically on every push to main that touches `store/ios/screenshots/` or `store/ios/header/`.

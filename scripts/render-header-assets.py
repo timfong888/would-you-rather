@@ -2,7 +2,7 @@
 """Render App Store product page header assets (no alpha, art inside the safe area).
 Specs (Apple creative assets): header 3840x1646 PNG safe 1646x661 @ (1097,493);
 search results 3840x2560 safe 2168x1030 @ (836,765); universal 5244x2950 PNG safe 1402x962 @ (1921,660).
-Logo: concept E — two speech bubbles (coral #FF6B6B, teal #4ECDC4) on deep navy.
+Logo: concept E Liquid Glass two-bubbles mark from design/icon/_renders/two-bubbles-default-1024.png.
 Usage (Python 3.11 or newer, Pillow): python3 scripts/render-header-assets.py   # writes store/ios/header/"""
 import sys
 from pathlib import Path
@@ -13,6 +13,7 @@ BG1, BG2 = (13, 27, 42), (5, 12, 20)    # deep navy gradient (#0D1B2A → #050C1
 CORAL, TEAL = (255, 107, 107), (78, 205, 196)
 BOLD = ("/usr/share/fonts/opentype/inter/Inter-ExtraBold.otf", "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf")
 REG = ("/usr/share/fonts/opentype/inter/Inter-Regular.otf", "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf")
+ICON_SRC = Path("design/icon/_renders/two-bubbles-default-1024.png")
 
 _warned = set()
 
@@ -28,26 +29,13 @@ def font(candidates, size):
     raise RuntimeError(f"None of the required fonts are available: {', '.join(candidates)}")
 
 def mark(h):
-    """Render concept E: two overlapping speech bubbles, coral (behind) + teal (in front)."""
-    s = 4
-    # 1024×1024 source canvas: left bubble cx=380 cy=490 r=256, right cx=644 cy=490 r=256
-    c = Image.new("RGBA", (1024 * s, 1024 * s), (0, 0, 0, 0))
-    d = ImageDraw.Draw(c)
-    r = 256
-
-    def bubble(cx, cy, color, tail_pts):
-        d.ellipse(
-            [(cx - r) * s, (cy - r) * s, (cx + r) * s, (cy + r) * s],
-            fill=color + (255,),
+    """Load the approved concept E Liquid Glass render and scale it to height h."""
+    if not ICON_SRC.exists():
+        raise FileNotFoundError(
+            f"Liquid Glass render not found: {ICON_SRC}\n"
+            "Run the icon render step first (design/icon/_renders/)."
         )
-        d.polygon([(x * s, y * s) for x, y in tail_pts], fill=color + (255,))
-
-    # Coral bubble (left, behind) — draw first
-    bubble(380, 490, CORAL, [(380, 730), (300, 870), (460, 760)])
-    # Teal bubble (right, in front) — draw on top
-    bubble(644, 490, TEAL, [(644, 730), (564, 760), (724, 870)])
-
-    c = c.crop(c.getbbox())
+    c = Image.open(ICON_SRC).convert("RGBA")
     w = round(c.width * h / c.height)
     return c.resize((w, h), Image.LANCZOS)
 
