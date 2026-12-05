@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Secretless self-contained check for the chosen neville directory. Used by .github/workflows/neville-ios-testflight.yml
-// before dependencies are installed and before any secret step. Env: NEVILLE_ROOT, NEVILLE_SUBDIR (ios-shell | native), EAS_PROFILE.
+// before dependencies are installed and before any secret step. Env: NEVILLE_ROOT, NEVILLE_SUBDIR (native), EAS_PROFILE.
 // Prints fixed text and line numbers only (never neville file content). Exits 1 on errors, warns on soft findings.
 import * as fs from 'node:fs';
 import { spawnSync } from 'node:child_process';

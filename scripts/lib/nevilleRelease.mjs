@@ -9,9 +9,9 @@ export const NEVILLE_APP_ID = '6740147041';
 export const MIN_VERSION = [1, 1, 0];
 export const MIN_BUILD = 158;
 
-// Which directory of the neville repo to build. A fixed allowlist, never a path: the workflow input is a choice,
-// and this re-checks it in code so no value can reach a filesystem path (no traversal, no absolute paths).
-export const NEVILLE_DIRS = ['ios-shell', 'native'];
+// Which directory of the neville repo to build. A fixed allowlist, never a path: re-checked in code
+// so no value can reach a filesystem path (no traversal, no absolute paths).
+export const NEVILLE_DIRS = ['native'];
 export function validateNevilleDir(name) {
   if (typeof name !== 'string' || !NEVILLE_DIRS.includes(name)) {
     throw new Error(`neville_dir must be one of: ${NEVILLE_DIRS.join(', ')}.`); // never echo the offending value
