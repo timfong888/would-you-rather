@@ -1,0 +1,126 @@
+name: Agent run (issue comment dispatch)
+
+# Dispatches allowlisted workflows from an issue comment: /run <workflow> [key=value ...]
+#
+# No commenter check: agent comments post under Tim's account, so a check proves nothing.
+# Controls: .github/agent-run-allowlist.json (which workflows may run) + environment gate
+# (agent-dispatch-gate with required reviewer timfong888) for one-way actions.
+#
+# Uses AGENT_DISPATCH_TOKEN (repo secret: a classic PAT with repo+workflow scopes, owned
+# by timfong888) to dispatch, so github.actor in the target workflow is 'timfong888'.
+#
+# Setup required (once, in repo settings):
+#   1. Create environment 'agent-dispatch-gate', add timfong888 as required reviewer.
+#   2. Create repo secret AGENT_DISPATCH_TOKEN: classic PAT (timfong888), repo+workflow scopes.
+#
+# Chain (reversible, no gate): a successful wyr-ios-testflight run triggers apple-version
+# (versions read-back), which triggers apple-ready. See workflow_run triggers in those files.
+
+on:
+  issue_comment:
+    types: [created]
+
+permissions:
+  issues: write
+  contents: read
+
+jobs:
+
+  parse:
+    name: Parse /run command
+    if: startsWith(github.event.comment.body, '/run ')
+    runs-on: ubuntu-latest
+    outputs:
+      workflow: ${{ steps.parse.outputs.workflow }}
+      workflow_file: ${{ steps.check.outputs.workflow_file }}
+      inputs_json: ${{ steps.parse.outputs.inputs_json }}
+      gate: ${{ steps.check.outputs.gate }}
+      valid: ${{ steps.check.outputs.valid }}
+      error_msg: ${{ steps.check.outputs.error_msg }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - name: Parse command
+        id: parse
+        env:
+          COMMENT_BODY: ${{ github.event.comment.body }}
+        run: node .github/scripts/agent-run-parse.mjs
+      - name: Check allowlist
+        id: check
+        env:
+          WORKFLOW_NAME: ${{ steps.parse.outputs.workflow }}
+        run: node .github/scripts/agent-run-check.mjs
+
+  # One-way workflows (gate=one-way) run in agent-dispatch-gate environment (requires
+  # timfong888 approval). Reversible workflows run with environment=''.
+  dispatch:
+    name: Dispatch
+    needs: parse
+    if: needs.parse.outputs.valid == 'true'
+    runs-on: ubuntu-latest
+    environment: ${{ needs.parse.outputs.gate == 'one-way' && 'agent-dispatch-gate' || '' }}
+    steps:
+      - name: Validate SHA ancestry (if wyr_sha is provided)
+        env:
+          GH_TOKEN: ${{ secrets.AGENT_DISPATCH_TOKEN }}
+          INPUTS_JSON: ${{ needs.parse.outputs.inputs_json }}
+        run: |
+          SHA=$(python3 -c "import json,os; d=json.loads(os.environ['INPUTS_JSON']); print(d.get('wyr_sha',''))")
+          [ -z "$SHA" ] && exit 0
+          [[ "$SHA" =~ ^[0-9a-f]{40}$ ]] || { echo "wyr_sha must be a 40-char lowercase hex sha"; exit 1; }
+          STATUS=$(gh api "/repos/${GITHUB_REPOSITORY}/compare/${SHA}...main" --jq '.status' 2>/dev/null || echo "error")
+          case "$STATUS" in
+            ahead|identical) echo "SHA ${SHA:0:12} is an ancestor of main ✓" ;;
+            *) echo "sha $SHA is not an ancestor of main (status: $STATUS); refusing"; exit 1 ;;
+          esac
+
+      - name: Dispatch target workflow
+        id: dispatch
+        env:
+          GH_TOKEN: ${{ secrets.AGENT_DISPATCH_TOKEN }}
+          WORKFLOW_FILE: ${{ needs.parse.outputs.workflow_file }}
+          INPUTS_JSON: ${{ needs.parse.outputs.inputs_json }}
+        run: |
+          python3 -c "
+          import json, os
+          inputs = json.loads(os.environ['INPUTS_JSON'])
+          print(json.dumps({'ref': 'main', 'inputs': inputs}))
+          " | gh api \
+            --method POST \
+            "/repos/${GITHUB_REPOSITORY}/actions/workflows/${WORKFLOW_FILE}/dispatches" \
+            --input -
+          sleep 5
+          RUN_URL=$(gh api \
+            "/repos/${GITHUB_REPOSITORY}/actions/workflows/${WORKFLOW_FILE}/runs?per_page=1" \
+            --jq '.workflow_runs[0].html_url // "unknown"')
+          echo "run_url=$RUN_URL" >> "$GITHUB_OUTPUT"
+
+      - name: Post run link on issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+          WORKFLOW: ${{ needs.parse.outputs.workflow }}
+          GATE: ${{ needs.parse.outputs.gate }}
+          RUN_URL: ${{ steps.dispatch.outputs.run_url }}
+        run: |
+          LABEL=$( [ "$GATE" = "one-way" ] && echo " (one-way, approved)" || echo "" )
+          gh issue comment "$ISSUE_NUMBER" \
+            --repo "$GITHUB_REPOSITORY" \
+            --body "Dispatched \`${WORKFLOW}\`${LABEL} — [run →](${RUN_URL})"
+
+  reject:
+    name: Reject unlisted workflow
+    needs: parse
+    if: needs.parse.outputs.valid == 'false'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Post rejection comment
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+          ERROR_MSG: ${{ needs.parse.outputs.error_msg }}
+        run: |
+          gh issue comment "$ISSUE_NUMBER" \
+            --repo "$GITHUB_REPOSITORY" \
+            --body "⛔ Agent-run rejected: ${ERROR_MSG}"
