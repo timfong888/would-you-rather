@@ -22,6 +22,18 @@
         "simulator": true
       }
     },
+    "simulator-smoke": {
+      "distribution": "internal",
+      "environment": "development",
+      "node": "20.19.4",
+      "ios": {
+        "image": "macos-sequoia-15.6-xcode-26.2",
+        "simulator": true
+      },
+      "env": {
+        "EXPO_PUBLIC_DEPLOY_ENV": "development"
+      }
+    },
     "preview": {
       "distribution": "store",
       "environment": "preview",
