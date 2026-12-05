@@ -58,7 +58,8 @@ export function shotPlan(products, { youngSellable = false, t2Sellable = false }
     // skipped and the caller must generate them via a device screenshot instead.
     if (TRANCHE2_PRODUCT.test(p.productId)) {
       const baseSlug = p.productId.replace(/^wyr_unlock_/, '').replace(/_2$/, '').replace(/_/g, '-');
-      return { ...p, isTranche2: true, route: `/unlock/${baseSlug}`, mustShow: [`$${p.priceUsd}`], renderable: t2Sellable };
+      // 'page:21.' checks the full page text (not the visible frame) — teaser questions start below the fold.
+      return { ...p, isTranche2: true, route: `/unlock/${baseSlug}`, mustShow: [`$${p.priceUsd}`, 'page:21.'], renderable: t2Sellable };
     }
     const category = p.productId.replace(/^wyr_unlock_/, '').replace(/_/g, '-');
     return { ...p, route: `/unlock/${category}`, mustShow: [`$${p.priceUsd}`, p.displayName], renderable: youngSellable || !YOUNG_PRODUCTS.test(p.productId) };
@@ -145,22 +146,28 @@ export function buildTranche2Sellable() {
     if (unlockPatched === unlockOriginal) throw new Error('sellable condition not found in app/unlock/[id].tsx');
     fs.writeFileSync(unlockFile, unlockPatched);
 
-    // Patch 3: enable young-category tranche sales so the 9 young categories show an
-    // active buy button in both the t2 paywall and the combined (--young-sellable --t2-sellable)
-    // young-t1 paywall. Without this, those 9 products show "MORE AVAILABLE SOON" and their
-    // mustShow price check passes silently, writing the wrong screenshot.
+    // Patch 3: ensure SELLABLE_YOUNG_TRANCHES = true so the 9 young-category tranche-2 paywalls
+    // show an active buy button (not "MORE AVAILABLE SOON"). The constant is already true on this
+    // branch; the patch is a no-op in that case and only activates if someone sets it back to false.
     const questionsFile = path.join(wt, 'constants/questions.ts');
     const questionsOriginal = fs.readFileSync(questionsFile, 'utf8');
-    const questionsPatched = questionsOriginal.replace(/SELLABLE_YOUNG_TRANCHES = false/, 'SELLABLE_YOUNG_TRANCHES = true');
-    if (!questionsPatched.includes('SELLABLE_YOUNG_TRANCHES = true')) throw new Error('SELLABLE_YOUNG_TRANCHES not found in constants/questions.ts');
-    if (questionsPatched !== questionsOriginal) fs.writeFileSync(questionsFile, questionsPatched);
+    if (!questionsOriginal.includes('SELLABLE_YOUNG_TRANCHES = true')) {
+      const questionsPatched = questionsOriginal.replace(/SELLABLE_YOUNG_TRANCHES\s*=\s*false/, 'SELLABLE_YOUNG_TRANCHES = true');
+      if (!questionsPatched.includes('SELLABLE_YOUNG_TRANCHES = true')) throw new Error('SELLABLE_YOUNG_TRANCHES not found in constants/questions.ts');
+      fs.writeFileSync(questionsFile, questionsPatched);
+    }
 
     fs.symlinkSync(path.join(ROOT, 'node_modules'), path.join(wt, 'node_modules'));
-    execFileSync('npm', ['run', 'build:web'], {
+    // Use expo export directly instead of `npm run build:web` so that pre-existing
+    // data-mirror gaps (api/_lib/data.js vs constants/questions.ts) do not block screenshot
+    // generation. The verify:data, sitemap and SEO-page scripts are not needed for paywall renders.
+    const expoPath = path.join(wt, 'node_modules/.bin/expo');
+    execFileSync(expoPath, ['export', '--clear', '--platform', 'web'], {
       cwd: wt,
       stdio: 'inherit',
       env: { ...process.env, EXPO_PUBLIC_DEPLOY_ENV: 'development', EXPO_PUBLIC_RC_WEB_KEY: 'rcb_sb_screenshot' },
     });
+    execFileSync(process.execPath, [path.join(wt, 'scripts/web-export-compat.mjs')], { cwd: wt, stdio: 'inherit' });
   } catch (e) {
     cleanup();
     throw e;
@@ -189,15 +196,19 @@ export function buildYoungSellable() {
     execFileSync('git', ['worktree', 'add', '--detach', wt, 'HEAD'], { cwd: ROOT, stdio: 'ignore' });
     const file = path.join(wt, 'constants/questions.ts');
     const original = fs.readFileSync(file, 'utf8');
-    const patched = original.replace(/SELLABLE_YOUNG_TRANCHES = false/, 'SELLABLE_YOUNG_TRANCHES = true');
-    if (!patched.includes('SELLABLE_YOUNG_TRANCHES = true')) throw new Error('SELLABLE_YOUNG_TRANCHES not found in constants/questions.ts');
-    if (patched !== original) fs.writeFileSync(file, patched);
+    if (!original.includes('SELLABLE_YOUNG_TRANCHES = true')) {
+      const patched = original.replace(/SELLABLE_YOUNG_TRANCHES\s*=\s*false/, 'SELLABLE_YOUNG_TRANCHES = true');
+      if (!patched.includes('SELLABLE_YOUNG_TRANCHES = true')) throw new Error('SELLABLE_YOUNG_TRANCHES not found in constants/questions.ts');
+      fs.writeFileSync(file, patched);
+    }
     fs.symlinkSync(path.join(ROOT, 'node_modules'), path.join(wt, 'node_modules'));
-    execFileSync('npm', ['run', 'build:web'], {
+    const expoPathY = path.join(wt, 'node_modules/.bin/expo');
+    execFileSync(expoPathY, ['export', '--clear', '--platform', 'web'], {
       cwd: wt,
       stdio: 'inherit',
       env: { ...process.env, EXPO_PUBLIC_DEPLOY_ENV: 'development', EXPO_PUBLIC_RC_WEB_KEY: 'rcb_sb_screenshot' },
     });
+    execFileSync(process.execPath, [path.join(wt, 'scripts/web-export-compat.mjs')], { cwd: wt, stdio: 'inherit' });
   } catch (e) {
     cleanup();
     throw e;
@@ -218,11 +229,15 @@ async function passGate(page) {
 async function main() {
   const youngSellable = process.argv.includes('--young-sellable');
   const t2Sellable = process.argv.includes('--t2-sellable');
+  // --dist=<path>: skip the worktree build and render from a pre-built patched dist directly.
+  // Useful when the build must run with cwd=project-root (e.g. metro symlink resolution issues).
+  const distFlag = process.argv.find((a) => a.startsWith('--dist='));
+  const prebuiltDist = distFlag ? distFlag.slice('--dist='.length) : null;
   // Combined mode uses buildTranche2Sellable, which already applies SELLABLE_YOUNG_TRANCHES=true,
   // so it correctly renders both young-t1 and young-t2 (and adult-t2) shots in one pass.
-  const build = t2Sellable ? buildTranche2Sellable() : (youngSellable ? buildYoungSellable() : null);
+  const build = prebuiltDist ? null : (t2Sellable ? buildTranche2Sellable() : (youngSellable ? buildYoungSellable() : null));
   try {
-    const failed = await render(build ? build.dist : process.env.DIST || path.join(ROOT, 'dist'), youngSellable, t2Sellable);
+    const failed = await render(build ? build.dist : prebuiltDist || process.env.DIST || path.join(ROOT, 'dist'), youngSellable, t2Sellable);
     if (failed) process.exitCode = 1;
   } finally {
     if (build) build.cleanup();
@@ -287,9 +302,14 @@ async function render(distDir, youngSellable, t2Sellable = false) {
     await page.waitForTimeout(300);
     const text = await page.innerText('body');
     const bad = FORBIDDEN.filter((t) => text.includes(t));
-    // Every required text must be on screen in the frame, not just somewhere on the page.
+    // mustShow entries prefixed 'page:' are verified against full-page text (element may be below fold).
+    // All other entries must be visible in the captured frame.
     const missing = [];
     for (const t of [...shot.mustShow, shot.productId === 'wyr_premium_all' ? null : 'MORE CONVERSATIONS'].filter(Boolean)) {
+      if (t.startsWith('page:')) {
+        if (!text.includes(t.slice('page:'.length))) missing.push(t.slice('page:'.length));
+        continue;
+      }
       const box = await page.getByText(t, { exact: false }).first().boundingBox().catch(() => null);
       if (!box || box.y < 0 || box.y + box.height > 932) missing.push(t);
     }

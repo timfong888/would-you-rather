@@ -8,7 +8,7 @@ import { shotPlan, FORBIDDEN, YOUNG_PRODUCTS } from '../../scripts/render-iap-re
 
 const spec = JSON.parse(readFileSync('store/ios/iap-products.json', 'utf8'));
 
-test('every IAP has a committed 1290x2796 PNG review screenshot; only tranche-2 placeholders are marked device-shot', () => {
+test('every IAP has a committed 1290x2796 PNG review screenshot; no products are marked device-shot after real t2 captures', () => {
   for (const p of spec.products) {
     const f = `store/ios/iap-review/${p.productId}.png`;
     assert.ok(existsSync(f), `${f} missing`);
@@ -16,11 +16,8 @@ test('every IAP has a committed 1290x2796 PNG review screenshot; only tranche-2 
     assert.deepEqual(pngSize(readFileSync(f)), { width: WIDTH, height: HEIGHT });
   }
   const marked = spec.products.filter((p: any) => p.reviewShot === 'device').map((p: any) => p.productId);
-  // The 16 tranche-2 PNGs are placeholder copies of tranche-1; they are marked device-shot to
-  // prevent premature upload. After Tim runs --t2-sellable and commits the real captures, these
-  // markers should be removed.
-  assert.equal(marked.length, 16, '16 tranche-2 placeholder PNGs are marked device-shot to prevent premature upload');
-  assert.ok(marked.every((id: string) => id.endsWith('_2')), 'only tranche-2 products are marked device-shot');
+  // Real t2 captures committed — reviewShot: "device" markers have been removed from all products.
+  assert.equal(marked.length, 0, 'no products remain marked device-shot after real t2 captures');
 });
 
 test('shotProblems rejects missing, non-PNG and wrong-size files', () => {
@@ -58,12 +55,14 @@ test('each renderable shot sells its own product at its approved price, never a 
     if (s.isTranche2) {
       const baseSlug = s.productId.replace('wyr_unlock_', '').replace(/_2$/, '').replace(/_/g, '-');
       assert.equal(s.route, `/unlock/${baseSlug}`, `${s.productId} t2 route`);
+      // The position check uses 'page:' prefix so it verifies full-page text, not viewport bounds
+      // (the teaser questions starting at "21." sit below the fold in the captured frame).
+      assert.ok(s.mustShow.includes('page:21.'), `${s.productId} t2 mustShow must have page:21.`);
+      assert.ok(!s.mustShow.includes('21.'), `${s.productId} mustShow must not have bare 21. (use page:21.)`);
     }
   }
-  // The 16 tranche-2 products carry reviewShot: "device" as a placeholder guard until Tim
-  // runs --t2-sellable and commits real captures; then the markers are removed.
-  assert.equal(deviceShots.length, 16, '16 tranche-2 placeholder shots are marked device-shot to prevent premature upload');
-  assert.ok(deviceShots.every((s: any) => s.isTranche2), 'only tranche-2 shots are marked device-shot');
+  // Real t2 captures committed — no products are marked device-shot.
+  assert.equal(deviceShots.length, 0, 'no shots marked device-shot after real t2 captures committed');
   assert.equal(youngShots.length, 9, '9 young products');
   assert.equal(t2Shots.length, 16, '16 tranche-2 shots');
   assert.equal(shots.filter((x: any) => x.renderable).length, 8, 'without flags only the 8 grown-up tranche-1 shots render');
