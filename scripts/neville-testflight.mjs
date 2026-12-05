@@ -102,8 +102,8 @@ try {
   say(`build ${build}: ${state}`);
   const outcome = finalOutcome(state, { uploadComplete });
   const shown = outcome.kind === 'unverified' ? 'UPLOADED (Apple reported the upload COMPLETE; status check unreachable)' : state;
-  if (env.GITHUB_STEP_SUMMARY) appendFileSync(env.GITHUB_STEP_SUMMARY, summaryMarkdown(build, shown, version, env.NEVILLE_SUBDIR));
-  if (outcome.kind === 'valid') say(`Neville ${version} build ${build}: processed by Apple (VALID), ready in TestFlight.`);
+  if (env.GITHUB_STEP_SUMMARY) appendFileSync(env.GITHUB_STEP_SUMMARY, summaryMarkdown(build, shown, version, env.NEVILLE_SUBDIR, env.NEVILLE_SHA));
+  if (outcome.kind === 'valid') say(`Neville ${version} (${build}) from ${env.NEVILLE_SUBDIR} at ${(env.NEVILLE_SHA || '').slice(0, 7)}: processed by Apple (VALID), ready in TestFlight.`);
   else if (outcome.kind === 'unverified') say(`::warning title=Apple status check failed::Neville ${version} build ${build} was uploaded and Apple reported the upload COMPLETE, but the processing-state check hit a network error after 3 attempts per poll. The build was delivered; check TestFlight.`);
   else if (outcome.kind === 'still-processing') say(`::notice title=Still processing::Build ${build} is ${state} on Apple's side; this is not an error. Re-check with Apple ops "builds".`);
   else if (outcome.exitCode !== 0) die(`Build ${build} did not reach a usable state (${state}). Check TestFlight / run Apple ops "builds".`);

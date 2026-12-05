@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 // @ts-ignore plain .mjs module
-import { validateSha, versionAtLeast, parseEasBuild, preflightApp, pollBuild, summaryMarkdown, tailErrors, tailLines, finalOutcome, withRetry, validateNevilleDir, resolveNevilleDir, checkSelfContained, NEVILLE_DIRS, isParentDep } from '../../scripts/lib/nevilleRelease.mjs';
+import { validateSha, versionAtLeast, parseEasBuild, preflightApp, pollBuild, summaryMarkdown, tailErrors, tailLines, finalOutcome, withRetry, validateNevilleDir, resolveNevilleDir, checkSelfContained, NEVILLE_DIRS, isParentDep, getHighestPreReleaseVersion, assertVersionNotHidden, MAX_PREFLIGHT_PAGES } from '../../scripts/lib/nevilleRelease.mjs';
 // @ts-ignore plain .mjs module
 import { makeRedactor } from '../../scripts/lib/ascAppsList.mjs';
 
@@ -148,7 +148,12 @@ const wf = wfRaw.split('\n').filter((l: string) => !l.trimStart().startsWith('#'
 // Step-level view of the job: ordering is asserted on steps, not on raw text offsets.
 const wfSteps: string[] = wf.split(/\n      - /).slice(1);
 const stepIdx = (re: RegExp) => { const i = wfSteps.findIndex((s: string) => re.test(s)); assert.ok(i >= 0, `no step matches ${re}`); return i; };
-const secretStep = () => { const idx = wfSteps.map((s: string, i: number) => (s.includes('secrets.') ? i : -1)).filter((i: number) => i >= 0); assert.equal(idx.length, 1, 'secrets in exactly one step'); return idx[0]; };
+// secretStepIndices: returns the indices of all steps that touch secrets (preflight + build).
+const secretStepIndices = () => wfSteps.map((s: string, i: number) => (s.includes('secrets.') ? i : -1)).filter((i: number) => i >= 0);
+// preflightStepIdx: the GET-only version preflight step (first secret step).
+const preflightStepIdx = () => { const idx = wfSteps.findIndex((s: string) => /Version preflight/.test(s)); assert.ok(idx >= 0, 'no Version preflight step'); return idx; };
+// buildStepIdx: the full-secrets EAS build step (second secret step).
+const buildStepIdx = () => { const idx = wfSteps.findIndex((s: string) => /Build on EAS/.test(s)); assert.ok(idx >= 0, 'no Build on EAS step'); return idx; };
 
 test('workflow: dispatch only, read-only token, guarded job', () => {
   assert.match(wf, /^on:\n  workflow_dispatch:/m);
@@ -161,30 +166,32 @@ test('workflow: dispatch only, read-only token, guarded job', () => {
 });
 
 test('workflow: hardcoded neville repo and ref, one sha input checked before secrets', () => {
-  assert.equal((wf.match(/^      [a-z_]+:\n        description:/gm) || []).length, 2);
+  assert.equal((wf.match(/^      [a-z_]+:\n        description:/gm) || []).length, 1);
   assert.match(wf, /NEVILLE_REPO: timfong888\/neville/);
   assert.match(wf, /git clone --no-tags "https:\/\/github\.com\/\$\{NEVILLE_REPO\}\.git"/);
   assert.match(wf, /\^\[0-9a-f\]\{40\}\$/);
   assert.match(wf, /merge-base --is-ancestor/);
-  assert.ok(stepIdx(/merge-base --is-ancestor/) < secretStep());
+  assert.ok(stepIdx(/merge-base --is-ancestor/) < preflightStepIdx());
 });
 
-test('workflow: neville is checked out outside the workspace', () => {
+test('workflow: neville is checked out outside the workspace, native hardcoded', () => {
   assert.match(wf, /NEVILLE_DEST: \$\{\{ runner\.temp \}\}\/neville/);
-  assert.match(wf, /NEVILLE_ROOT: \$\{\{ runner\.temp \}\}\/neville\n\s+NEVILLE_SUBDIR: \$\{\{ inputs\.neville_dir \}\}/);
+  assert.match(wf, /NEVILLE_ROOT: \$\{\{ runner\.temp \}\}\/neville/);
+  assert.match(wf, /NEVILLE_SUBDIR: native/);
   assert.doesNotMatch(wf, /NEVILLE_DIR:/);
   assert.doesNotMatch(wf, /path: neville/);
   assert.doesNotMatch(wf, /working-directory: neville/);
+  assert.doesNotMatch(wf, /inputs\.neville_dir/);
 });
 
-test('workflow: every action pinned to a full sha, secrets in exactly one step', () => {
+test('workflow: every action pinned to a full sha; secrets in preflight (GET-only) and build steps', () => {
   const uses = [...wf.matchAll(/uses: (\S+)/g)].map((m) => m[1]);
   assert.ok(uses.length >= 2);
   for (const u of uses) assert.match(u, /@[0-9a-f]{40}$/, u);
   const secretLines = wf.split('\n').filter((l: string) => l.includes('secrets.'));
-  assert.equal(secretLines.length, 4);
-  const first = wf.indexOf('secrets.'), last = wf.lastIndexOf('secrets.');
-  assert.ok(!wf.slice(first, last).includes('- name:'), 'secrets span more than one step');
+  assert.equal(secretLines.length, 7, 'preflight has 3 (ASC) + build has 4 (EXPO+ASC)');
+  assert.equal(secretStepIndices().length, 2, 'secrets in exactly two steps: preflight and build');
+  assert.ok(preflightStepIdx() < buildStepIdx(), 'preflight before build');
 });
 
 test('withRetry retries a throwing call 3 times with doubling backoff, then rethrows', async () => {
@@ -279,30 +286,30 @@ test('neville_dir allowlist accepts exactly ios-shell and native, rejects anythi
   assert.ok(!/\.\.\/evil/.test((() => { try { validateNevilleDir('../evil'); } catch (e) { return (e as Error).message; } return ''; })()), 'error must not echo the input');
 });
 
-test('workflow: neville_dir is a choice of exactly two options, default ios-shell, never interpolated into a script', () => {
-  assert.match(wf, /neville_dir:\n        description: [^\n]+\n        type: choice\n        options:\n          - ios-shell\n          - native\n        default: ios-shell/);
-  assert.match(wf, /case "\$NEVILLE_SUBDIR" in ios-shell\|native\) ;;/);
-  assert.ok(stepIdx(/case "\$NEVILLE_SUBDIR"/) < stepIdx(/git clone/));
-  assert.ok(stepIdx(/case "\$NEVILLE_SUBDIR"/) < secretStep());
-  // inputs.* appears only as the value of an env: entry, so it never lands inside a run: script.
-  for (const l of wf.split('\n').filter((x: string) => x.includes('inputs.'))) assert.match(l, /^\s+([A-Z_]+: \$\{\{ inputs\.[a-z_]+ \}\}|node-version: \$\{\{ inputs\.neville_dir == 'native' && '22' \|\| '20' \}\})$/, l);
-  assert.doesNotMatch(wf, /working-directory:.*inputs\./);
-  assert.doesNotMatch(wf, /ios-shell\n.*working-directory|neville\/ios-shell/);
+test('workflow: native is hardcoded — no neville_dir input, no ios-shell option', () => {
+  assert.doesNotMatch(wf, /neville_dir/);
+  assert.doesNotMatch(wf, /ios-shell/);
+  assert.doesNotMatch(wf, /legacy_shell/);
+  assert.match(wf, /NEVILLE_SUBDIR: native/);
+  assert.doesNotMatch(wf, /inputs\.neville_dir/);
+  assert.match(wf, /node-version: '22'/);
+  // inputs.* appears only as an env: entry or the run-name display key, never in a run: script.
+  for (const l of wf.split('\n').filter((x: string) => x.includes('inputs.') && !x.trim().startsWith('run-name:')))
+    assert.match(l, /^\s+[A-Z_]+: \$\{\{ inputs\.[a-z_]+ \}\}$/, l);
 });
 
-test('workflow: no secret reaches the allowlist, clone, check or install steps', () => {
+test('workflow: no secret reaches the sha-validate, clone, check or install steps', () => {
   const steps = wf.split(/\n      - /);
   for (const st of steps) {
     if (st.includes('secrets.')) {
-      assert.match(st, /Build on EAS/);
-      assert.match(st, /NEVILLE_SUBDIR: \$\{\{ inputs\.neville_dir \}\}/);
+      assert.ok(/Version preflight|Build on EAS/.test(st), `unexpected step holds secrets: ${st.slice(0, 60)}`);
     }
   }
-  assert.ok(stepIdx(/neville-check\.mjs/) < secretStep());
+  assert.ok(stepIdx(/neville-check\.mjs/) < preflightStepIdx());
   assert.ok(stepIdx(/git clone/) < stepIdx(/neville-check\.mjs/));
   assert.ok(stepIdx(/neville-check\.mjs/) < stepIdx(/npm ci --ignore-scripts/));
-  assert.ok(stepIdx(/npm ci --ignore-scripts/) < secretStep());
-  assert.match(wfSteps[secretStep()], /Build on EAS/);
+  assert.ok(stepIdx(/npm ci --ignore-scripts/) < preflightStepIdx());
+  assert.match(wfSteps[buildStepIdx()], /Build on EAS/);
   assert.match(wf, /EAS_PROFILE: production/);
 });
 
@@ -484,11 +491,81 @@ test('check: native requires Node >= 22.13 and says so in fixed text; engines is
   assert.deepEqual(checkSelfContained(sh.dir, 'ios-shell', { fs: nodeFs, nodeVersion: '20.1.0' }).errors, []);
 });
 
-test('workflow: Node 22 for native, 20 for the shell, via one SHA-pinned setup-node with literal results only', () => {
+test('workflow: Node 22 (literal), one SHA-pinned setup-node before the check step', () => {
   const st = wfSteps[stepIdx(/actions\/setup-node@/)];
-  assert.match(st, /node-version: \$\{\{ inputs\.neville_dir == 'native' && '22' \|\| '20' \}\}/);
+  assert.match(st, /node-version: '22'/);
+  assert.doesNotMatch(st, /inputs\./);
   assert.equal(wfSteps.filter((s: string) => /setup-node/.test(s)).length, 1);
   assert.ok(stepIdx(/setup-node/) < stepIdx(/neville-check\.mjs/));
+});
+
+test('workflow: default is native — NEVILLE_SUBDIR is hardcoded as native throughout', () => {
+  const hardcodedNative = wf.split('\n').filter((l: string) => l.trim().startsWith('NEVILLE_SUBDIR:'));
+  assert.ok(hardcodedNative.length >= 2, 'NEVILLE_SUBDIR should appear in check, install, and build steps');
+  for (const l of hardcodedNative) assert.match(l, /NEVILLE_SUBDIR: native$/, l);
+});
+
+test('workflow: preflight version step runs before the build step and uses only ASC secrets (no EXPO_TOKEN)', () => {
+  assert.ok(preflightStepIdx() < buildStepIdx());
+  const pf = wfSteps[preflightStepIdx()];
+  assert.doesNotMatch(pf, /EXPO_TOKEN/);
+  assert.match(pf, /ASC_KEY_ID.*ASC_ISSUER_ID.*ASC_PRIVATE_KEY/s);
+  assert.match(pf, /neville-preflight\.mjs/);
+});
+
+test('preflightVersion: refuses a lower version, accepts same or higher version', async () => {
+  const mockHighest = async () => ({ status: 200, body: { data: [{ attributes: { version: '2.0.0' } }] } });
+  const highest = await getHighestPreReleaseVersion(mockHighest);
+  assert.equal(highest, '2.0.0');
+  // 1.1.0 is lower: should throw with the hidden-train message
+  assert.throws(() => assertVersionNotHidden('1.1.0', highest), /this build would be hidden under an older version train/);
+  assert.throws(() => assertVersionNotHidden('1.1.0', highest), /building 1\.1\.0 but 2\.0\.0 already exists/);
+  // 2.0.0 is same train: fine
+  assert.doesNotThrow(() => assertVersionNotHidden('2.0.0', highest));
+  // 2.1.0 is higher: fine
+  assert.doesNotThrow(() => assertVersionNotHidden('2.1.0', highest));
+  // null highest (no prior versions): any version is fine
+  assert.doesNotThrow(() => assertVersionNotHidden('1.0.0', null));
+  // HTTP error throws
+  await assert.rejects(getHighestPreReleaseVersion(async () => ({ status: 401, body: {} })), /HTTP 401/);
+});
+
+test('getHighestPreReleaseVersion: follows links.next pagination and finds the max across all pages', async () => {
+  // Page 1 has 1.1.0; page 2 has 2.0.0 (the highest). Without pagination we'd return 1.1.0 and approve a 1.1.0 build.
+  const page1Body = {
+    data: [{ attributes: { version: '1.1.0' } }],
+    links: { next: 'https://api.appstoreconnect.apple.com/v1/preReleaseVersions?cursor=page2' },
+  };
+  const page2Body = {
+    data: [{ attributes: { version: '2.0.0' } }],
+    links: {},
+  };
+  const calls: string[] = [];
+  const get = async (path: string) => {
+    calls.push(path);
+    if (path.includes('cursor=page2')) return { status: 200, body: page2Body };
+    return { status: 200, body: page1Body };
+  };
+  const highest = await getHighestPreReleaseVersion(get as any);
+  assert.equal(highest, '2.0.0', 'must find 2.0.0 on page 2, not stop at 1.1.0 from page 1');
+  assert.equal(calls.length, 2, 'must follow the next link');
+  // A build at 1.1.0 is now correctly rejected
+  assert.throws(() => assertVersionNotHidden('1.1.0', highest), /this build would be hidden/);
+  assert.doesNotThrow(() => assertVersionNotHidden('2.0.0', highest));
+});
+
+test('getHighestPreReleaseVersion: errors past the page cap and on a foreign-host next link', async () => {
+  let page = 0;
+  const infinite = async () => ({
+    status: 200,
+    body: { data: [{ attributes: { version: '1.0.0' } }], links: { next: `https://api.appstoreconnect.apple.com/v1/preReleaseVersions?cursor=p${++page}` } },
+  });
+  await assert.rejects(getHighestPreReleaseVersion(infinite as any), new RegExp(`stopped after ${MAX_PREFLIGHT_PAGES} pages`));
+  const foreignHost = async () => ({
+    status: 200,
+    body: { data: [{ attributes: { version: '1.0.0' } }], links: { next: 'https://evil.example/steal' } },
+  });
+  await assert.rejects(getHighestPreReleaseVersion(foreignHost as any), /unexpected host/);
 });
 
 test('check: local-file or path plugins in app.json fail in both dirs; package-name plugins pass', () => {
