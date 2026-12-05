@@ -101,8 +101,41 @@ test('the paywall uses the tranche-specific product id (#238)', () => {
   assert.match(src, /nextTranche\?\.k/);
 });
 
-test('--max-tranche: sync script accepts the flag and defaults to all tranches', () => {
-  const src = readFileSync('scripts/revenuecat/sync-catalog.ts', 'utf8');
-  assert.match(src, /--max-tranche/);
-  assert.match(src, /MAX_TRANCHE/);
+import { parseMaxTranche } from '../../scripts/revenuecat/sync-catalog';
+
+test('--max-tranche: empty string is rejected', () => {
+  assert.throws(() => parseMaxTranche(['node', 'sync', '--max-tranche', '']),
+    /--max-tranche must be a non-negative integer/);
+});
+
+test('--max-tranche: whitespace-only string is rejected', () => {
+  assert.throws(() => parseMaxTranche(['node', 'sync', '--max-tranche', '   ']),
+    /--max-tranche must be a non-negative integer/);
+});
+
+test('--max-tranche: non-integer is rejected', () => {
+  assert.throws(() => parseMaxTranche(['node', 'sync', '--max-tranche', '1.5']),
+    /--max-tranche must be a non-negative integer/);
+});
+
+test('--max-tranche: negative integer is rejected', () => {
+  assert.throws(() => parseMaxTranche(['node', 'sync', '--max-tranche', '-1']),
+    /--max-tranche must be a non-negative integer/);
+});
+
+test('--max-tranche: non-numeric string is rejected', () => {
+  assert.throws(() => parseMaxTranche(['node', 'sync', '--max-tranche', 'abc']),
+    /--max-tranche must be a non-negative integer/);
+});
+
+test('--max-tranche: 0 is accepted', () => {
+  assert.equal(parseMaxTranche(['node', 'sync', '--max-tranche', '0']), 0);
+});
+
+test('--max-tranche: positive integer is accepted', () => {
+  assert.equal(parseMaxTranche(['node', 'sync', '--max-tranche', '3']), 3);
+});
+
+test('--max-tranche: omitted flag defaults to Infinity', () => {
+  assert.equal(parseMaxTranche(['node', 'sync']), Infinity);
 });

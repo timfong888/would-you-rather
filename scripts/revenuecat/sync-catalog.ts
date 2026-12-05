@@ -30,17 +30,18 @@ const KEY = process.env.REVENUECAT_API_KEY ?? 'proxy-injected';
 const argApp = process.argv.indexOf('--app');
 const APP_ID = argApp > -1 ? process.argv[argApp + 1] : (process.env.REVENUECAT_APP_ID ?? 'app4a3e1a9c34');
 
-const argMaxTranche = process.argv.indexOf('--max-tranche');
-const rawMaxTranche = argMaxTranche > -1 ? process.argv[argMaxTranche + 1] : undefined;
-const MAX_TRANCHE = argMaxTranche === -1 ? Infinity : Number(rawMaxTranche);
-if (argMaxTranche !== -1 && (
-  rawMaxTranche === undefined ||
-  rawMaxTranche.trim() === '' ||
-  !Number.isInteger(MAX_TRANCHE) ||
-  MAX_TRANCHE < 0
-)) {
-  throw new Error('--max-tranche must be a non-negative integer');
+export function parseMaxTranche(argv: string[]): number {
+  const idx = argv.indexOf('--max-tranche');
+  if (idx === -1) return Infinity;
+  const raw = argv[idx + 1];
+  const n = Number(raw);
+  if (raw === undefined || raw.trim() === '' || !Number.isInteger(n) || n < 0) {
+    throw new Error('--max-tranche must be a non-negative integer');
+  }
+  return n;
 }
+
+const MAX_TRANCHE = parseMaxTranche(process.argv);
 
 async function api<T = any>(method: string, path: string, body?: unknown): Promise<T> {
   const res = await fetch(`${BASE}${path}`, {
@@ -149,7 +150,10 @@ async function main() {
   console.log(`Public SDK key(s) for app ${APP_ID}: ${keys.map((k) => k.key).join(', ')}`);
 }
 
-main().catch((e) => {
-  console.error(e.message ?? e);
-  process.exit(1);
-});
+// Only run when invoked directly (not when imported in tests)
+if (process.argv[1]?.endsWith('sync-catalog.ts') || process.argv[1]?.endsWith('sync-catalog')) {
+  main().catch((e) => {
+    console.error(e.message ?? e);
+    process.exit(1);
+  });
+}
