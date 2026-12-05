@@ -13,9 +13,9 @@
     "ios": {
       "supportsTablet": false,
       "icon": {
-        "light": "./design/icon/_renders/two-bubbles-default-1024.png",
-        "dark": "./design/icon/_renders/two-bubbles-dark-1024.png",
-        "tinted": "./design/icon/_renders/two-bubbles-tinted-1024.png"
+        "light": "./assets/images/icon.png",
+        "dark": "./assets/images/icon-dark.png",
+        "tinted": "./assets/images/icon-tinted.png"
       },
       "bundleIdentifier": "com.timfong888.wouldyourather",
       "infoPlist": {

@@ -1,105 +1,92 @@
 import React from 'react';
-import { View, Platform } from 'react-native';
+import { Platform } from 'react-native';
+import Svg, {
+  Defs,
+  LinearGradient,
+  RadialGradient,
+  Stop,
+  Rect,
+  Circle,
+  Polygon,
+  Ellipse,
+} from 'react-native-svg';
 
 interface BrandMarkProps {
   size?: number;
 }
 
 /**
- * Two-bubbles brand mark (concept E) — coral and teal speech bubbles on deep navy.
- * Each bubble pairs a circle with an outward-pointing tail, mirroring the
- * 1024×1024 SVG geometry in BubbleCoral.svg / BubbleTeal.svg.
+ * Two-bubbles brand mark (concept E) — coral and teal speech bubbles with tails
+ * on a blue-to-indigo background, matching docs/references/icon-liquid-glass-concepts/E-two-bubbles-1024.png.
  * Decorative only: hidden from VoiceOver and screen readers.
+ *
+ * SVG geometry mirrors the layer SVGs in design/icon/two-bubbles/two-bubbles.icon/:
+ *   coral  → circle cx=380 cy=490 r=256, tail polygon {380,730 300,870 460,760}
+ *   teal   → circle cx=644 cy=490 r=256, tail polygon {644,730 564,760 724,870}
+ * on a 1024×1024 canvas with rounded-rect background.
  */
 export default function BrandMark({ size = 28 }: BrandMarkProps) {
-  const u = size / 28;
-  // scale maps 1024-canvas SVG coordinates to the size×size viewport
-  const scale = size / 1024;
-
   const webA11y = Platform.OS === 'web' ? { 'aria-hidden': true } : {};
 
-  // Bubble geometry from SVG: circles r=256, centres at (380,490) and (644,490).
-  const r = 256 * scale;
-  const topOffset = 234 * scale; // cy - r = 490 - 256
-
-  // Tail geometry from SVG polygons.
-  // Coral tail: 380,730  300,870  460,760 — right-triangle approx: left=300, top=730, w=160, h=140
-  // Teal tail:  644,730  564,760  724,870 — right-triangle approx: left=564, top=730, w=160, h=140
-  // Render each tail BEFORE its circle so the circle overlaps the tail at the join.
-  const tailH = 140 * scale;
-  const tailW = 160 * scale;
-
   return (
-    <View
-      style={{ width: size, height: size, position: 'relative' }}
+    <Svg
+      width={size}
+      height={size}
+      viewBox="0 0 1024 1024"
       accessible={false}
       accessibilityElementsHidden={true}
       importantForAccessibility="no-hide-descendants"
-      {...webA11y}
+      {...(webA11y as object)}
     >
-      {/* Background square */}
-      <View
-        style={{
-          position: 'absolute',
-          top: 0, left: 0, right: 0, bottom: 0,
-          backgroundColor: '#0D1B2A',
-          borderRadius: 5 * u,
-        }}
-      />
+      <Defs>
+        <LinearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+          <Stop offset="0" stopColor="#293EBC" />
+          <Stop offset="1" stopColor="#141D65" />
+        </LinearGradient>
 
-      {/* Coral tail (lower-left) — behind coral circle */}
-      <View
-        style={{
-          position: 'absolute',
-          width: 0, height: 0, borderStyle: 'solid',
-          borderTopWidth: tailH,
-          borderRightWidth: tailW,
-          borderTopColor: '#FF6B6B',
-          borderRightColor: 'transparent',
-          left: 300 * scale,
-          top: 730 * scale,
-        }}
-      />
+        {/* Glass gloss for coral bubble: white radial in upper-left quadrant */}
+        <RadialGradient
+          id="coralGloss"
+          cx="0.38"
+          cy="0.3"
+          r="0.55"
+          fx="0.38"
+          fy="0.3"
+          gradientUnits="objectBoundingBox"
+        >
+          <Stop offset="0" stopColor="#FFFFFF" stopOpacity="0.45" />
+          <Stop offset="1" stopColor="#FFFFFF" stopOpacity="0" />
+        </RadialGradient>
 
-      {/* Coral bubble (left / behind) */}
-      <View
-        style={{
-          position: 'absolute',
-          width: r * 2,
-          height: r * 2,
-          borderRadius: r,
-          backgroundColor: '#FF6B6B',
-          left: (380 - 256) * scale,
-          top: topOffset,
-        }}
-      />
+        {/* Glass gloss for teal bubble: white radial in upper-right quadrant */}
+        <RadialGradient
+          id="tealGloss"
+          cx="0.62"
+          cy="0.3"
+          r="0.55"
+          fx="0.62"
+          fy="0.3"
+          gradientUnits="objectBoundingBox"
+        >
+          <Stop offset="0" stopColor="#FFFFFF" stopOpacity="0.45" />
+          <Stop offset="1" stopColor="#FFFFFF" stopOpacity="0" />
+        </RadialGradient>
+      </Defs>
 
-      {/* Teal tail (lower-right) — behind teal circle */}
-      <View
-        style={{
-          position: 'absolute',
-          width: 0, height: 0, borderStyle: 'solid',
-          borderTopWidth: tailH,
-          borderLeftWidth: tailW,
-          borderTopColor: '#4ECDC4',
-          borderLeftColor: 'transparent',
-          left: 564 * scale,
-          top: 730 * scale,
-        }}
-      />
+      {/* Background: rounded square, blue→indigo gradient */}
+      <Rect width="1024" height="1024" rx="90" ry="90" fill="url(#bg)" />
 
-      {/* Teal bubble (right / in front — drawn after coral so it renders on top) */}
-      <View
-        style={{
-          position: 'absolute',
-          width: r * 2,
-          height: r * 2,
-          borderRadius: r,
-          backgroundColor: '#4ECDC4',
-          left: (644 - 256) * scale,
-          top: topOffset,
-        }}
-      />
-    </View>
+      {/* Coral speech bubble (left / behind) */}
+      <Circle cx="380" cy="490" r="256" fill="#FF6B6B" />
+      <Polygon points="380,730 300,870 460,760" fill="#FF6B6B" />
+      {/* Coral gloss overlay */}
+      <Ellipse cx="330" cy="390" rx="145" ry="95" fill="url(#coralGloss)" />
+
+      {/* Teal speech bubble (right / in front — drawn after coral so it renders on top) */}
+      <Circle cx="644" cy="490" r="256" fill="#4ECDC4" />
+      <Polygon points="644,730 564,760 724,870" fill="#4ECDC4" />
+      {/* Teal gloss overlay */}
+      <Ellipse cx="694" cy="390" rx="145" ry="95" fill="url(#tealGloss)" />
+    </Svg>
   );
 }
