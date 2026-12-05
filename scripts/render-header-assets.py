@@ -2,7 +2,7 @@
 """Render App Store product page header assets — Liquid Glass concept E.
 Specs (Apple creative assets): header 3840x1646 PNG safe 1646x661 @ (1097,493);
 search results 3840x2560 safe 2168x1030 @ (836,765); universal 5244x2950 PNG safe 1402x962 @ (1921,660).
-Logo: concept E — two speech bubbles (coral/teal) with Liquid Glass depth (specular, rim, shadow).
+Logo: concept E art from docs/references/icon-liquid-glass-concepts/E-two-bubbles-1024.png
 Usage (Python 3.11+, Pillow): python3 -m pip install -r scripts/requirements-header-assets.txt
       python3 scripts/render-header-assets.py   # writes store/ios/header/"""
 import sys
@@ -14,14 +14,18 @@ OUT.mkdir(parents=True, exist_ok=True)
 PREVIEW = Path("docs/references/header-artwork-review")
 PREVIEW.mkdir(parents=True, exist_ok=True)
 
-BG1 = (10, 20, 60)     # deep navy
-BG2 = (5, 10, 30)      # near-black at bottom
+SOURCE_E = Path("docs/references/icon-liquid-glass-concepts/E-two-bubbles-1024.png")
+
+# Navy→purple glass gradient matching the reference E artwork background
+BG1 = (38, 55, 175)   # navy blue top  (reference corners: ~40, 58, 180)
+BG2 = (10, 15, 65)    # dark navy bottom (reference bottom-right: ~15, 22, 80)
 CORAL = (255, 107, 107)
 TEAL  = (78, 205, 196)
 BOLD = ("/usr/share/fonts/opentype/inter/Inter-ExtraBold.otf", "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf")
 REG  = ("/usr/share/fonts/opentype/inter/Inter-Regular.otf",  "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf")
 
 _warned = set()
+_BUBBLES_CACHE = None
 
 
 def font(candidates, size):
@@ -37,89 +41,53 @@ def font(candidates, size):
     raise RuntimeError(f"None of the required fonts are available: {', '.join(candidates)}")
 
 
-def _glass_bubble(canvas, cx, cy, r, color, tail, s):
-    """Composite one Liquid Glass speech bubble onto RGBA canvas."""
-    W, H = canvas.size
+def _extract_bubbles():
+    """Load concept E reference art, make the glass background transparent.
 
-    # 1. Soft drop shadow — offset down-right, heavily blurred
-    sh = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-    so = int(r * 0.10)
-    sd = ImageDraw.Draw(sh)
-    sd.ellipse([(cx-r+so)*s, (cy-r+so)*s, (cx+r+so)*s, (cy+r+so)*s], fill=(0, 0, 0, 115))
-    sd.polygon([(int((x+so)*s), int((y+so)*s)) for x, y in tail], fill=(0, 0, 0, 115))
-    sh = sh.filter(ImageFilter.GaussianBlur(int(r * 0.22) * s))
-    canvas.alpha_composite(sh)
+    Uses channel-wise colour detection: coral (R-dominant), teal (G+B-dominant),
+    and specular highlights (all channels high) are kept opaque; blue/purple
+    background pixels are made transparent.  A small Gaussian blur softens the
+    alpha edge so the artwork composites smoothly onto generated backgrounds.
+    """
+    src = Image.open(SOURCE_E).convert("RGBA")
+    r, g, b, _ = src.split()
 
-    # 2. Bubble body — full opacity base fill
-    bd = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-    bdd = ImageDraw.Draw(bd)
-    bdd.ellipse([(cx-r)*s, (cy-r)*s, (cx+r)*s, (cy+r)*s], fill=color + (255,))
-    bdd.polygon([(x*s, y*s) for x, y in tail], fill=color + (255,))
-    canvas.alpha_composite(bd)
-
-    # Circular mask for effects that must stay inside the bubble
-    bmask = Image.new("L", (W, H), 0)
-    ImageDraw.Draw(bmask).ellipse([(cx-r)*s, (cy-r)*s, (cx+r)*s, (cy+r)*s], fill=255)
-
-    # 3. Inner bottom darkening — glass depth (bottom of sphere is in shade)
-    inner = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-    ImageDraw.Draw(inner).ellipse(
-        [(cx - r)*s, (cy + int(r*0.1))*s, (cx + r)*s, (cy + int(r*1.5))*s],
-        fill=(0, 0, 0, 90),
+    # Coral bubble: R > 160 AND B < 160  (red-dominant, clearly not blue)
+    coral = ImageChops.darker(
+        r.point(lambda v: 255 if v > 160 else 0),
+        b.point(lambda v: 255 if v < 160 else 0),
     )
-    inner = inner.filter(ImageFilter.GaussianBlur(int(r * 0.30) * s))
-    inner.putalpha(ImageChops.multiply(inner.split()[3], bmask))
-    canvas.alpha_composite(inner)
-
-    # 4. White rim border — glass edge
-    rim = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-    ImageDraw.Draw(rim).ellipse(
-        [(cx-r)*s, (cy-r)*s, (cx+r)*s, (cy+r)*s],
-        outline=(255, 255, 255, 185),
-        width=max(3, int(r * 0.028)) * s,
+    # Teal bubble: G > 160 AND B > 160  (both high — background has neither)
+    teal = ImageChops.darker(
+        g.point(lambda v: 255 if v > 160 else 0),
+        b.point(lambda v: 255 if v > 160 else 0),
     )
-    canvas.alpha_composite(rim)
-
-    # 5. Broad specular area — soft white glow in upper-center of sphere
-    spec = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-    sw2 = int(r * 0.60) * s
-    sh2 = int(r * 0.38) * s
-    spx = (cx - int(r * 0.12)) * s
-    spy = (cy - int(r * 0.27)) * s
-    ImageDraw.Draw(spec).ellipse([spx - sw2, spy - sh2, spx + sw2, spy + sh2], fill=(255, 255, 255, 140))
-    spec = spec.filter(ImageFilter.GaussianBlur(int(r * 0.17) * s))
-    spec.putalpha(ImageChops.multiply(spec.split()[3], bmask))
-    canvas.alpha_composite(spec)
-
-    # 6. Point highlight — bright pinprick at upper-left (peak of reflection)
-    dr = int(r * 0.11) * s
-    dx = (cx - int(r * 0.32)) * s
-    dy = (cy - int(r * 0.43)) * s
-    dot = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-    ImageDraw.Draw(dot).ellipse([dx - dr, dy - dr, dx + dr, dy + dr], fill=(255, 255, 255, 240))
-    dot = dot.filter(ImageFilter.GaussianBlur(dr // 2))
-    dot.putalpha(ImageChops.multiply(dot.split()[3], bmask))
-    canvas.alpha_composite(dot)
+    # Specular highlight inside bubbles: R > 185 AND G > 165 AND B > 150
+    hi = ImageChops.darker(
+        ImageChops.darker(
+            r.point(lambda v: 255 if v > 185 else 0),
+            g.point(lambda v: 255 if v > 165 else 0),
+        ),
+        b.point(lambda v: 255 if v > 150 else 0),
+    )
+    # Union: any bubble class → opaque
+    alpha = ImageChops.lighter(ImageChops.lighter(coral, teal), hi)
+    # Soften edges for smooth compositing
+    alpha = alpha.filter(ImageFilter.GaussianBlur(2.5))
+    src.putalpha(alpha)
+    # Crop to the bounding box of non-transparent pixels
+    bbox = src.getchannel("A").point(lambda v: 255 if v > 10 else 0).getbbox()
+    return src.crop(bbox) if bbox else src
 
 
 def mark(h):
-    """Liquid Glass concept E: two overlapping speech bubbles with glass depth."""
-    s = 4
-    W = H = 1024 * s
-    out = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-
-    r = 256
-    # coral left (behind), teal right (in front) — draw behind first
-    bubbles = [
-        (380, 490, CORAL, [(380, 730), (300, 870), (460, 760)]),
-        (644, 490, TEAL,  [(644, 730), (564, 760), (724, 870)]),
-    ]
-    for cx, cy, color, tail in bubbles:
-        _glass_bubble(out, cx, cy, r, color, tail, s)
-
-    out = out.crop(out.getbbox())
-    w = round(out.width * h / out.height)
-    return out.resize((w, h), Image.LANCZOS)
+    """Scale concept E reference art to height h, preserving aspect ratio."""
+    global _BUBBLES_CACHE
+    if _BUBBLES_CACHE is None:
+        _BUBBLES_CACHE = _extract_bubbles()
+    art = _BUBBLES_CACHE
+    w = round(art.width * h / art.height)
+    return art.resize((w, h), Image.LANCZOS)
 
 
 def background(W, H):
@@ -128,11 +96,11 @@ def background(W, H):
     for y in range(H):
         t = y / H
         px.line([(0, y), (W, y)], fill=tuple(round(BG1[i] * (1 - t) + BG2[i] * t) for i in range(3)))
-    # Soft color glows from coral (bottom-left) and teal (top-right)
+    # Purple glow at bottom-left and teal glow at top-right, matching the reference glass look
     glow = Image.new("RGB", (W, H), (0, 0, 0))
     g = ImageDraw.Draw(glow)
     r = int(H * 0.55)
-    g.ellipse([-r * 0.4, H * 0.55, r * 1.2, H * 0.55 + r * 1.2], fill=tuple(c // 3 for c in CORAL))
+    g.ellipse([-r * 0.4, H * 0.5, r * 1.2, H * 0.5 + r * 1.2], fill=(55, 15, 90))
     g.ellipse([W - r * 1.2, -r * 0.5, W + r * 0.4, r * 0.7], fill=tuple(c // 3 for c in TEAL))
     glow = glow.filter(ImageFilter.GaussianBlur(H // 7))
     return ImageChops.add(img, glow)
