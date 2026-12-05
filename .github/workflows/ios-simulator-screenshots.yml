@@ -30,9 +30,9 @@ env:
   MAESTRO_VERSION: 2.12.1
   MAESTRO_SHA256: 54dbb0716425626604973cbb374c585ca30272375d9ce15177a1152765ddd9d7
   EXPO_PUBLIC_DEPLOY_ENV: development
-  # Run 7 failure: IOSDriverTimeoutException — simulator home screen visible, driver not ready
-  # in time on the macOS CI runner. 90 s is well above Maestro's default ~30 s.
-  MAESTRO_DRIVER_STARTUP_TIMEOUT: "90000"
+  # IOSDriverTimeoutException on macOS CI: XCTest driver startup takes >90 s on cold runners.
+  # Run 47220237402 showed 140 s elapsed before driver timed out at 90 s. 180 s provides margin.
+  MAESTRO_DRIVER_STARTUP_TIMEOUT: "180000"
 
 jobs:
   # Authorization gate: filters trigger-specific conditions before the expensive build.
@@ -48,9 +48,6 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      # getCollaboratorPermissionLevel is a GitHub App administration endpoint;
-      # administration:read is required for the token to call it.
-      administration: read
     # Rerun guard: on a rerun triggered by a different actor, triggering_actor != actor;
     # the gate is skipped, which also skips all downstream jobs silently.
     if: >
