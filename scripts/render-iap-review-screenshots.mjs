@@ -90,7 +90,7 @@ const inDist = (f) => {
 };
 
 /**
- * Build the web app in a temporary git worktree of HEAD with three patches applied:
+ * Build the web app in a temporary git worktree of HEAD with four patches applied:
  *  1. contexts/UnlockedContext.tsx: (a) remove the !FREE_UNLOCK guard so localStorage is
  *     always readable; (b) set FREE_UNLOCK = true so openTranchesFor receives
  *     testUnlockEnabled: true and grantSets() includes the injected entitlements.
@@ -98,8 +98,13 @@ const inDist = (f) => {
  *     script captures the tranche-1 paywall again instead of tranche-2.
  *  2. app/unlock/[id].tsx: sellable condition extended from k===1 to k<=2 so the tranche-2
  *     buy button is active.
+ *  3. constants/questions.ts: SELLABLE_YOUNG_TRANCHES = true so the 9 young-category
+ *     tranche-2 paywalls show an active buy button (not "MORE AVAILABLE SOON").
  * Returns { dist, cleanup }. The caller's working tree is not touched.
  * The render loop injects localStorage with the tranche-1 entitlement id via addInitScript.
+ * This build also works for the combined --young-sellable --t2-sellable case: with
+ * SELLABLE_YOUNG_TRANCHES=true and FREE_UNLOCK=true the young tranche-1 paywalls also
+ * render correctly (no localStorage injection, buy button active).
  */
 export function buildTranche2Sellable() {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wyr-t2-'));
@@ -139,6 +144,16 @@ export function buildTranche2Sellable() {
     );
     if (unlockPatched === unlockOriginal) throw new Error('sellable condition not found in app/unlock/[id].tsx');
     fs.writeFileSync(unlockFile, unlockPatched);
+
+    // Patch 3: enable young-category tranche sales so the 9 young categories show an
+    // active buy button in both the t2 paywall and the combined (--young-sellable --t2-sellable)
+    // young-t1 paywall. Without this, those 9 products show "MORE AVAILABLE SOON" and their
+    // mustShow price check passes silently, writing the wrong screenshot.
+    const questionsFile = path.join(wt, 'constants/questions.ts');
+    const questionsOriginal = fs.readFileSync(questionsFile, 'utf8');
+    const questionsPatched = questionsOriginal.replace(/SELLABLE_YOUNG_TRANCHES = false/, 'SELLABLE_YOUNG_TRANCHES = true');
+    if (questionsPatched === questionsOriginal) throw new Error('SELLABLE_YOUNG_TRANCHES = false not found in constants/questions.ts');
+    fs.writeFileSync(questionsFile, questionsPatched);
 
     fs.symlinkSync(path.join(ROOT, 'node_modules'), path.join(wt, 'node_modules'));
     execFileSync('npm', ['run', 'build:web'], {
@@ -203,12 +218,9 @@ async function passGate(page) {
 async function main() {
   const youngSellable = process.argv.includes('--young-sellable');
   const t2Sellable = process.argv.includes('--t2-sellable');
-  if (youngSellable && t2Sellable) {
-    console.error('error: --young-sellable and --t2-sellable cannot be used together; run each separately.');
-    process.exitCode = 1;
-    return;
-  }
-  const build = youngSellable ? buildYoungSellable() : (t2Sellable ? buildTranche2Sellable() : null);
+  // Combined mode uses buildTranche2Sellable, which already applies SELLABLE_YOUNG_TRANCHES=true,
+  // so it correctly renders both young-t1 and young-t2 (and adult-t2) shots in one pass.
+  const build = t2Sellable ? buildTranche2Sellable() : (youngSellable ? buildYoungSellable() : null);
   try {
     const failed = await render(build ? build.dist : process.env.DIST || path.join(ROOT, 'dist'), youngSellable, t2Sellable);
     if (failed) process.exitCode = 1;

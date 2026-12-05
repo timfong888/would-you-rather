@@ -8,7 +8,7 @@ import { shotPlan, FORBIDDEN, YOUNG_PRODUCTS } from '../../scripts/render-iap-re
 
 const spec = JSON.parse(readFileSync('store/ios/iap-products.json', 'utf8'));
 
-test('every IAP has a committed 1290x2796 PNG review screenshot; no products are marked device-shot', () => {
+test('every IAP has a committed 1290x2796 PNG review screenshot; only tranche-2 placeholders are marked device-shot', () => {
   for (const p of spec.products) {
     const f = `store/ios/iap-review/${p.productId}.png`;
     assert.ok(existsSync(f), `${f} missing`);
@@ -16,7 +16,11 @@ test('every IAP has a committed 1290x2796 PNG review screenshot; no products are
     assert.deepEqual(pngSize(readFileSync(f)), { width: WIDTH, height: HEIGHT });
   }
   const marked = spec.products.filter((p: any) => p.reviewShot === 'device').map((p: any) => p.productId);
-  assert.equal(marked.length, 0, 'no products are marked device-shot; all render from browser with --t2-sellable');
+  // The 16 tranche-2 PNGs are placeholder copies of tranche-1; they are marked device-shot to
+  // prevent premature upload. After Tim runs --t2-sellable and commits the real captures, these
+  // markers should be removed.
+  assert.equal(marked.length, 16, '16 tranche-2 placeholder PNGs are marked device-shot to prevent premature upload');
+  assert.ok(marked.every((id: string) => id.endsWith('_2')), 'only tranche-2 products are marked device-shot');
 });
 
 test('shotProblems rejects missing, non-PNG and wrong-size files', () => {
@@ -56,13 +60,18 @@ test('each renderable shot sells its own product at its approved price, never a 
       assert.equal(s.route, `/unlock/${baseSlug}`, `${s.productId} t2 route`);
     }
   }
-  assert.equal(deviceShots.length, 0, '0 device shots — all render from browser');
+  // The 16 tranche-2 products carry reviewShot: "device" as a placeholder guard until Tim
+  // runs --t2-sellable and commits real captures; then the markers are removed.
+  assert.equal(deviceShots.length, 16, '16 tranche-2 placeholder shots are marked device-shot to prevent premature upload');
+  assert.ok(deviceShots.every((s: any) => s.isTranche2), 'only tranche-2 shots are marked device-shot');
   assert.equal(youngShots.length, 9, '9 young products');
   assert.equal(t2Shots.length, 16, '16 tranche-2 shots');
   assert.equal(shots.filter((x: any) => x.renderable).length, 8, 'without flags only the 8 grown-up tranche-1 shots render');
   assert.equal(shotPlan(spec.products, { youngSellable: true }).filter((x: any) => x.renderable).length, 17, 'with --young-sellable all 17 tranche-1 shots render');
   assert.equal(shotPlan(spec.products, { t2Sellable: true }).filter((x: any) => x.renderable).length, 24, 'with --t2-sellable 8 tranche-1 + 16 tranche-2 shots render');
-  assert.equal(shotPlan(spec.products, { youngSellable: true, t2Sellable: true }).filter((x: any) => x.renderable).length, 33, 'with both flags all 33 shots render');
+  // Combined: buildTranche2Sellable now applies SELLABLE_YOUNG_TRANCHES so the t2 build handles
+  // all 33 shots (17 tranche-1 including young, plus 16 tranche-2).
+  assert.equal(shotPlan(spec.products, { youngSellable: true, t2Sellable: true }).filter((x: any) => x.renderable).length, 33, 'with --young-sellable --t2-sellable all 33 shots render via the t2 combined build');
   assert.deepEqual(FORBIDDEN, ['FREE FOR NOW', 'TEST MODE']);
 });
 
