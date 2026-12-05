@@ -12,7 +12,11 @@
     },
     "ios": {
       "supportsTablet": false,
-      "icon": "./design/icon/two-bubbles/two-bubbles.icon",
+      "icon": {
+        "light": "./design/icon/_renders/two-bubbles-default-1024.png",
+        "dark": "./design/icon/_renders/two-bubbles-dark-1024.png",
+        "tinted": "./design/icon/_renders/two-bubbles-tinted-1024.png"
+      },
       "bundleIdentifier": "com.timfong888.wouldyourather",
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false
