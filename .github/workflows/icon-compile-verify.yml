@@ -1,12 +1,25 @@
 name: Icon compile and verify (macOS)
 
-# Dispatched to verify the two-bubbles .icon bundle (concept E, selected in #392).
+# Dispatched to verify the two-bubbles icon assets (concept E, selected in #392).
 # No secrets required. Renders all appearance variants and commits the PNGs to
 # this branch so the reviewer can inspect them without downloading artifacts.
 #
-# SCHEMA NOTE: The .icon JSON schema used here is unverified against Apple's
-# official docs — see design/icon/two-bubbles/two-bubbles.icon/icon.json.
-# If actool rejects the bundle, the xcassets fallback step runs instead.
+# WHAT THIS WORKFLOW VALIDATES:
+#   1. icon.json structure — required keys present, all referenced SVG files exist on disk.
+#   2. SVG → PNG rendering — all three appearance variants (default/dark/tinted) render
+#      without error via cairosvg.
+#   3. xcassets format — actool accepts the synthesized xcassets built from the PNG renders.
+#
+# WHAT THIS WORKFLOW DOES NOT VALIDATE:
+#   The .icon Icon Composer bundle (icon.json + SVG layers) cannot be compiled by xcrun
+#   actool directly. The .icon format is processed exclusively by Xcode's Icon Composer
+#   GUI (Xcode 16+). actool only receives the synthesized xcassets built from the
+#   Python-rendered PNGs (not from the .icon file itself). The .icon bundle in this repo
+#   is a design source for future Icon Composer use; the app.json ios.icon field points
+#   to the PNG renders, which are the actual shipped assets.
+#
+# NOTE: app.json already uses the PNG render paths under design/icon/_renders/.
+# The .icon bundle is kept as a design source for Liquid Glass layering via Icon Composer.
 
 on:
   workflow_dispatch:
@@ -129,10 +142,13 @@ jobs:
           print("Render complete.")
           PYEOF
 
-      - name: Attempt actool compile (xcassets synthesis)
+      - name: Validate PNG xcassets with actool (xcassets from PNG renders — not the .icon bundle)
         id: actool
         run: |
           set -e
+          # NOTE: actool processes the synthesized xcassets built from PNG renders.
+          # It does not read two-bubbles.icon or icon.json. The .icon bundle is a
+          # design source for Xcode Icon Composer and cannot be compiled via CLI.
           ICON_DIR="design/icon/two-bubbles/two-bubbles.icon"
           RENDERS="${ICON_DIR}/_renders"
           XCASSETS="build_tmp/AppIcon.xcassets/AppIcon.appiconset"
@@ -173,9 +189,9 @@ jobs:
       - name: Report actool outcome
         run: |
           if [ "${{ steps.actool.outputs.actool_failed }}" = "true" ]; then
-            echo "::notice::actool compile skipped/failed — schema unverified. Python-rendered PNGs are the preview."
+            echo "::notice::actool PNG xcassets validation failed — check the step log. Python-rendered PNGs are the preview."
           else
-            echo "::notice::actool compile succeeded."
+            echo "::notice::actool PNG xcassets validation succeeded. Note: the .icon Icon Composer bundle is not compiled by this workflow (requires Xcode Icon Composer GUI)."
           fi
 
       - name: Commit rendered PNGs to branch
