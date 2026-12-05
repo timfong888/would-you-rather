@@ -55,14 +55,17 @@ jobs:
         github.event_name == 'workflow_dispatch' ||
         github.event_name == 'workflow_call' ||
         (github.event_name == 'issues' && github.event.label.name == 'capture-screenshots') ||
-        (github.event_name == 'issue_comment' && contains(github.event.comment.body, '/capture'))
+        (github.event_name == 'issue_comment' && startsWith(github.event.comment.body, '/capture'))
       )
     steps:
       # issues.labeled has no author_association field on the sender; use the
       # Collaborators API to verify OWNER/MEMBER/COLLABORATOR (write+) for both
       # issues.labeled and issue_comment in one unified step.
+      # Actors listed in CAPTURE_ACTOR_ALLOWLIST (repo variable, comma-separated,
+      # e.g. "blocksorg[bot]") skip the write-access check. Tim controls the list
+      # via Settings → Secrets and variables → Variables → CAPTURE_ACTOR_ALLOWLIST.
       - name: Check actor has write access (issues.labeled and issue_comment)
-        if: github.event_name == 'issues' || github.event_name == 'issue_comment'
+        if: (github.event_name == 'issues' || github.event_name == 'issue_comment') && !contains(vars.CAPTURE_ACTOR_ALLOWLIST, github.actor)
         uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7
         with:
           github-token: ${{ github.token }}
@@ -105,7 +108,7 @@ jobs:
     # would fire before gate evaluates, letting any bot comment on the PR cancel a
     # 60-min macOS build.
     concurrency:
-      group: ios-screenshots
+      group: ios-screenshots-${{ (github.event_name == 'workflow_dispatch' || github.event_name == 'workflow_call') && 'apply' || 'capture' }}
       cancel-in-progress: true
 
     steps:
