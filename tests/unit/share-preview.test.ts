@@ -53,7 +53,7 @@ for (const id of ['kf-14', 'hl-1']) {
     assert.ok(m.description.includes(lowerFirst(q.optionA).slice(0, 20)));
     assert.equal(m.imageAlt, m.description);
     assert.equal(m.url, `${CANONICAL_ORIGIN}/p/${id}`);
-    assert.equal(m.image, `${CANONICAL_ORIGIN}/api/og?id=${id}`);
+    assert.equal(m.image, `${CANONICAL_ORIGIN}/api/og?id=${id}&v=2`);
     assert.equal(m.siteName, 'Would You Rather?');
     assert.equal([m.imageWidth, m.imageHeight].join('x'), '1200x630');
   });
@@ -63,7 +63,7 @@ before(() => {
   // Keep the test offline: the OG function fetches the logo from its own origin and @vercel/og fetches emoji art.
   const real = globalThis.fetch;
   globalThis.fetch = ((u: any, init?: any) =>
-    String(u).includes('apple-touch-icon') ? Promise.resolve(new Response(null, { status: 404 }))
+    String(u).includes('logo-mark') ? Promise.resolve(new Response(null, { status: 404 }))
     : String(u).includes('jsdelivr') ? Promise.resolve(new Response('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><circle cx="5" cy="5" r="4"/></svg>', { headers: { 'content-type': 'image/svg+xml' } }))
     : real(u, init)) as typeof fetch;
 });
