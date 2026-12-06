@@ -34,7 +34,7 @@ jobs:
       - name: Get changed files vs base branch
         id: changed
         run: |
-          git fetch origin "${{ github.base_ref }}" --depth=1
+          git fetch origin "${{ github.base_ref }}"
           CHANGED=$(git diff --name-only "origin/${{ github.base_ref }}...HEAD" 2>/dev/null || echo "")
 
           PKG_DEP=false

@@ -9,6 +9,8 @@ import { join } from 'node:path';
 // @ts-ignore plain .mjs module
 import { parseWyrEasBuild, wyrSummaryMarkdown, checkWyrSelfContained, isLocalPlugin, isNonRegistrySpec, parseBuildVersionGet, checkNextBuildNumber, WYR_PREVIEW_PROFILE, WYR_APP_ID, WYR_BUNDLE_ID, WYR_PROFILE, WYR_MIN_BUILD } from '../../scripts/lib/wyrRelease.mjs';
 // @ts-ignore plain .mjs module
+import { classify } from '../../scripts/testflight-impact.mjs';
+// @ts-ignore plain .mjs module
 import { makeRedactor } from '../../scripts/lib/ascAppsList.mjs';
 // @ts-ignore plain .mjs module
 import { tailLines, tailErrors } from '../../scripts/lib/nevilleRelease.mjs';
@@ -317,6 +319,57 @@ test('check: every Babel and Metro config spelling other than the two scanned pl
     assert.match(errs(tree((d) => writeFileSync(join(d, f), "require('node:child_process').execSync('x')"))), /not allowed/, f);
   }
   assert.deepEqual(tree().errors, []); // the plain babel.config.js and metro.config.js of the real tree still pass
+});
+
+// --- Direct classify() unit tests (Sinatra P2: nothing tested the classifier function itself) ---
+
+test('classify: app-bundle files → build: true', () => {
+  assert.equal(classify({ files: ['app/index.tsx'] }).build, true);
+  assert.equal(classify({ files: ['components/Button.tsx'] }).build, true);
+  assert.equal(classify({ files: ['assets/logo.png'] }).build, true);
+  assert.equal(classify({ files: ['app.json'] }).build, true);
+  assert.equal(classify({ files: ['package-lock.json'] }).build, true);
+  assert.equal(classify({ files: ['babel.config.js'] }).build, true);
+  assert.equal(classify({ files: ['metro.config.js'] }).build, true);
+  assert.deepEqual(classify({ files: ['app/index.tsx'] }).matched, ['app/index.tsx']);
+});
+
+test('classify: docs/tests/workflow/scripts-only → build: false', () => {
+  assert.equal(classify({ files: ['README.md'] }).build, false);
+  assert.equal(classify({ files: ['.github/workflows/unit.yml'] }).build, false);
+  assert.equal(classify({ files: ['tests/unit/foo.test.ts'] }).build, false);
+  assert.equal(classify({ files: ['scripts/testflight-impact.mjs'] }).build, false);
+  assert.equal(classify({ files: ['store/screenshots/en-US.png'] }).build, false);
+  assert.equal(classify({ files: ['docs/ARCHITECTURE.md'] }).build, false);
+});
+
+test('classify: package.json scripts-only → build: false; dep change → build: true', () => {
+  assert.equal(classify({ files: ['package.json'], packageJsonDepChange: false }).build, false);
+  assert.equal(classify({ files: ['package.json'], packageJsonDepChange: true }).build, true);
+  assert.deepEqual(classify({ files: ['package.json'], packageJsonDepChange: true }).matched, ['package.json']);
+});
+
+test('classify: empty files → build: false regardless of packageJsonDepChange', () => {
+  assert.equal(classify({ files: [] }).build, false);
+  assert.equal(classify({ files: [], packageJsonDepChange: true }).build, false);
+});
+
+test('classify: mixed excluded + app-bundle → build: true; matched contains only app-bundle files', () => {
+  const r = classify({ files: ['README.md', 'app/index.tsx', '.github/workflows/unit.yml'] });
+  assert.equal(r.build, true);
+  assert.deepEqual(r.matched, ['app/index.tsx']);
+});
+
+test('workflow: per-run jobs API call fails closed (not || echo 0); per_page=100', () => {
+  const capStep = wf.slice(wf.indexOf('Check daily build cap'), wf.indexOf('wyr-ios:\n'));
+  assert.ok(!capStep.includes('|| echo "0"'), 'per-run jobs call must not fall back to 0');
+  assert.match(capStep, /per_page.*100/, 'per_page must be 100 to avoid missing builds on busy days');
+});
+
+test('workflow: package.json dep check uses --unified=0 to avoid false pos/neg from context lines', () => {
+  const gateJob = wf.slice(wf.indexOf('\n  gate:'), wf.indexOf('\n  wyr-ios:'));
+  assert.match(gateJob, /--unified=0/, 'must use --unified=0 on package.json diff');
+  assert.ok(gateJob.includes("grep -E '^[+]'"), 'must filter to added lines only');
 });
 
 test('workflow: cap step uses --method GET (not --field which forces POST); reason output goes through env, not inline ${{ }}', () => {

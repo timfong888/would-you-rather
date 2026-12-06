@@ -102,7 +102,8 @@ jobs:
           fi
           PKG_DEP=false
           if echo "$CHANGED" | grep -q '^package\.json$'; then
-            if git diff "$PREV" "$SHA" -- package.json | grep -qE '"(dependencies|devDependencies|peerDependencies|optionalDependencies)"'; then
+            # --unified=0 + filter to + lines avoids false positives/negatives from diff context lines
+            if git diff --unified=0 "$PREV" "$SHA" -- package.json | grep -E '^[+]' | grep -qE '"(dependencies|devDependencies|peerDependencies|optionalDependencies)"'; then
               PKG_DEP=true
             fi
           fi
@@ -130,7 +131,7 @@ jobs:
           # Fail closed: if we cannot read the run list, skip the build.
           if ! RUN_IDS=$(gh api --method GET \
               "/repos/${{ github.repository }}/actions/workflows/wyr-ios-testflight.yml/runs" \
-              -f per_page=20 \
+              -f per_page=100 \
               --jq "[.workflow_runs[] | select(.created_at >= \"$TODAY\")] | .[].id" 2>/dev/null); then
             echo "skip=true" >> "$GITHUB_OUTPUT"
             echo "today_builds=unknown" >> "$GITHUB_OUTPUT"
@@ -143,8 +144,17 @@ jobs:
           fi
           COUNT=0
           for run_id in $RUN_IDS; do
-            BUILT=$(gh api --method GET "/repos/${{ github.repository }}/actions/runs/$run_id/jobs" \
-              --jq '[.jobs[] | select(.name == "wyr-ios" and .conclusion == "success")] | length' 2>/dev/null || echo "0")
+            if ! BUILT=$(gh api --method GET "/repos/${{ github.repository }}/actions/runs/$run_id/jobs" \
+                --jq '[.jobs[] | select(.name == "wyr-ios" and .conclusion == "success")] | length' 2>/dev/null); then
+              echo "skip=true" >> "$GITHUB_OUTPUT"
+              echo "today_builds=unknown" >> "$GITHUB_OUTPUT"
+              {
+                echo "## :no_entry: Build cap check failed (fail closed)"
+                echo ""
+                echo "Could not query jobs for run ${run_id} — skipping this build."
+              } >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
             COUNT=$((COUNT + BUILT))
           done
           echo "today_builds=${COUNT}" >> "$GITHUB_OUTPUT"
