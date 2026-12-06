@@ -199,6 +199,10 @@ async function main() {
       console.error(`reviewContact.reviewNotes is empty in ${file}`);
       process.exit(1);
     }
+    if (apply && contact.approved !== true) {
+      console.error('Refusing to apply: reviewContact.approved is not true in the listing file.');
+      process.exit(1);
+    }
     await setNotesOnly({ ascApi, appId, reviewNotes: contact.reviewNotes, apply });
     return;
   }
