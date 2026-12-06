@@ -23,7 +23,7 @@ export default function PageHead({
   twitterCard = 'summary_large_image',
 }: PageHeadProps) {
   // Default: the static brand card (no vote reads). Callers passing a /api/card image are 1200x628.
-  const ogImage = imageUrl ?? `${SITE_URL}/api/og`;
+  const ogImage = imageUrl ?? `${SITE_URL}/api/og?v=2`;
   const ogHeight = imageHeight ?? (imageUrl ? 628 : 630);
 
   return (

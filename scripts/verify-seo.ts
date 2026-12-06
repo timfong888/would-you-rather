@@ -13,6 +13,7 @@
 import { existsSync, readFileSync } from 'fs';
 import { isDeepStrictEqual } from 'util';
 import { resolve } from 'path';
+import { createHash } from 'crypto';
 import { CATEGORIES, QUESTIONS, getCategoryAudience, getCategoryQuestions, isKidsCategoryId, isQuestionPublic } from '../constants/questions';
 import { SEO, SITE_URL } from '../constants/config';
 import { SEO_PAGES, getRelatedSeoPages, getSeoPageQuestions, isKidsPage, listsFullWrittenSet } from '../constants/seoPages';
@@ -29,6 +30,30 @@ const fail = (msg: string) => failures.push(msg);
 const read = (rel: string) => readFileSync(resolve(ROOT, rel), 'utf-8');
 const host = new URL(SITE_URL).host;
 if (process.env.VERCEL_ENV === 'production' && SITE_URL.replace(/\/+$/, '') !== CANONICAL_ORIGIN) fail(`SITE_URL "${SITE_URL}" differs from CANONICAL_ORIGIN "${CANONICAL_ORIGIN}" in a production build (lib/site.js)`);
+
+// --- Icon asset checks -------------------------------------------------------
+// Guard against the old blob mascot shipping again. The hash is of the original
+// public/apple-touch-icon.png (yellow tile, blue blob) as it existed on main
+// before issue #490. If this hash matches, the fix did not land.
+const OLD_BLOB_SHA256 = 'df3e93aa2d17317197f16fc675e32428ee2e707ae631eefcc2f80000072cc1c1';
+function sha256File(rel: string): string {
+  const bytes = readFileSync(resolve(ROOT, rel));
+  return createHash('sha256').update(bytes).digest('hex');
+}
+{
+  const touchIconPath = 'public/apple-touch-icon.png';
+  if (existsSync(resolve(ROOT, touchIconPath))) {
+    if (sha256File(touchIconPath) === OLD_BLOB_SHA256) fail(`icon: ${touchIconPath} is still the old blob mascot (sha256 matches the pre-#490 file)`);
+  } else {
+    fail(`icon: ${touchIconPath} is missing`);
+  }
+  const logoMarkPath = 'public/logo-mark.png';
+  if (existsSync(resolve(ROOT, logoMarkPath))) {
+    if (sha256File(logoMarkPath) === OLD_BLOB_SHA256) fail(`icon: ${logoMarkPath} contains the old blob mascot (sha256 matches the pre-#490 apple-touch-icon)`);
+  } else {
+    fail(`icon: ${logoMarkPath} is missing (needed by api/og.js for the share card)`);
+  }
+}
 
 // --- Registry ---------------------------------------------------------------
 const seen = { slug: new Set<string>(), title: new Set<string>(), description: new Set<string>() };
@@ -329,11 +354,11 @@ if (withDist) {
   const meta = (html: string, attr: string, key: string) =>
     unescape(tag(html, new RegExp(`<meta[^>]*${attr}="${key}"[^>]*content="([^"]*)"`)));
   const ogChecks: { file: string; url: string; image: RegExp; h: string }[] = [
-    { file: 'dist/index.html', url: SITE_URL, image: /\/api\/og$|\/api\/card\?/, h: '' },
+    { file: 'dist/index.html', url: SITE_URL, image: /\/api\/og(\?v=\d+)?$|\/api\/card\?/, h: '' },
     ...QUESTIONS.map((q) => ({
       file: `dist/p/${q.id}.html`,
       url: `${SITE_URL}/p/${q.id}`,
-      image: new RegExp(`/api/og\\?id=${q.id}$`),
+      image: new RegExp(`/api/og\\?id=${q.id}(&v=\\d+)?$`),
       h: '630',
     })),
   ];
