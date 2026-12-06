@@ -3,8 +3,37 @@
  * Both screens call these so they can never disagree.
  */
 import type { Access, CategoryDef } from '../constants/questions';
-import { getFreeQuestionCount, getNextTranche, getTranches, getCategoryQuestions, isQuestionLocked } from '../constants/questions';
+import { getFreeQuestionCount, getNextTranche, getTranches, getCategoryQuestions, isQuestionLocked, isTrancheSellable } from '../constants/questions';
 import { COPY } from '../constants/copy';
+
+export type CategoryUnlockKind = 'freeOnly' | 'unlocked' | 'fullyUnlocked';
+
+/** The entitlement-driven state shown on category lists and featured cards. */
+export interface CategoryUnlockSummary {
+  kind: CategoryUnlockKind;
+  /** Questions currently available to play, including the free questions. */
+  openCount: number;
+  totalCount: number;
+  /** True when another locked tranche is not currently for sale. */
+  moreComing: boolean;
+}
+
+/**
+ * List-friendly unlock state. Uses the same `isQuestionLocked` gate as the
+ * game, so a live entitlement update changes the count on the next render.
+ */
+export function categoryUnlockSummary(access: Access, category: CategoryDef): CategoryUnlockSummary {
+  const questions = getCategoryQuestions(category.id);
+  const openCount = questions.filter((_, index) => !isQuestionLocked(category, index, access)).length;
+  const next = getNextTranche(category, access);
+  if (next === undefined) {
+    return { kind: 'fullyUnlocked', openCount, totalCount: questions.length, moreComing: false };
+  }
+  if (access === false || (access instanceof Set && access.size === 0)) {
+    return { kind: 'freeOnly', openCount, totalCount: questions.length, moreComing: !isTrancheSellable(category) || next.k > 1 };
+  }
+  return { kind: 'unlocked', openCount, totalCount: questions.length, moreComing: !isTrancheSellable(category) || next.k > 1 };
+}
 
 /** Coarse access state for a single category, used to drive badge copy and style. */
 export type HomeBadgeKind = 'locked' | 'unlocked' | 'fullyUnlocked';
