@@ -23,20 +23,21 @@ import {
   getLockedQuestionCount,
   getNextTranche,
   hasLockedRemaining,
+  isNextTrancheBuyable,
   isQuestionLocked,
-  isTrancheSellable,
   offersAllCategoriesPack,
   trancheSize,
 } from '@/constants/questions';
 import type { CategoryId } from '@/constants/questions';
 import { useUnlocked, WEB_FREE_UNLOCK } from '@/contexts/UnlockedContext';
-import { offeredTrancheOpen, paywallEntry, paywallLateUnlock, restoreOpensTranche } from '@/lib/access';
+import { offeredTrancheOpen, paywallEntry, paywallLateUnlock, restoreOpensTranche, startPlayingRoute } from '@/lib/access';
 import { replaceWhenReady } from '@/lib/navigateWhenReady';
 import { useThemedStyles } from '@/contexts/ThemeContext';
 import { track as trackEvent } from '@/lib/analytics';
 import { requiresParentalGate } from '@/lib/parentalGate';
 import { ParentalGate } from '@/components/ParentalGate';
 import {
+  ENTITLEMENT_ALL,
   PRODUCT_ALL,
 } from '@/lib/catalog';
 import { trancheEntitlementId, trancheProductId } from '@/lib/tranche-rule';
@@ -147,7 +148,8 @@ export default function UnlockScreen() {
   const trancheStart = nextTranche ? nextTranche.first - 1 : freeCount;
   // Tranche-2 products don't exist in App Store Connect yet; gate the store buy button to tranche 1 only.
   // Web free unlock bypasses the store, so it can open any sellable tranche.
-  const sellable = nextTranche === undefined || (!!category && isTrancheSellable(category) && (WEB_FREE_UI || nextTranche.k === 1));
+  // isNextTrancheBuyable is shared with the category screen so both agree on sellable.
+  const sellable = nextTranche === undefined || (!!category && isNextTrancheBuyable(category, nextTranche, WEB_FREE_UI));
   const nothingToSell = category ? !hasLockedRemaining(category, access) : isUnlocked(id as CategoryId);
   const purchasedStartRef = useRef(trancheStart);
   const purchasedSizeRef = useRef(nextSize);
@@ -201,7 +203,7 @@ export default function UnlockScreen() {
   const navReady = !!useRootNavigationState()?.key;
   useEffect(() => {
     if (entryCheckedRef.current) return;
-    const entry = paywallEntry({ entitlementsLoaded, navReady, unlocked: nothingToSell });
+    const entry = paywallEntry({ entitlementsLoaded, navReady, unlocked: nothingToSell, sellable });
     if (entry === 'wait') return;
     entryCheckedRef.current = true;
     if (entry === 'to-category') {
@@ -298,6 +300,18 @@ export default function UnlockScreen() {
         return;
       }
       applyEntitlements(result.entitlements);
+      // RevenueCat can return success but empty/incomplete entitlements if the product
+      // isn't attached to an entitlement in the dashboard (see issue #474).
+      // Don't show the success screen in this case — prompt to restore so the
+      // charged buyer doesn't silently land on a still-locked category.
+      const targetId = kind === 'all' ? ENTITLEMENT_ALL : trancheEntitlementId(id as string, nextTranche?.k ?? 1);
+      if (!result.entitlements.includes(targetId)) {
+        track('purchase_entitlement_missing', { category_id: id, product: kind });
+        reportError(new Error(`purchase_entitlement_missing: ${targetId}`), 'manual');
+        setPurchaseError('Purchase completed. If your questions are still locked, tap Restore Purchases below.');
+        setPaymentState('idle');
+        return;
+      }
       track('purchase_completed', { category_id: id, product: kind });
       setPaymentState('success');
     } catch (e) {
@@ -351,14 +365,8 @@ export default function UnlockScreen() {
   };
 
   const handleStartPlaying = () => {
-    // The first question the purchase opened (captured when it started; the tranche advances once it lands).
     const startIdx = purchasedStartRef.current;
-    const firstLockedQ = questions[startIdx];
-    if (firstLockedQ) {
-      router.replace(`/game/${firstLockedQ.id}?cat=${id}&idx=${startIdx}`);
-    } else {
-      router.replace(`/categories/${id as string}`);
-    }
+    router.replace(startPlayingRoute(questions, startIdx, category, openTranches(category), id as string) as never);
   };
 
   const spinRotate = spinAnim.interpolate({

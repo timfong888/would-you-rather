@@ -331,10 +331,14 @@ test('F5b: kids and teen sell like grown-up categories and now offer the grown-u
   for (const c of adult) assert.equal(offersAllCategoriesPack(c), true, c.id);
 });
 
-test('the paywall, category and complete screens decide "sellable" with isTrancheSellable, and the pack CTA is grown-up only', () => {
+test('the paywall, category and complete screens decide "sellable" with isNextTrancheBuyable, and the pack CTA is grown-up only', () => {
   for (const f of ['app/unlock/[id].tsx', 'app/categories/[id].tsx', 'app/complete/[id].tsx']) {
     const src = code(f);
-    assert.match(src, /isTrancheSellable\(/, f);
+    assert.match(src, /isNextTrancheBuyable\(/, f);
+    // All screens must pass WEB_FREE_UI (not Platform.OS === 'web') so they agree on sellable.
+    // Using Platform.OS === 'web' on category/complete while the paywall uses WEB_FREE_UI
+    // creates a web dead-end loop (blocksorg P1 on PR #475).
+    assert.doesNotMatch(src, /isNextTrancheBuyable\([^,]+,[^,]+,\s*Platform\.OS\s*===\s*'web'\s*\)/, `${f} must not pass Platform.OS==='web' to isNextTrancheBuyable`);
   }
   const unlock = code('app/unlock/[id].tsx');
   assert.match(unlock, /offersAllCategoriesPack\(category\) && nextTranche\?\.k === 1 && \(purchasesAvailable \|\| WEB_FREE_UI\)/);

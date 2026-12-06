@@ -4,7 +4,7 @@
  * entitlement opens the questions on the next render, without a reload.
  */
 import { ENTITLEMENT_ALL, entitlementForCategory } from './catalog';
-import { getTranches, type Access, type CategoryDef } from '../constants/questions';
+import { getTranches, isQuestionLocked, type Access, type CategoryDef } from '../constants/questions';
 import { isPremiumAllTranche, trancheEntitlementId } from './tranche-rule';
 
 export interface AccessState {
@@ -110,15 +110,35 @@ export function questionGate(input: { locked: boolean; arrivedViaShare: boolean;
  */
 export type PaywallEntry = 'wait' | 'to-category' | 'track-view';
 
-export function paywallEntry(input: { entitlementsLoaded: boolean; navReady: boolean; unlocked: boolean }): PaywallEntry {
+export function paywallEntry(input: { entitlementsLoaded: boolean; navReady: boolean; unlocked: boolean; sellable?: boolean }): PaywallEntry {
   if (!input.entitlementsLoaded || !input.navReady) return 'wait';
-  return input.unlocked ? 'to-category' : 'track-view';
+  if (input.unlocked || input.sellable === false) return 'to-category';
+  return 'track-view';
 }
 
 /** True when the tranche the paywall offered at entry is now open (a late entitlement landed). */
 export function offeredTrancheOpen(access: Access, offeredK: number | undefined): boolean {
   if (offeredK === undefined) return false;
   return access === true || (access instanceof Set && access.has(offeredK));
+}
+
+/**
+ * Pure routing helper for the post-purchase "Start Playing" button.
+ * Returns the route string; callers pass the result to router.replace().
+ * Extracted so it can be unit-tested without rendering the paywall component.
+ */
+export function startPlayingRoute(
+  questions: { id: string }[],
+  startIdx: number,
+  category: CategoryDef,
+  access: Access,
+  categoryId: string,
+): string {
+  const firstQ = questions[startIdx];
+  if (firstQ && !isQuestionLocked(category, startIdx, access)) {
+    return `/game/${firstQ.id}?cat=${categoryId}&idx=${startIdx}`;
+  }
+  return `/categories/${categoryId}`;
 }
 
 /**
