@@ -1,34 +1,50 @@
 name: WYR iOS (build and TestFlight)
 
-# Manual only. Builds the Would You Rather iOS app (this repo, bundle com.timfong888.wouldyourather) on EAS with the
-# `preview` profile and uploads it to TestFlight against ASC app 6836653723. WRITES to App Store Connect; never submits
-# for App Review. Modelled on neville-ios-testflight.yml, which is the pattern already approved for this repo.
+# Builds the Would You Rather iOS app (this repo, bundle com.timfong888.wouldyourather) on EAS
+# with the `preview` profile and uploads it to TestFlight against ASC app 6836653723.
+# WRITES to App Store Connect; never submits for App Review.
+#
+# Triggers
+# --------
+# push to main: runs only when the changed files include app-bundle paths (see scripts/testflight-impact.mjs).
+#   The gate job classifies the diff and enforces a daily cap of 6 successful builds.
+#   Docs-only, tests-only, workflow-only, and scripts-only merges never reach the build job.
+# workflow_dispatch: manual dispatch by timfong888 only; always builds, no classifier check.
 #
 # Security (public repo, public logs, holds the ASC key and an Expo token):
-# - dispatch only, only by timfong888, only from main (so only merged workflow and script code ever sees the secrets);
-# - wyr_sha must be a full sha that is an ancestor of this repo's main, checked BEFORE any secret is used. The app is built
-#   from a fresh clone of that sha in $RUNNER_TEMP, outside the workspace. NOTE: the built sha's Expo config and plugins DO run
-#   inside eas-cli with the Expo token and the ASC key in the environment (the plugins load from the clone's node_modules). The
-#   controls are: the sha must be merged on main (ancestor check), and a secretless check (scripts/wyr-check.mjs, run before
-#   npm ci and before the secret step) refuses the KNOWN ways a tree can pull in or run other code: .npmrc*/.yarnrc*/.env*/
-#   app.config.*/fingerprint.config.*/credentials.json, non-name or self-referencing plugins, symlinks, workspaces,
-#   non-registry or local-path dependencies, lockfiles that are not version 3 or resolve outside the npm registry, and any
-#   change to the reviewed preview profile. It is a blocklist, not a proof: the ancestor-of-main rule is the real control. wyr_sha may be ANY
-#   ancestor of main, so the check runs on whatever tree it is. Never loosen the ancestor check (for example to build PR heads);
-#   the script and the workflow always come from the dispatching main commit;
-# - eas-cli is installed by a secretless step with `npm ci --ignore-scripts` from the committed tools/eas-cli/package-lock.json
-#   (the whole dependency tree is pinned, registry URLs only), in the main checkout, and run by absolute path against the clone,
-#   so npx never resolves anything through the clone's npm config;
-# - the profile is fixed to `preview` (production builds need Tim's explicit go); the sha input only ever reaches the shell through env:;
-# - third-party actions are pinned to commit SHAs; permissions contents: read; no artifacts; no pull_request_target;
-# - secrets reach exactly one step; the .p8 goes to a 0600 temp file outside the checkout and is deleted;
-# - on success the only Apple data printed is build number and processing state. On an `eas build` FAILURE the last 60
-#   lines of EAS output are printed with secrets redacted (can include non-secret Apple-side names; accepted so a failed
-#   run can be debugged from the public log);
-# - the dependency install runs with --ignore-scripts and without secrets.
-# Apple can take 15+ minutes to process a good upload: the uploader waits 20 minutes and the build poll up to 30 more.
-# If Apple is still working when the wait ends the run ends green with a "still processing" notice, not a failure.
+# - push: build runs only when diff contains app-bundle files; dispatcher is the push actor, not the
+#   secrets step — the apple-ops branch rule ensures only merged main code ever touches secrets;
+# - workflow_dispatch: actor must be timfong888; wyr_sha must be a full sha merged on main;
+# - wyr_sha is checked as an ancestor of main BEFORE any secret is used. The app is built from a
+#   fresh clone of that sha in $RUNNER_TEMP, outside the workspace. The wyr-check.mjs blocklist
+#   refuses known ways a tree can pull in other code — it is a blocklist, not a proof: the
+#   ancestor-of-main rule is the real control;
+# - eas-cli is installed by a secretless step with `npm ci --ignore-scripts` from the committed
+#   tools/eas-cli/package-lock.json (whole tree pinned, registry URLs only);
+# - secrets reach exactly one step; the .p8 goes to a 0600 temp file and is deleted;
+# - third-party actions pinned to commit SHAs; permissions: contents: read; no artifacts;
+# - on success the only Apple data printed is build number and state;
+# - daily cap: the gate job counts today's successful runs via the GH API (no secrets) and sets
+#   skip=true when >= 6; the build job is skipped and the reason is written to the job summary.
 on:
+  push:
+    branches: [main]
+    # Coarse filter: skip obvious no-build merges before the runner starts.
+    # The gate job classifier makes the fine distinction (e.g. package.json scripts-only).
+    paths:
+      - 'app/**'
+      - 'components/**'
+      - 'constants/**'
+      - 'contexts/**'
+      - 'hooks/**'
+      - 'lib/**'
+      - 'assets/**'
+      - 'app.json'
+      - 'eas.json'
+      - 'babel.config.js'
+      - 'metro.config.js'
+      - 'package.json'
+      - 'package-lock.json'
   workflow_dispatch:
     inputs:
       wyr_sha:
@@ -48,16 +64,95 @@ env:
   APPLE_TEAM_ID: VJKU43W3C2
 
 jobs:
+  # Secretless gate: classify changed files and check the daily build cap.
+  # For workflow_dispatch, build is always true (the caller chose to build).
+  gate:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      build: ${{ github.event_name != 'push' || steps.impact.outputs.build == 'true' }}
+      sha: ${{ github.event_name == 'workflow_dispatch' && inputs.wyr_sha || github.sha }}
+      reason: ${{ steps.impact.outputs.reason }}
+      skip_cap: ${{ steps.cap.outputs.skip }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 20
+
+      - name: Classify changed files (push only; dispatch always builds)
+        id: impact
+        if: github.event_name == 'push'
+        run: |
+          CHANGED=$(git diff --name-only HEAD~1 HEAD 2>/dev/null || echo "")
+          PKG_DEP=false
+          if echo "$CHANGED" | grep -q '^package\.json$'; then
+            if git diff HEAD~1 HEAD -- package.json | grep -qE '"(dependencies|devDependencies|peerDependencies|optionalDependencies)"'; then
+              PKG_DEP=true
+            fi
+          fi
+          CHANGED_FILES="$CHANGED" IMPACT_PKG_DEP="$PKG_DEP" node scripts/testflight-impact.mjs
+
+      - name: Write skip summary (no app-bundle files)
+        if: github.event_name == 'push' && steps.impact.outputs.build == 'false'
+        run: |
+          {
+            echo "## TestFlight build skipped"
+            echo ""
+            echo "${{ steps.impact.outputs.reason }}"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Check daily build cap (push + build=yes only)
+        id: cap
+        if: github.event_name == 'push' && steps.impact.outputs.build == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TODAY=$(date -u +%Y-%m-%dT00:00:00Z)
+          COUNT=$(gh api /repos/${{ github.repository }}/actions/workflows/wyr-ios-testflight.yml/runs \
+            --field per_page=100 --field status=success \
+            --jq "[.workflow_runs[] | select(.created_at >= \"$TODAY\")] | length" 2>/dev/null || echo "0")
+          echo "today_builds=${COUNT}" >> "$GITHUB_OUTPUT"
+          if [ "${COUNT}" -ge 6 ]; then
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            {
+              echo "## :no_entry: Build cap reached"
+              echo ""
+              printf 'Skipped: %s successful WYR builds already ran today (cap: 6).\n' "${COUNT}"
+            } >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+          fi
+
   wyr-ios:
-    if: github.event_name == 'workflow_dispatch' && github.actor == 'timfong888' && github.triggering_actor == 'timfong888' && github.repository == 'timfong888/would-you-rather' && github.ref == 'refs/heads/main'
+    needs: [gate]
+    if: >-
+      needs.gate.outputs.build == 'true' &&
+      needs.gate.outputs.skip_cap != 'true' &&
+      github.repository == 'timfong888/would-you-rather' &&
+      github.ref == 'refs/heads/main' &&
+      (
+        github.event_name == 'push' ||
+        (
+          github.event_name == 'workflow_dispatch' &&
+          github.actor == 'timfong888' &&
+          github.triggering_actor == 'timfong888'
+        )
+      )
     runs-on: ubuntu-latest
     # Key-holding job: runs only from main (GitHub environment branch rule, #246).
     environment: apple-ops
     timeout-minutes: 120
+    env:
+      WYR_SHA: ${{ needs.gate.outputs.sha }}
     steps:
       - name: Validate wyr_sha format
-        env:
-          WYR_SHA: ${{ inputs.wyr_sha }}
         run: |
           [[ "$WYR_SHA" =~ ^[0-9a-f]{40}$ ]] || { echo "wyr_sha must be a full 40-char lowercase hex sha"; exit 1; }
 
@@ -66,10 +161,10 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
 
-      # The app is built from a clone OUTSIDE the workspace ($RUNNER_TEMP), pinned to the requested sha, which must be merged on main.
+      # The app is built from a clone OUTSIDE the workspace ($RUNNER_TEMP), pinned to the requested
+      # sha, which must be merged on main.
       - name: Clone this repo outside the workspace and pin it to the requested sha (must be merged on main)
         env:
-          WYR_SHA: ${{ inputs.wyr_sha }}
           WYR_DEST: ${{ runner.temp }}/wyr
         run: |
           git cat-file -e "${WYR_SHA}^{commit}" || { echo "sha not found in this repo"; exit 1; }

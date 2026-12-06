@@ -50,14 +50,37 @@ test('summary reports build number and state only', () => {
   assert.match(wyrSummaryMarkdown('23', 'PROCESSING', '1.0.0'), /build 23: PROCESSING/);
 });
 
-test('workflow: dispatch only, only by timfong888, only from main, this repo', () => {
-  assert.match(wf, /^on:\n  workflow_dispatch:/m);
-  assert.ok(!/pull_request|push:|schedule:|workflow_run/.test(wf.replace(/#.*$/gm, '')), 'no other trigger');
-  const gate = wf.split('\n').find((l) => l.trim().startsWith('if:')) || '';
+test('workflow: push + dispatch triggers; push on main with path filter; dispatch gate requires timfong888', () => {
+  // Both triggers present
+  assert.match(wf, /^on:\n  push:/m);
+  assert.match(wf, /workflow_dispatch:/);
+  // No unwanted triggers (use colon-suffixed forms to avoid matching jq .workflow_runs[] in scripts)
+  assert.ok(!/pull_request:|schedule:|workflow_run:/.test(wf.replace(/#.*$/gm, '')), 'no unexpected triggers');
+  // push trigger is scoped to main with a coarse paths filter
+  assert.match(wf, /push:\n    branches: \[main\]/);
+  assert.match(wf, /paths:/);
+  // wyr-ios job: extract section between "wyr-ios:" and "runs-on:" to cover the multi-line if block
+  const jobStart = wf.indexOf('\n  wyr-ios:\n');
+  const jobSeg = jobStart >= 0 ? wf.slice(jobStart, jobStart + 600) : '';
+  const runsOnPos = jobSeg.indexOf('\n    runs-on:');
+  const jobHeader = runsOnPos > 0 ? jobSeg.slice(0, runsOnPos) : jobSeg;
   for (const part of ["github.event_name == 'workflow_dispatch'", "github.actor == 'timfong888'", "github.triggering_actor == 'timfong888'", "github.repository == 'timfong888/would-you-rather'", "github.ref == 'refs/heads/main'"]) {
-    assert.ok(gate.includes(part), `gate missing ${part}`);
+    assert.ok(jobHeader.includes(part), `gate missing ${part}`);
   }
   assert.match(wf, /permissions:\n  contents: read/);
+});
+
+test('workflow: gate job classifies files and enforces daily cap of 6', () => {
+  // gate job exists
+  assert.match(wf, /^  gate:\n/m);
+  // gate queries GH API for today's successful runs and sets skip on cap
+  assert.match(wf, /wyr-ios-testflight\.yml\/runs/);
+  assert.match(wf, /skip=true/);
+  // wyr-ios depends on gate and respects the cap
+  assert.match(wf, /needs: \[gate\]/);
+  assert.match(wf, /needs\.gate\.outputs\.skip_cap != 'true'/);
+  // gate output: dispatch always builds; push defers to classifier
+  assert.match(wf, /github\.event_name != 'push' \|\| steps\.impact\.outputs\.build == 'true'/);
 });
 
 test('workflow: sha is validated and must be an ancestor of main before any secret; it only reaches the shell through env', () => {
