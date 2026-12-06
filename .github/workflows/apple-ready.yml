@@ -5,6 +5,12 @@ name: Apple ready report
 # review contact, and IAP review screenshots.
 # READ-ONLY. Never submits for review, releases, or changes any state.
 on:
+  # Chain: apple-version success → ready report (reversible, no gate).
+  # Runs on push-triggered builds (actor ≠ timfong888); actor check relaxed below.
+  workflow_run:
+    workflows: ["Apple version (build selection)"]
+    types: [completed]
+    branches: [main]
   workflow_dispatch:
     inputs:
       app_id:
@@ -20,7 +26,18 @@ jobs:
   ready:
     runs-on: ubuntu-latest
     # Key-holding job: runs only from main (GitHub environment branch rule, #246).
-    if: github.actor == 'timfong888' && github.ref == 'refs/heads/main'
+    # workflow_run: upstream can be push-triggered (actor ≠ timfong888); check branch + success.
+    # workflow_dispatch: keep the timfong888 actor gate for manual runs.
+    if: >-
+      github.repository == 'timfong888/would-you-rather' &&
+      (
+        (github.event_name == 'workflow_run' &&
+         github.event.workflow_run.head_branch == 'main' &&
+         github.event.workflow_run.conclusion == 'success') ||
+        (github.event_name == 'workflow_dispatch' &&
+         github.actor == 'timfong888' &&
+         github.ref == 'refs/heads/main')
+      )
     environment: apple-ops
     timeout-minutes: 10
     steps:
@@ -36,4 +53,6 @@ jobs:
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
           ASC_PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}
           APP_ID: ${{ inputs.app_id }}
-        run: node scripts/asc-ready.mjs --app "$APP_ID"
+        run: |
+          APP_ID="${APP_ID:-6836653723}"
+          node scripts/asc-ready.mjs --app "$APP_ID"

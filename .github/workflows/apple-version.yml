@@ -6,6 +6,12 @@ name: Apple version (build selection)
 # Never submits for review, releases, or changes pricing.
 # Also supports action=versions for a read-only build/icon read-back.
 on:
+  # Chain: wyr-ios-testflight success → versions read-back (reversible, no gate).
+  # Runs on push-triggered builds (actor = push actor, not timfong888); actor check relaxed below.
+  workflow_run:
+    workflows: ["WYR iOS (build and TestFlight)"]
+    types: [completed]
+    branches: [main]
   workflow_dispatch:
     inputs:
       action:
@@ -38,7 +44,18 @@ permissions:
 jobs:
   version:
     runs-on: ubuntu-latest
-    if: github.actor == 'timfong888' && github.ref == 'refs/heads/main'
+    # workflow_run: upstream can be push-triggered (actor ≠ timfong888); check branch + success instead.
+    # workflow_dispatch: keep the timfong888 actor gate for manual runs.
+    if: >-
+      github.repository == 'timfong888/would-you-rather' &&
+      (
+        (github.event_name == 'workflow_run' &&
+         github.event.workflow_run.head_branch == 'main' &&
+         github.event.workflow_run.conclusion == 'success') ||
+        (github.event_name == 'workflow_dispatch' &&
+         github.actor == 'timfong888' &&
+         github.ref == 'refs/heads/main')
+      )
     environment: apple-ops
     timeout-minutes: 5
     steps:
@@ -58,6 +75,8 @@ jobs:
           BUILD_ID: ${{ inputs.build_id }}
           APPLY: ${{ inputs.apply }}
         run: |
+          ACTION="${ACTION:-versions}"
+          APP_ID="${APP_ID:-6836653723}"
           if [ "$ACTION" = "versions" ]; then
             node scripts/asc-version.mjs versions --app "$APP_ID"
           elif [ "$ACTION" = "set-build" ]; then
