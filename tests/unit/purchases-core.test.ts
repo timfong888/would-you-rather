@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createPurchases } from '../../lib/purchases-core';
 import type { SdkLike, SdkCustomerInfo, SdkPackage } from '../../lib/purchases-core';
+import { purchaseErrorMessage, PURCHASE_MESSAGES } from '../../lib/purchaseErrors';
 
 const info = (...ids: string[]): SdkCustomerInfo => ({
   entitlements: { active: Object.fromEntries(ids.map((i) => [i, {}])) },
@@ -74,6 +75,16 @@ test('purchase buys the package for the requested product and returns active ent
 test('purchase of a product missing from the offering throws a readable error', async () => {
   const p = createPurchases(fakeSdk().sdk, 'k');
   await assert.rejects(p.purchase('wyr_unlock_nope'), /not available/);
+});
+
+// Fails before fix: plain Error with no code maps to PURCHASE_MESSAGES.failed
+// ("if you were charged") even though the sheet never appeared and no charge occurred.
+test('product-not-in-offering error carries code 5 so the paywall shows "not charged" (fix for #474 no-sheet)', async () => {
+  let caughtErr: unknown;
+  await createPurchases(fakeSdk().sdk, 'k').purchase('wyr_unlock_nope').catch((e) => { caughtErr = e; });
+  assert.ok(caughtErr instanceof Error, 'throws an Error');
+  assert.equal((caughtErr as any).code, '5', 'code 5 = PRODUCT_NOT_AVAILABLE_FOR_PURCHASE_ERROR → pre-charge');
+  assert.equal(purchaseErrorMessage(caughtErr), PURCHASE_MESSAGES.unavailable, 'message must say "not charged"');
 });
 
 test('user cancel is quiet; any other error is thrown', async () => {
