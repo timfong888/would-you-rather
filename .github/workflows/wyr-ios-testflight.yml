@@ -80,7 +80,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           persist-credentials: false
-          fetch-depth: 2
+          fetch-depth: 0
 
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
@@ -90,10 +90,19 @@ jobs:
         id: impact
         if: github.event_name == 'push'
         run: |
-          CHANGED=$(git diff --name-only HEAD~1 HEAD 2>/dev/null || echo "")
+          BEFORE="${{ github.event.before }}"
+          SHA="${{ github.sha }}"
+          # On a new branch before is all-zeros — fall back to HEAD~1
+          if [[ "$BEFORE" =~ ^0+$ ]]; then
+            CHANGED=$(git diff --name-only HEAD~1 HEAD 2>/dev/null || echo "")
+            PREV="HEAD~1"
+          else
+            CHANGED=$(git diff --name-only "$BEFORE" "$SHA" 2>/dev/null || echo "")
+            PREV="$BEFORE"
+          fi
           PKG_DEP=false
           if echo "$CHANGED" | grep -q '^package\.json$'; then
-            if git diff HEAD~1 HEAD -- package.json | grep -qE '"(dependencies|devDependencies|peerDependencies|optionalDependencies)"'; then
+            if git diff "$PREV" "$SHA" -- package.json | grep -qE '"(dependencies|devDependencies|peerDependencies|optionalDependencies)"'; then
               PKG_DEP=true
             fi
           fi
@@ -101,11 +110,13 @@ jobs:
 
       - name: Write skip summary (no app-bundle files)
         if: github.event_name == 'push' && steps.impact.outputs.build == 'false'
+        env:
+          REASON: ${{ steps.impact.outputs.reason }}
         run: |
           {
             echo "## TestFlight build skipped"
             echo ""
-            echo "${{ steps.impact.outputs.reason }}"
+            printf '%s\n' "$REASON"
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Check daily build cap (push + build=yes only)
@@ -115,9 +126,27 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           TODAY=$(date -u +%Y-%m-%dT00:00:00Z)
-          COUNT=$(gh api /repos/${{ github.repository }}/actions/workflows/wyr-ios-testflight.yml/runs \
-            --field per_page=100 --field status=success \
-            --jq "[.workflow_runs[] | select(.created_at >= \"$TODAY\")] | length" 2>/dev/null || echo "0")
+          # Count runs where wyr-ios actually ran and succeeded (skipped-only runs still conclude success).
+          # Fail closed: if we cannot read the run list, skip the build.
+          if ! RUN_IDS=$(gh api --method GET \
+              "/repos/${{ github.repository }}/actions/workflows/wyr-ios-testflight.yml/runs" \
+              -f per_page=20 \
+              --jq "[.workflow_runs[] | select(.created_at >= \"$TODAY\")] | .[].id" 2>/dev/null); then
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            echo "today_builds=unknown" >> "$GITHUB_OUTPUT"
+            {
+              echo "## :no_entry: Build cap check failed (fail closed)"
+              echo ""
+              echo "Could not query workflow run history — skipping this build."
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          COUNT=0
+          for run_id in $RUN_IDS; do
+            BUILT=$(gh api --method GET "/repos/${{ github.repository }}/actions/runs/$run_id/jobs" \
+              --jq '[.jobs[] | select(.name == "wyr-ios" and .conclusion == "success")] | length' 2>/dev/null || echo "0")
+            COUNT=$((COUNT + BUILT))
+          done
           echo "today_builds=${COUNT}" >> "$GITHUB_OUTPUT"
           if [ "${COUNT}" -ge 6 ]; then
             echo "skip=true" >> "$GITHUB_OUTPUT"
@@ -239,7 +268,12 @@ jobs:
             printf '%dm %02ds' "$((s / 60))" "$((s % 60))"
           }
 
-          QUEUE_WAIT=$((JOB_START - COMMIT_TS))
+          # Treat COMMIT_TS=0 as unknown (git not available yet, e.g. sha validation failed)
+          if [ "${COMMIT_TS:-0}" -le 0 ]; then
+            QUEUE_WAIT=-1
+          else
+            QUEUE_WAIT=$((JOB_START - COMMIT_TS))
+          fi
           if [ -n "$BUILD_START" ]; then
             BUILD_ELAPSED=$((NOW - BUILD_START))
           else

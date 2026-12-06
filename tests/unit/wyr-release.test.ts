@@ -318,3 +318,36 @@ test('check: every Babel and Metro config spelling other than the two scanned pl
   }
   assert.deepEqual(tree().errors, []); // the plain babel.config.js and metro.config.js of the real tree still pass
 });
+
+test('workflow: cap step uses --method GET (not --field which forces POST); reason output goes through env, not inline ${{ }}', () => {
+  // P1: --field forces POST; --method GET makes it a real GET request
+  assert.match(wf, /--method GET/);
+  assert.ok(!wf.includes('--field per_page'), '--field must not be used (forces POST)');
+  // P3: reason must flow through an env: var, not be interpolated directly into the shell
+  const skipStep = wf.slice(wf.indexOf('Write skip summary'), wf.indexOf('Check daily build cap'));
+  assert.match(skipStep, /REASON: \$\{\{ steps\.impact\.outputs\.reason \}\}/);
+  assert.ok(!skipStep.includes("echo \"${{ steps.impact.outputs.reason }}\""), 'reason must not be echo-interpolated');
+});
+
+test('workflow: cap step counts wyr-ios job successes (not all workflow run successes)', () => {
+  const capStep = wf.slice(wf.indexOf('Check daily build cap'), wf.indexOf('wyr-ios:\n'));
+  // Must iterate runs and check per-job conclusion — not just count workflow run conclusions
+  assert.match(capStep, /actions\/runs\/\$run_id\/jobs/);
+  assert.match(capStep, /name == "wyr-ios" and \.conclusion == "success"/);
+});
+
+test('workflow: classify uses github.event.before..sha for multi-commit pushes; fetch-depth: 0', () => {
+  const gateJob = wf.slice(wf.indexOf('\n  gate:'), wf.indexOf('\n  wyr-ios:'));
+  assert.match(gateJob, /fetch-depth: 0/);
+  assert.match(gateJob, /github\.event\.before/);
+  assert.match(gateJob, /github\.sha/);
+});
+
+test('workflow: COMMIT_TS=0 guard renders n/a for queue time (same pattern as BUILD_START)', () => {
+  assert.match(wf, /COMMIT_TS.*-le 0.*QUEUE_WAIT=-1/s);
+});
+
+test('testflight-impact-check: Post commit status is skipped on fork PRs', () => {
+  const impactCheck = readFileSync(join(root, '.github/workflows/testflight-impact-check.yml'), 'utf8');
+  assert.match(impactCheck, /github\.event\.pull_request\.head\.repo\.full_name == github\.repository/);
+});
