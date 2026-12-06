@@ -72,9 +72,9 @@ export function freeMoreHint(free: number, more: number): string {
  * With kids, which lists them; everything else to the Grown-ups list. Without this a family that started in With kids
  * would land on a list that shows no kids category, and on a route that is not a kids route.
  */
-export function browseHrefFor(categoryId: string | undefined | null): '/kids' | '/categories' {
-  if (!categoryId) return '/categories';
+export function browseHrefFor(categoryId: string | undefined | null): '/kids' | '/' {
+  if (!categoryId) return '/';
   if (RETIRED_KIDS_CATEGORY_IDS.includes(categoryId)) return '/kids';
   const audience = getCategoryAudience(categoryId);
-  return audience && audience !== 'adult' ? '/kids' : '/categories';
+  return audience && audience !== 'adult' ? '/kids' : '/';
 }

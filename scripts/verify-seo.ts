@@ -20,7 +20,8 @@ import { SEO_PAGES, getRelatedSeoPages, getSeoPageQuestions, isKidsPage, listsFu
 import { CANONICAL_ORIGIN } from '../lib/site';
 import { SEO_QUESTION_PAGES, SEO_CATEGORY_CTA_IDS, isSeoBatchId } from '../lib/seoBatch';
 import { GUIDES, guideQuestionIds } from '../lib/guides';
-import { categoriesIndexJsonLd, categoryJsonLd, homeJsonLd, landingPageJsonLd } from '../lib/seo';
+import { categoryJsonLd, homeJsonLd, landingPageJsonLd } from '../lib/seo';
+import { categoriesForMode } from '../lib/browse';
 
 const ROOT = resolve(__dirname, '..');
 const withDist = process.argv.includes('--dist');
@@ -149,9 +150,16 @@ for (const page of SEO_PAGES) {
 const rewrites: { source: string; destination: string }[] = JSON.parse(read('vercel.json')).rewrites;
 const needsRewrite = [
   ...SEO_PAGES.map((p) => `/${p.slug}`),
-  '/categories',
   '/kids',
 ];
+// /categories now redirects to / (see vercel.json) and must NOT have a rewrite.
+{
+  const redirects: { source: string; destination: string; permanent: boolean }[] = JSON.parse(read('vercel.json')).redirects ?? [];
+  const r = redirects.find((x) => x.source === '/categories');
+  if (!r || r.destination !== '/' || !r.permanent) fail('vercel.json: /categories must have a permanent redirect to /');
+  const rewrites: { source: string; destination: string }[] = JSON.parse(read('vercel.json')).rewrites ?? [];
+  if (rewrites.find((x) => x.source === '/categories')) fail('vercel.json: /categories has a rewrite — it conflicts with the redirect');
+}
 for (const source of needsRewrite) {
   const r = rewrites.find((x) => x.source === source);
   if (!r) fail(`vercel.json: no rewrite for ${source} (it would be served the home page's HTML)`);
@@ -166,7 +174,7 @@ if (new Set(locs).size !== locs.length) fail('sitemap: duplicate <loc> entries')
 for (const loc of locs) if (new URL(loc).host !== host) fail(`sitemap: ${loc} is not on ${host} (EXPO_PUBLIC_SITE_URL)`);
 const locSet = new Set(locs);
 const url = (path: string) => `${SITE_URL}${path === '/' ? '' : path}`;
-for (const path of ['/', '/categories', '/kids', ...CATEGORIES.map((c) => `/categories/${c.id}`), ...SEO_PAGES.map((p) => `/${p.slug}`)]) {
+for (const path of ['/', '/kids', ...CATEGORIES.map((c) => `/categories/${c.id}`), ...SEO_PAGES.map((p) => `/${p.slug}`)]) {
   if (!locSet.has(url(path))) fail(`sitemap: missing ${url(path)}`);
 }
 const lockedGameUrls = new Set<string>();
@@ -267,16 +275,7 @@ if (withDist) {
       title: SEO.defaultTitle,
       description: SEO.defaultDescription,
       h1: true,
-      expected: homeJsonLd(SEO.defaultDescription),
-    },
-    {
-      // Its title/description are set in the screen; check they exist, not their wording.
-      file: 'dist/categories.html',
-      canonical: `${SITE_URL}/categories`,
-      title: undefined as string | undefined,
-      description: undefined as string | undefined,
-      h1: false,
-      expected: categoriesIndexJsonLd(CATEGORIES),
+      expected: homeJsonLd(SEO.defaultDescription, categoriesForMode('grownups', CATEGORIES)),
     },
   ];
 

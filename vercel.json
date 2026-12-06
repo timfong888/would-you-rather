@@ -231,6 +231,7 @@
     { "source": "/game/td-20", "headers": [{ "key": "Link", "value": "<https://www.wouldyourather.fyi/q/td-20>; rel=\"canonical\"" }] }
   ],
   "redirects": [
+    { "source": "/categories", "destination": "/", "permanent": true },
     { "source": "/categories/kids-family", "destination": "/kids", "permanent": true },
     { "source": "/complete/kids-family", "destination": "/kids", "permanent": true },
     { "source": "/unlock/kids-family", "destination": "/unlock/tiny-choices", "permanent": true }
@@ -245,7 +246,6 @@
     { "source": "/categories/:id",                                      "destination": "/categories/[id].html" },
     { "source": "/complete/:id",                                        "destination": "/complete/[id].html" },
     { "source": "/unlock/:id",                                          "destination": "/unlock/[id].html" },
-    { "source": "/categories",                                          "destination": "/categories.html" },
     { "source": "/kids",                                                "destination": "/kids.html" },
     { "source": "/privacy",                                             "destination": "/privacy.html" },
     { "source": "/support",                                             "destination": "/support.html" },

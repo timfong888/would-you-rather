@@ -85,9 +85,26 @@ function itemListNode(pageUrl: string, name: string, questions: Question[]): Jso
   };
 }
 
-/** Home page: the website entity. */
-export function homeJsonLd(description: string): JsonLd {
-  return { '@context': CONTEXT, '@graph': [websiteNode(description), organizationNode()] };
+/** Home page: website entity plus an optional category list (when home is also the categories index). */
+export function homeJsonLd(description: string, categories?: CategoryDef[]): JsonLd {
+  const graph: JsonLd[] = [websiteNode(description), organizationNode()];
+  if (categories?.length) {
+    const url = abs('/');
+    graph.push({
+      '@type': 'ItemList',
+      '@id': `${url}#categories`,
+      name: 'Would You Rather categories',
+      itemListOrder: 'https://schema.org/ItemListUnordered',
+      numberOfItems: categories.length,
+      itemListElement: categories.map((c, i) => ({
+        '@type': 'ListItem',
+        position: i + 1,
+        name: c.label,
+        url: abs(`/categories/${c.id}`),
+      })),
+    });
+  }
+  return { '@context': CONTEXT, '@graph': graph };
 }
 
 /** One of the SEO landing pages. `questions` must already be the free list. */
@@ -202,7 +219,6 @@ export function categoryJsonLd(category: CategoryDef, freeQuestions: Question[])
       itemListNode(url, `${category.label}: free questions`, freeQuestions),
       breadcrumbNode(url, [
         { name: 'Home', path: '/' },
-        { name: 'Categories', path: '/categories' },
         { name: category.label, path: `/categories/${category.id}` },
       ]),
       websiteNode(),
@@ -216,10 +232,7 @@ export function questionPageJsonLd(q: Question, category: CategoryDef | undefine
   const trail = [
     { name: 'Home', path: '/' },
     ...(category
-      ? [
-          { name: 'Categories', path: '/categories' },
-          { name: category.label, path: `/categories/${category.id}` },
-        ]
+      ? [{ name: category.label, path: `/categories/${category.id}` }]
       : []),
     { name: questionTitle(q), path: `/game/${q.id}` },
   ];

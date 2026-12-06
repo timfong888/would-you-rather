@@ -556,7 +556,7 @@ export default function FeedScreen() {
           </Text>
         </View>
         <Pressable
-          onPress={() => router.push('/categories')}
+          onPress={() => router.push('/')}
           style={({ pressed }) => [styles.browseButton, pressed && { opacity: 0.7 }]}
         >
           <Text style={styles.browseButtonText}>Browse All</Text>
