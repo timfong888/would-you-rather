@@ -112,6 +112,50 @@ export async function setReviewDetail({ ascApi, appId, contact, apply }) {
   return { versionId, applied: true, detailId };
 }
 
+export async function setNotesOnly({ ascApi, appId, reviewNotes, apply }) {
+  const { versionId, versionString, detail } = await readReviewDetail(ascApi, appId);
+  console.log(`Version : ${versionString} (${versionId})`);
+
+  const attrs = { notes: reviewNotes };
+
+  if (!apply) {
+    console.log('DRY RUN — notes that would be written:');
+    console.log(JSON.stringify(attrs, null, 2));
+    if (detail) {
+      console.log(`Current detail id: ${detail.id}`);
+      console.log(`Current notes: ${detail.attributes?.notes ?? '(none)'}`);
+    } else {
+      console.log('No review detail exists yet — a POST would create it.');
+    }
+    return { versionId, applied: false, detailId: detail?.id ?? null };
+  }
+
+  let detailId;
+  if (detail?.id) {
+    await ascApi('PATCH', `/v1/appStoreReviewDetails/${detail.id}`, {
+      data: { type: 'appStoreReviewDetails', id: detail.id, attributes: attrs },
+    });
+    detailId = detail.id;
+    console.log(`APPLIED: PATCH notes on review detail ${detailId}`);
+  } else {
+    const created = await ascApi('POST', '/v1/appStoreReviewDetails', {
+      data: {
+        type: 'appStoreReviewDetails',
+        attributes: attrs,
+        relationships: { appStoreVersion: { data: { type: 'appStoreVersions', id: versionId } } },
+      },
+    });
+    detailId = created.data?.id;
+    console.log(`APPLIED: POST review detail with notes ${detailId}`);
+  }
+
+  const readBack = await ascApi('GET', `/v1/appStoreVersions/${versionId}/appStoreReviewDetail`);
+  const rb = readBack.data?.attributes ?? {};
+  console.log('Read-back notes:', rb.notes);
+
+  return { versionId, applied: true, detailId };
+}
+
 async function main() {
   const args = process.argv.slice(2);
   const [cmd] = args;
@@ -121,8 +165,8 @@ async function main() {
   const file = fileIdx >= 0 ? args[fileIdx + 1] : 'store/ios/listing-final.json';
   const apply = args.includes('--apply');
 
-  if (!['read', 'set'].includes(cmd)) {
-    console.error('Usage: asc-review-info.mjs <read|set> --app <id> [--file path] [--apply]');
+  if (!['read', 'set', 'notes'].includes(cmd)) {
+    console.error('Usage: asc-review-info.mjs <read|set|notes> --app <id> [--file path] [--apply]');
     process.exit(2);
   }
   if (!appId || !/^\d{1,20}$/.test(appId)) {
@@ -149,6 +193,16 @@ async function main() {
     console.error(`No "reviewContact" section in ${file}`);
     process.exit(1);
   }
+
+  if (cmd === 'notes') {
+    if (!contact.reviewNotes) {
+      console.error(`reviewContact.reviewNotes is empty in ${file}`);
+      process.exit(1);
+    }
+    await setNotesOnly({ ascApi, appId, reviewNotes: contact.reviewNotes, apply });
+    return;
+  }
+
   if (apply) {
     for (const field of ['contactFirstName', 'contactLastName', 'contactPhone', 'contactEmail']) {
       if (!contact[field]) {

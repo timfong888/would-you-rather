@@ -15,6 +15,7 @@ on:
         options:
           - read
           - set
+          - notes
       app_id:
         description: ASC app id (Apple ID of the app)
         type: string
