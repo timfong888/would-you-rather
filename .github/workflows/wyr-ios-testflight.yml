@@ -150,6 +150,12 @@ jobs:
     env:
       WYR_SHA: ${{ needs.gate.outputs.sha }}
     steps:
+      - name: Record timing baseline
+        id: t0
+        run: |
+          echo "job_start=$(date -u +%s)" >> "$GITHUB_OUTPUT"
+          echo "trigger=${{ github.event_name }}" >> "$GITHUB_OUTPUT"
+
       - name: Validate wyr_sha format
         run: |
           [[ "$WYR_SHA" =~ ^[0-9a-f]{40}$ ]] || { echo "wyr_sha must be a full 40-char lowercase hex sha"; exit 1; }
@@ -199,6 +205,10 @@ jobs:
           cd "$WYR_ROOT"
           npm ci --ignore-scripts --no-audit --no-fund
 
+      - name: Record pre-build timestamp
+        id: t_build_start
+        run: echo "ts=$(date -u +%s)" >> "$GITHUB_OUTPUT"
+
       - name: Build on EAS and upload to TestFlight
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
@@ -208,3 +218,37 @@ jobs:
           WYR_ROOT: ${{ runner.temp }}/wyr
           EAS_BIN: ${{ github.workspace }}/tools/eas-cli/node_modules/.bin/eas
         run: node scripts/wyr-testflight.mjs
+
+      - name: Write build timing summary
+        if: always()
+        env:
+          JOB_START: ${{ steps.t0.outputs.job_start }}
+          BUILD_START: ${{ steps.t_build_start.outputs.ts }}
+          WYR_SHA: ${{ needs.gate.outputs.sha }}
+        run: |
+          NOW=$(date -u +%s)
+
+          # Commit timestamp (merge time) — push event uses HEAD, dispatch uses wyr_sha
+          COMMIT_TS=$(git log -1 --format="%ct" "$WYR_SHA" 2>/dev/null || echo "0")
+
+          fmt_secs() {
+            local s=$1
+            if [ "$s" -le 0 ] 2>/dev/null; then echo "n/a"; return; fi
+            printf '%dm %02ds' "$((s / 60))" "$((s % 60))"
+          }
+
+          QUEUE_WAIT=$((JOB_START - COMMIT_TS))
+          BUILD_ELAPSED=$((NOW - BUILD_START))
+          TOTAL=$((NOW - JOB_START))
+
+          {
+            echo "## Build timing"
+            echo ""
+            echo "| Phase | Duration |"
+            echo "|---|---|"
+            echo "| Merge → job start (queue + GH dispatch) | $(fmt_secs $QUEUE_WAIT) |"
+            echo "| EAS build + Apple upload | $(fmt_secs $BUILD_ELAPSED) |"
+            echo "| Total job | $(fmt_secs $TOTAL) |"
+            echo ""
+            echo "Built sha: \`${WYR_SHA:0:12}\`  Trigger: \`${{ github.event_name }}\`"
+          } >> "$GITHUB_STEP_SUMMARY"
