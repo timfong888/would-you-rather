@@ -534,6 +534,7 @@ export default function GameScreen() {
         ) : !confirmed ? (
           <>
             <Pressable
+              testID="confirm-btn"
               onPress={handleConfirm}
               disabled={!selected}
               style={({ pressed }) => [

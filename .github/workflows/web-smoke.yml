@@ -1,0 +1,71 @@
+name: Web smoke (Playwright)
+
+# Builds the web export from dist/ and runs Playwright against it in Chromium.
+# Checks: home loads, BrandMark visible, a question opens, a vote registers, share control renders.
+# No secrets. Does not touch the iOS smoke workflows.
+on:
+  pull_request:
+    paths:
+      - 'app/**'
+      - 'components/**'
+      - 'assets/**'
+      - 'constants/**'
+      - 'lib/**'
+      - 'tests/web-smoke/**'
+      - 'playwright.config.ts'
+      - '.github/workflows/web-smoke.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: web-smoke-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+env:
+  EXPO_PUBLIC_DEPLOY_ENV: development
+
+jobs:
+  smoke:
+    name: web-smoke
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install JS dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Build web export
+        run: npm run build:web
+
+      - name: Install Playwright Chromium
+        run: npx playwright install chromium --with-deps
+
+      - name: Serve dist/ and run smoke tests
+        run: |
+          npx serve dist -s -l 4173 &
+          SERVER_PID=$!
+          # Wait until the server responds (up to 15 s)
+          for i in $(seq 1 30); do
+            curl -sf http://localhost:4173 > /dev/null && break
+            sleep 0.5
+          done
+          npx playwright test --reporter=list
+          kill "$SERVER_PID" 2>/dev/null || true
+
+      - name: Upload Playwright report on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: playwright-report/
+          retention-days: 7

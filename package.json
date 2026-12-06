@@ -19,7 +19,8 @@
     "report:seo": "tsx scripts/report.ts seo",
     "db:migrate": "node scripts/migrate-db.mjs",
     "rc:sync": "tsx scripts/revenuecat/sync-catalog.ts",
-    "eas-build-pre-install": "node scripts/check-rc-keys.mjs"
+    "eas-build-pre-install": "node scripts/check-rc-keys.mjs",
+    "test:smoke": "playwright test"
   },
   "dependencies": {
     "@expo/metro-runtime": "~6.1.2",
@@ -54,6 +55,7 @@
     "sharp": "^0.35.3"
   },
   "devDependencies": {
+    "@playwright/test": "^1.49.0",
     "@babel/core": "^7.24.0",
     "@electric-sql/pglite": "^0.5.16",
     "@types/react": "~19.1.10",
