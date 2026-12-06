@@ -19,7 +19,7 @@ import {
   openPrefixCount,
   getNextTranche,
   isKidsCategoryId,
-  isTrancheSellable,
+  isNextTrancheBuyable,
   trancheSize,
 } from '@/constants/questions';
 import { COPY } from '@/constants/copy';
@@ -157,7 +157,7 @@ export default function CompleteScreen() {
   const remaining = questions.length - completedCount;
   const nextTranche = getNextTranche(category, access);
   const nextSize = nextTranche ? trancheSize(nextTranche) : 0;
-  const sellable = nextTranche !== undefined && !!category && isTrancheSellable(category);
+  const sellable = nextTranche !== undefined && !!category && isNextTrancheBuyable(category, nextTranche, Platform.OS === 'web');
 
   const nextCategory = pickNextCategory(CATEGORIES, id ?? '');
 

@@ -1,8 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { getCategoryQuestions, isQuestionLocked } from '../../constants/questions';
-import { openTranchesFor, questionGate } from '../../lib/access';
-import { baseState, cat, sourceCode } from './fixtures';
+import { getCategoryQuestions, getTranches, isNextTrancheBuyable, isQuestionLocked } from '../../constants/questions';
+import { openTranchesFor, paywallEntry, questionGate, startPlayingRoute } from '../../lib/access';
+import { baseState, cat } from './fixtures';
 
 const HL = cat('high-life');
 const TRANCHE_START = 5; // 0-indexed first question of tranche 1
@@ -22,15 +22,20 @@ test('unlock-loop: empty entitlements leave tranche-1 question locked → gate =
   );
 });
 
-// This test FAILS before the fix and PASSES after:
-// handleStartPlaying must guard against navigating to a game question that is still locked.
-test('unlock-loop fix: handleStartPlaying guards against still-locked question (fails without fix)', () => {
-  const src = sourceCode('app/unlock/[id].tsx');
-  assert.match(
-    src,
-    /isQuestionLocked\(category, startIdx, openTranches\(category\)\)/,
-    'handleStartPlaying must check isQuestionLocked before routing to game to break the loop',
-  );
+test('unlock-loop fix: startPlayingRoute → /categories when entitlements empty (empty-entitlement loop fix)', () => {
+  const CC = cat('career-climber');
+  const emptyAccess = openTranchesFor({ ...baseState, entitlements: new Set<string>() }, CC);
+  const questions = getCategoryQuestions(CC.id);
+  const route = startPlayingRoute(questions, TRANCHE_START, CC, emptyAccess, CC.id);
+  assert.equal(route, `/categories/${CC.id}`, 'empty entitlements must route to category, not game');
+});
+
+test('unlock-loop fix: startPlayingRoute → /game when tranche 1 purchased (entitlements present)', () => {
+  const CC = cat('career-climber');
+  const access = openTranchesFor({ ...baseState, entitlements: new Set(['cat_career-climber_1']) }, CC);
+  const questions = getCategoryQuestions(CC.id);
+  const route = startPlayingRoute(questions, TRANCHE_START, CC, access, CC.id);
+  assert.ok(route.startsWith('/game/'), `expected /game/... but got: ${route}`);
 });
 
 // Verifies post-purchase: cat_career-climber_1 entitlement opens tranche 1 → game gate = play (no loop).
@@ -47,12 +52,27 @@ test('purchase: cat_career-climber_1 → openTranches Set{1} → questionGate pl
   );
 });
 
-// High Life sellable=false: paywallEntry must redirect to category, not show paywall with disabled button.
-test('high-life sellable=false: paywallEntry sends to category (MORE AVAILABLE SOON fix)', () => {
-  const src = sourceCode('app/unlock/[id].tsx');
-  assert.match(
-    src,
-    /paywallEntry\(\s*\{[^}]*sellable\b/,
-    'paywallEntry call must pass sellable so non-sellable tranches redirect away from the paywall',
+// High Life has 2 tranches; tranche 2 is not for sale on native iOS yet.
+// isNextTrancheBuyable(k=2, isWeb=false) must return false so both the category
+// screen and the paywall agree it is not buyable — preventing a silent dead-end.
+test('high-life sellable=false: isNextTrancheBuyable(k=2, native) → false; paywallEntry → to-category', () => {
+  const HL = cat('high-life');
+  const tranches = getTranches(HL);
+  const tranche2 = tranches.find((t) => t.k === 2);
+  assert.ok(tranche2, 'high-life must have tranche 2');
+  assert.equal(
+    isNextTrancheBuyable(HL, tranche2!, false),
+    false,
+    'tranche 2 is not buyable on native (not in App Store Connect)',
+  );
+  assert.equal(
+    isNextTrancheBuyable(HL, tranche2!, true),
+    true,
+    'tranche 2 is buyable on web',
+  );
+  // paywallEntry with sellable=false redirects to category (not a broken paywall with disabled CTA)
+  assert.equal(
+    paywallEntry({ entitlementsLoaded: true, navReady: true, unlocked: false, sellable: false }),
+    'to-category',
   );
 });

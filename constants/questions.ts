@@ -2073,6 +2073,19 @@ export function isTrancheSellable(category: CategoryDef): boolean {
   return category.audience === 'adult' || SELLABLE_YOUNG_TRANCHES;
 }
 
+/**
+ * True when `nextTranche` can be purchased today on this platform.
+ * On native iOS, tranche-2 products don't exist in App Store Connect yet
+ * (only k === 1 is listed). Pass isWeb=true (Platform.OS === 'web') to
+ * bypass the native-only k === 1 gate.
+ * Both the paywall and the category screen must call this so their
+ * "sellable" values agree — a discrepancy creates a silent dead-end loop.
+ */
+export function isNextTrancheBuyable(category: CategoryDef, nextTranche: Tranche, isWeb: boolean): boolean {
+  if (!isTrancheSellable(category)) return false;
+  return isWeb || nextTranche.k === 1;
+}
+
 /** The all-categories pack (`premium_all`) opens tranche 1 of every sellable category, so every category paywall may offer it (Tim, 2026-12-03, #238). */
 export function offersAllCategoriesPack(category: CategoryDef): boolean {
   return isTrancheSellable(category);
