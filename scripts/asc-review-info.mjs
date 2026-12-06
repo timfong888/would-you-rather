@@ -125,7 +125,7 @@ export async function setNotesOnly({ ascApi, appId, reviewNotes, apply }) {
       console.log(`Current detail id: ${detail.id}`);
       console.log(`Current notes: ${detail.attributes?.notes ?? '(none)'}`);
     } else {
-      console.log('No review detail exists yet — a POST would create it.');
+      console.log('No review detail exists yet — run the "set" command first to create it with the required contact fields. The "notes" command cannot POST a new detail (Apple requires contactFirstName, contactLastName, contactPhone, and contactEmail when creating one).');
     }
     return { versionId, applied: false, detailId: detail?.id ?? null };
   }
@@ -138,15 +138,7 @@ export async function setNotesOnly({ ascApi, appId, reviewNotes, apply }) {
     detailId = detail.id;
     console.log(`APPLIED: PATCH notes on review detail ${detailId}`);
   } else {
-    const created = await ascApi('POST', '/v1/appStoreReviewDetails', {
-      data: {
-        type: 'appStoreReviewDetails',
-        attributes: attrs,
-        relationships: { appStoreVersion: { data: { type: 'appStoreVersions', id: versionId } } },
-      },
-    });
-    detailId = created.data?.id;
-    console.log(`APPLIED: POST review detail with notes ${detailId}`);
+    throw new Error('No App Review Detail exists for this version. Run the "set" command first to create it with the required contact fields (contactFirstName, contactLastName, contactPhone, contactEmail), then use "notes" to update only the notes.');
   }
 
   const readBack = await ascApi('GET', `/v1/appStoreVersions/${versionId}/appStoreReviewDetail`);

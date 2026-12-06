@@ -120,14 +120,15 @@ test('setNotesOnly: PATCHes only notes when detail exists', async () => {
   assert.equal(attrs?.contactPhone, undefined, 'must not write contactPhone');
 });
 
-test('setNotesOnly: POSTs with notes when no detail exists', async () => {
-  const { calls, api } = fakeApi(false);
-  await setNotesOnly({ ascApi: api, appId: '6836653723', reviewNotes: 'Apple notes text', apply: true });
-  const post = calls.find((c) => c.method === 'POST');
-  assert.ok(post, 'must POST when detail does not exist');
-  const attrs = (post.body as any)?.data?.attributes;
-  assert.equal(attrs?.notes, 'Apple notes text');
-  assert.equal(attrs?.contactFirstName, undefined, 'must not write contactFirstName');
+test('setNotesOnly: throws when no detail exists (Apple requires contact fields to create one)', async () => {
+  const { api } = fakeApi(false);
+  await assert.rejects(
+    () => setNotesOnly({ ascApi: api, appId: '6836653723', reviewNotes: 'Apple notes text', apply: true }),
+    (err: Error) => {
+      assert.ok(err.message.includes('set'), 'error must mention the "set" command');
+      return true;
+    },
+  );
 });
 
 test('setNotesOnly: dry run makes no PATCH or POST', async () => {
