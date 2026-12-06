@@ -32,3 +32,27 @@ test('unlock-loop fix: handleStartPlaying guards against still-locked question (
     'handleStartPlaying must check isQuestionLocked before routing to game to break the loop',
   );
 });
+
+// Verifies post-purchase: cat_career-climber_1 entitlement opens tranche 1 → game gate = play (no loop).
+test('purchase: cat_career-climber_1 → openTranches Set{1} → questionGate play (no loop)', () => {
+  const CC = cat('career-climber');
+  const access = openTranchesFor({ ...baseState, entitlements: new Set(['cat_career-climber_1']) }, CC);
+  assert.ok(access instanceof Set, 'openTranches returns a Set');
+  assert.ok((access as Set<number>).has(1), 'tranche 1 is open after purchase');
+  assert.equal(isQuestionLocked(CC, TRANCHE_START, access), false, 'question at tranche start is now unlocked');
+  assert.equal(
+    questionGate({ locked: false, arrivedViaShare: false, entitlementsLoaded: true }),
+    'play',
+    'game gate = play → no redirect to paywall',
+  );
+});
+
+// High Life sellable=false: paywallEntry must redirect to category, not show paywall with disabled button.
+test('high-life sellable=false: paywallEntry sends to category (MORE AVAILABLE SOON fix)', () => {
+  const src = sourceCode('app/unlock/[id].tsx');
+  assert.match(
+    src,
+    /paywallEntry\(\s*\{[^}]*sellable\b/,
+    'paywallEntry call must pass sellable so non-sellable tranches redirect away from the paywall',
+  );
+});

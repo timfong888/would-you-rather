@@ -81,6 +81,26 @@ test('paywallEntry: decides only after load and nav; entitled visitors go to the
   assert.equal(e(true, true, false), 'track-view');
 });
 
+test('paywallEntry: sellable=false redirects to category (High Life MORE AVAILABLE SOON fix)', () => {
+  // Before fix: paywallEntry ignored sellable, so non-sellable tranche showed paywall with disabled button.
+  // After fix: sellable=false → to-category when loaded, so the user bypasses the broken paywall.
+  assert.equal(
+    paywallEntry({ entitlementsLoaded: true, navReady: true, unlocked: false, sellable: false }),
+    'to-category',
+    'non-sellable tranche must redirect to category, not show a confusing disabled button',
+  );
+  // Still waits for entitlements before deciding.
+  assert.equal(
+    paywallEntry({ entitlementsLoaded: false, navReady: true, unlocked: false, sellable: false }),
+    'wait',
+  );
+  // sellable=true (normal sellable case) is unaffected.
+  assert.equal(
+    paywallEntry({ entitlementsLoaded: true, navReady: true, unlocked: false, sellable: true }),
+    'track-view',
+  );
+});
+
 // ---- Tranche rule (#238): iOS path and web path both fail on D22 ----
 
 test('iOS path (#238): premium_all opens tranche 1 only — fails on D22 which opens everything', () => {

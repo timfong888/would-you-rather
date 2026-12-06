@@ -201,7 +201,7 @@ export default function UnlockScreen() {
   const navReady = !!useRootNavigationState()?.key;
   useEffect(() => {
     if (entryCheckedRef.current) return;
-    const entry = paywallEntry({ entitlementsLoaded, navReady, unlocked: nothingToSell });
+    const entry = paywallEntry({ entitlementsLoaded, navReady, unlocked: nothingToSell, sellable });
     if (entry === 'wait') return;
     entryCheckedRef.current = true;
     if (entry === 'to-category') {

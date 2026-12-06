@@ -110,9 +110,10 @@ export function questionGate(input: { locked: boolean; arrivedViaShare: boolean;
  */
 export type PaywallEntry = 'wait' | 'to-category' | 'track-view';
 
-export function paywallEntry(input: { entitlementsLoaded: boolean; navReady: boolean; unlocked: boolean }): PaywallEntry {
+export function paywallEntry(input: { entitlementsLoaded: boolean; navReady: boolean; unlocked: boolean; sellable?: boolean }): PaywallEntry {
   if (!input.entitlementsLoaded || !input.navReady) return 'wait';
-  return input.unlocked ? 'to-category' : 'track-view';
+  if (input.unlocked || input.sellable === false) return 'to-category';
+  return 'track-view';
 }
 
 /** True when the tranche the paywall offered at entry is now open (a late entitlement landed). */
