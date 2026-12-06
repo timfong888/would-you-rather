@@ -51,7 +51,11 @@ jobs:
       needs.check.outputs.build == 'true' &&
       needs.check.outputs.skip_cap != 'true' &&
       github.repository == 'timfong888/would-you-rather' &&
-      github.ref == 'refs/heads/main'
+      github.ref == 'refs/heads/main' &&
+      (github.event_name == 'schedule' ||
+       (github.event_name == 'workflow_dispatch' &&
+        github.actor == 'timfong888' &&
+        github.triggering_actor == 'timfong888'))
     runs-on: ubuntu-latest
     # Key-holding job: runs only from main (GitHub environment branch rule, #246).
     environment: apple-ops
@@ -187,7 +191,7 @@ jobs:
           HEAD_SHA: ${{ steps.head.outputs.sha }}
         run: |
           CHANGED=$(gh api "repos/${NEVILLE_REPO}/compare/${LAST_SHA}...${HEAD_SHA}" \
-            --jq '[.files[].filename] | .[]' 2>/dev/null || echo "")
+            --jq '[.files[].filename] | .[]')
           echo "$CHANGED"
           {
             echo "files<<EOF"
@@ -212,9 +216,21 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           TODAY=$(date -u +%Y-%m-%dT00:00:00Z)
-          COUNT=$(gh api "/repos/${{ github.repository }}/actions/workflows/neville-scheduled.yml/runs" \
-            --field per_page=100 --field status=success \
-            --jq "[.workflow_runs[] | select(.created_at >= \"$TODAY\")] | length" 2>/dev/null || echo "0")
+          # Collect today's scheduled run IDs (GET, not POST)
+          RUN_IDS=$(gh api "/repos/${{ github.repository }}/actions/workflows/neville-scheduled.yml/runs" \
+            --method GET \
+            --field per_page=50 \
+            --field event=schedule \
+            --jq "[.workflow_runs[] | select(.created_at >= \"$TODAY\") | .id] | .[]" 2>/dev/null || echo "")
+          # Count runs where the neville-ios job actually succeeded (not just skipped check runs)
+          COUNT=0
+          for RUN_ID in $RUN_IDS; do
+            [ -z "$RUN_ID" ] && continue
+            BUILT=$(gh api "/repos/${{ github.repository }}/actions/runs/${RUN_ID}/jobs" \
+              --method GET \
+              --jq '[.jobs[] | select(.name == "neville-ios" and .conclusion == "success")] | length' 2>/dev/null || echo 0)
+            COUNT=$((COUNT + BUILT))
+          done
           echo "today_builds=${COUNT}" >> "$GITHUB_OUTPUT"
           if [ "${COUNT}" -ge 6 ]; then
             echo "skip=true" >> "$GITHUB_OUTPUT"
@@ -241,3 +257,18 @@ jobs:
               echo "${{ steps.impact.outputs.reason }}"
             fi
           } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Seed last-built sha on skip (prevents silent stalls when native changes precede a no-op run)
+        if: >-
+          github.event_name == 'schedule' &&
+          (steps.moved.outputs.moved != 'true' || steps.impact.outputs.build == 'false')
+        run: echo "${{ steps.head.outputs.sha }}" > /tmp/neville-last-built-sha
+
+      - name: Store sha in cache on skip
+        if: >-
+          github.event_name == 'schedule' &&
+          (steps.moved.outputs.moved != 'true' || steps.impact.outputs.build == 'false')
+        uses: actions/cache/save@d4323d4df104b026a6aa633fdb11d772146be0bf # v4.2.2
+        with:
+          path: /tmp/neville-last-built-sha
+          key: neville-last-built-${{ github.run_id }}
