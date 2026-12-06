@@ -2,9 +2,11 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { generateKeyPairSync } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 // @ts-ignore ESM import
-import { readReviewDetail, setReviewDetail } from '../../scripts/asc-review-info.mjs';
+import { readReviewDetail, setReviewDetail, setNotesOnly } from '../../scripts/asc-review-info.mjs';
 
 const { privateKey } = generateKeyPairSync('ec', { namedCurve: 'P-256' });
 const pem = privateKey.export({ type: 'pkcs8', format: 'pem' }).toString();
@@ -103,6 +105,47 @@ test('setReviewDetail: idempotent — calling twice gives same PATCH body', asyn
   await setReviewDetail({ ascApi: api, appId: '123', contact: CONTACT, apply: true });
   assert.equal(bodies.length, 2);
   assert.deepEqual((bodies[0] as any)?.data?.attributes, (bodies[1] as any)?.data?.attributes);
+});
+
+// --- setNotesOnly ---
+
+test('setNotesOnly: PATCHes only notes when detail exists', async () => {
+  const { calls, api } = fakeApi(true);
+  await setNotesOnly({ ascApi: api, appId: '6836653723', reviewNotes: 'Apple notes text', apply: true });
+  const patch = calls.find((c) => c.method === 'PATCH');
+  assert.ok(patch, 'must make a PATCH call');
+  const attrs = (patch.body as any)?.data?.attributes;
+  assert.equal(attrs?.notes, 'Apple notes text');
+  assert.equal(attrs?.contactFirstName, undefined, 'must not write contactFirstName');
+  assert.equal(attrs?.contactPhone, undefined, 'must not write contactPhone');
+});
+
+test('setNotesOnly: POSTs with notes when no detail exists', async () => {
+  const { calls, api } = fakeApi(false);
+  await setNotesOnly({ ascApi: api, appId: '6836653723', reviewNotes: 'Apple notes text', apply: true });
+  const post = calls.find((c) => c.method === 'POST');
+  assert.ok(post, 'must POST when detail does not exist');
+  const attrs = (post.body as any)?.data?.attributes;
+  assert.equal(attrs?.notes, 'Apple notes text');
+  assert.equal(attrs?.contactFirstName, undefined, 'must not write contactFirstName');
+});
+
+test('setNotesOnly: dry run makes no PATCH or POST', async () => {
+  const { calls, api } = fakeApi(true);
+  const result = await setNotesOnly({ ascApi: api, appId: '6836653723', reviewNotes: 'Apple notes text', apply: false });
+  const writes = calls.filter((c) => c.method === 'PATCH' || c.method === 'POST');
+  assert.equal(writes.length, 0, 'dry run must not write');
+  assert.equal(result.applied, false);
+});
+
+test('CLI: notes --apply exits non-zero when approved is not true', () => {
+  const fixture = join(tmpdir(), 'asc-test-no-approval.json');
+  writeFileSync(fixture, JSON.stringify({
+    reviewContact: { approved: false, reviewNotes: 'test notes', contactFirstName: 'T', contactLastName: 'F', contactPhone: '', contactEmail: '' },
+  }));
+  const r = runCli(['notes', '--app', '6836653723', '--file', fixture, '--apply']);
+  assert.notEqual(r.status, 0);
+  assert.ok(r.stderr.includes('approved') || r.stdout.includes('approved'), 'must mention approved in output');
 });
 
 // --- CLI validation ---
