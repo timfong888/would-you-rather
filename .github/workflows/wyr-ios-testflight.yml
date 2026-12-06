@@ -24,6 +24,8 @@ name: WYR iOS (build and TestFlight)
 # - on success the only Apple data printed is build number and state;
 # - daily cap: the gate job counts today's successful runs via the GH API (no secrets) and sets
 #   skip=true when >= 6; the build job is skipped and the reason is written to the job summary.
+# - the self-contained check (wyr-check.mjs) is a blocklist, not a proof; it covers known bypass
+#   patterns but cannot observe runtime behaviour.
 on:
   push:
     branches: [main]
@@ -238,7 +240,11 @@ jobs:
           }
 
           QUEUE_WAIT=$((JOB_START - COMMIT_TS))
-          BUILD_ELAPSED=$((NOW - BUILD_START))
+          if [ -n "$BUILD_START" ]; then
+            BUILD_ELAPSED=$((NOW - BUILD_START))
+          else
+            BUILD_ELAPSED=-1   # pre-build step never ran; fmt_secs will render n/a
+          fi
           TOTAL=$((NOW - JOB_START))
 
           {

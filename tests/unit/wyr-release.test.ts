@@ -50,12 +50,20 @@ test('summary reports build number and state only', () => {
   assert.match(wyrSummaryMarkdown('23', 'PROCESSING', '1.0.0'), /build 23: PROCESSING/);
 });
 
-test('workflow: dispatch only, only by timfong888, only from main, this repo', () => {
-  assert.match(wf, /^on:\n  workflow_dispatch:/m);
-  assert.ok(!/pull_request|push:|schedule:|workflow_run/.test(wf.replace(/#.*$/gm, '')), 'no other trigger');
-  const gate = wf.split('\n').find((l) => l.trim().startsWith('if:')) || '';
-  for (const part of ["github.event_name == 'workflow_dispatch'", "github.actor == 'timfong888'", "github.triggering_actor == 'timfong888'", "github.repository == 'timfong888/would-you-rather'", "github.ref == 'refs/heads/main'"]) {
-    assert.ok(gate.includes(part), `gate missing ${part}`);
+test('workflow: push (gated to app-bundle paths) and dispatch (timfong888 only); both on main only', () => {
+  // Both triggers are present
+  assert.match(wf, /^on:\n  push:/m);
+  assert.match(wf, /workflow_dispatch:/);
+  // Push trigger is scoped to app-bundle paths — not a free-for-all build on any push
+  const triggerBlock = wf.slice(wf.indexOf('\non:'), wf.indexOf('\npermissions:'));
+  assert.match(triggerBlock, /paths:/);
+  // No unsafe additional triggers (workflow_run: as a YAML key, not workflow_runs[] in a jq expr)
+  assert.ok(!/pull_request|schedule:|workflow_run:/.test(wf.replace(/#.*$/gm, '')), 'no other trigger');
+  // Build job gate: find the wyr-ios if: block and check all actor/repo/ref guards
+  const jobStart = wf.indexOf('\n  wyr-ios:\n');
+  const jobBlock = wf.slice(jobStart, jobStart + 1500);
+  for (const part of ["github.actor == 'timfong888'", "github.triggering_actor == 'timfong888'", "github.repository == 'timfong888/would-you-rather'", "github.ref == 'refs/heads/main'"]) {
+    assert.ok(jobBlock.includes(part), `gate missing ${part}`);
   }
   assert.match(wf, /permissions:\n  contents: read/);
 });
