@@ -9,7 +9,7 @@ import {
 } from 'react-native';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { FONTS, SPACING, RADIUS, type ThemeColors } from '@/constants/theme';
-import { CATEGORIES, FREE_QUESTION_COUNT, getCategoryQuestions, getFreeQuestionCount, getLockedQuestionCount } from '@/constants/questions';
+import { CATEGORIES, FREE_QUESTION_COUNT, getCategoryQuestions } from '@/constants/questions';
 import { useAnsweredQuestions } from '@/hooks/useAnsweredQuestions';
 import { COPY } from '@/constants/copy';
 import { SEO, SITE_URL } from '@/constants/config';
@@ -19,6 +19,8 @@ import { categoriesIndexJsonLd } from '@/lib/seo';
 import { useThemedStyles } from '@/contexts/ThemeContext';
 import ModeSwitch from '@/components/ModeSwitch';
 import { categoriesForMode } from '@/lib/browse';
+import { categoryUnlockSummary } from '@/lib/categoryAccess';
+import { useUnlocked } from '@/contexts/UnlockedContext';
 
 // Grown-ups mode: adult categories only. Kids and teen categories live under With kids (/kids).
 const GROWNUP = categoriesForMode('grownups', CATEGORIES);
@@ -29,6 +31,7 @@ export default function CategoriesScreen() {
   const router = useRouter();
   const { styles } = useThemedStyles(makeStyles);
   const { answered, refresh } = useAnsweredQuestions();
+  const { openTranches } = useUnlocked();
   useFocusEffect(useCallback(() => { refresh(); }, [refresh]));
 
   // Real per-category progress (this screen previously showed mock numbers).
@@ -72,6 +75,7 @@ export default function CategoriesScreen() {
         <View style={styles.featuredRow}>
           {FEATURED.map((cat) => {
             const { total, unanswered } = progressFor(cat.id);
+            const unlock = categoryUnlockSummary(openTranches(cat), cat);
             return (
               <Pressable
                 key={cat.id}
@@ -89,9 +93,17 @@ export default function CategoriesScreen() {
                   {cat.label.toUpperCase()}
                 </Text>
                 <Text style={styles.featuredCount}>{unanswered} of {total} unanswered</Text>
+                <View style={[styles.unlockPill, unlock.kind === 'freeOnly' ? styles.freePill : styles.unlockedPill]}>
+                  <Text style={[styles.unlockPillText, unlock.kind === 'freeOnly' ? styles.freePillText : styles.unlockedPillText]}>
+                    {unlock.kind === 'freeOnly' ? 'FREE ONLY' : unlock.kind === 'fullyUnlocked' ? 'FULLY UNLOCKED' : 'UNLOCKED'}
+                  </Text>
+                </View>
                 <Text style={styles.featuredFreeHint}>
-                  {COPY.freeMoreHint(getFreeQuestionCount(cat), getLockedQuestionCount(cat))}
+                  {unlock.kind === 'freeOnly'
+                    ? `${unlock.openCount} free · ${unlock.moreComing ? 'More coming' : `${unlock.totalCount - unlock.openCount} more to unlock`}`
+                    : unlock.kind === 'fullyUnlocked' ? 'All open' : `${unlock.openCount} of ${unlock.totalCount} open${unlock.moreComing ? ' · More coming' : ''}`}
                 </Text>
+                {unlock.kind !== 'freeOnly' ? <View style={styles.featuredProgressTrack}><View style={[styles.progressFill, { width: `${(unlock.openCount / unlock.totalCount) * 100}%` }]} /></View> : null}
               </Pressable>
             );
           })}
@@ -105,6 +117,7 @@ export default function CategoriesScreen() {
         <View style={styles.allList}>
           {ALL.map((cat) => {
             const { total, unanswered } = progressFor(cat.id);
+            const unlock = categoryUnlockSummary(openTranches(cat), cat);
             return (
               <Pressable
                 key={cat.id}
@@ -121,12 +134,17 @@ export default function CategoriesScreen() {
                   <Text style={styles.rowName}>{cat.label.toUpperCase()}</Text>
                   <Text style={styles.rowCount}>{unanswered} of {total} unanswered</Text>
                   <Text style={styles.rowFreeHint}>
-                    {COPY.freeMoreHint(getFreeQuestionCount(cat), getLockedQuestionCount(cat))}
+                    {unlock.kind === 'freeOnly'
+                      ? `${unlock.openCount} free · ${unlock.moreComing ? 'More coming' : `${unlock.totalCount - unlock.openCount} more to unlock`}`
+                      : unlock.kind === 'fullyUnlocked' ? 'All open' : `${unlock.openCount} of ${unlock.totalCount} open${unlock.moreComing ? ' · More coming' : ''}`}
                   </Text>
+                  {unlock.kind !== 'freeOnly' ? <View style={styles.progressTrack}><View style={[styles.progressFill, { width: `${(unlock.openCount / unlock.totalCount) * 100}%` }]} /></View> : null}
                 </View>
                 <View style={styles.rowRight}>
-                  <View style={styles.freePill}>
-                    <Text style={styles.freePillText}>{COPY.freePill(getFreeQuestionCount(cat))}</Text>
+                  <View style={[styles.unlockPill, unlock.kind === 'freeOnly' ? styles.freePill : styles.unlockedPill]}>
+                    <Text style={[styles.unlockPillText, unlock.kind === 'freeOnly' ? styles.freePillText : styles.unlockedPillText]}>
+                      {unlock.kind === 'freeOnly' ? 'FREE ONLY' : unlock.kind === 'fullyUnlocked' ? 'FULLY UNLOCKED' : 'UNLOCKED'}
+                    </Text>
                   </View>
                   <Text style={styles.chevron}>›</Text>
                 </View>
@@ -241,6 +259,14 @@ function makeStyles(colors: ThemeColors) {
       textAlign: 'center',
       lineHeight: 14,
     },
+    featuredProgressTrack: {
+      width: '100%',
+      height: 4,
+      borderRadius: RADIUS.full,
+      backgroundColor: colors.border,
+      overflow: 'hidden',
+      marginTop: 2,
+    },
     allList: {
       gap: SPACING.sm,
     },
@@ -293,6 +319,18 @@ function makeStyles(colors: ThemeColors) {
       fontSize: 10,
       marginTop: 2,
     },
+    progressTrack: {
+      height: 4,
+      borderRadius: RADIUS.full,
+      backgroundColor: colors.border,
+      overflow: 'hidden',
+      marginTop: 4,
+    },
+    progressFill: {
+      height: '100%',
+      backgroundColor: colors.premium,
+      borderRadius: RADIUS.full,
+    },
     rowRight: {
       flexDirection: 'row',
       alignItems: 'center',
@@ -331,6 +369,24 @@ function makeStyles(colors: ThemeColors) {
       fontSize: 9,
       fontWeight: FONTS.weights.bold,
       letterSpacing: 0.5,
+    },
+    unlockPill: {
+      borderWidth: 1,
+      borderRadius: RADIUS.full,
+      paddingHorizontal: SPACING.sm,
+      paddingVertical: 2,
+    },
+    unlockPillText: {
+      fontSize: 9,
+      fontWeight: FONTS.weights.bold,
+      letterSpacing: 0.5,
+    },
+    unlockedPill: {
+      backgroundColor: colors.premiumBg,
+      borderColor: colors.premium,
+    },
+    unlockedPillText: {
+      color: colors.premium,
     },
   });
 }
