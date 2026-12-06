@@ -1,0 +1,57 @@
+name: Apple IAP delete drafts (writes to App Store Connect)
+
+# Deletes MISSING_METADATA (draft) tranche-2 products (wyr_unlock_*_2) from
+# App Store Connect. These incomplete products triggered Guideline 3.1.1 and
+# are not part of v1.0. Only MISSING_METADATA products are deleted; any
+# READY_TO_SUBMIT or APPROVED products are skipped with a warning.
+# Default is a dry run (GET only). Set apply=true and confirm string to delete.
+on:
+  workflow_dispatch:
+    inputs:
+      apply:
+        description: Write to App Store Connect (false = dry run)
+        type: boolean
+        required: true
+        default: false
+      confirm:
+        description: Type DELETE-TRANCHE-2-DRAFTS to allow apply=true
+        type: string
+        required: false
+        default: ''
+      app_id:
+        description: ASC app id (Apple ID of the app)
+        type: string
+        required: true
+        default: '6836653723'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: apple-iap-delete
+  cancel-in-progress: false
+
+jobs:
+  delete:
+    runs-on: ubuntu-latest
+    # Key-holding job: runs only from main (GitHub environment branch rule, #246).
+    environment: apple-ops
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Refuse apply without confirmation
+        if: ${{ inputs.apply && inputs.confirm != 'DELETE-TRANCHE-2-DRAFTS' }}
+        run: |
+          echo "apply=true needs confirm=DELETE-TRANCHE-2-DRAFTS."
+          exit 1
+      - name: Delete tranche-2 draft IAPs
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}
+          APP_ID: ${{ inputs.app_id }}
+          APPLY: ${{ inputs.apply && '--apply' || '' }}
+        run: node scripts/asc-iap-delete.mjs --app "$APP_ID" $APPLY
