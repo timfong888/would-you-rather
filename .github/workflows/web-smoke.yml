@@ -11,6 +11,15 @@ on:
       - 'assets/**'
       - 'constants/**'
       - 'lib/**'
+      - 'contexts/**'
+      - 'hooks/**'
+      - 'store/**'
+      - 'scripts/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'app.json'
+      - 'metro.config.js'
+      - 'babel.config.js'
       - 'tests/web-smoke/**'
       - 'playwright.config.ts'
       - '.github/workflows/web-smoke.yml'
@@ -45,26 +54,31 @@ jobs:
         run: npm ci --no-audit --no-fund
 
       - name: Build web export
-        # Use expo export directly to avoid pre-existing verify:data failure (api/_lib/data.js
-        # mirror is out of sync with constants/questions.ts — separate issue, not scope here).
-        # web-export-compat.mjs removes the hydration flag so client-side routing works correctly.
-        run: |
-          npx expo export --platform web
-          node scripts/web-export-compat.mjs
+        # Uses build:web:smoke — the full build:web pipeline minus verify:data, which has
+        # pre-existing mirror-mismatch errors unrelated to web build correctness (separate issue).
+        # All other steps (check-web-build, expo export --clear, compat shim, page generation,
+        # smart-banner injection, verify:seo) run identically to the Vercel production build.
+        run: npm run build:web:smoke
 
       - name: Install Playwright Chromium
         run: npx playwright install chromium --with-deps
 
       - name: Serve dist/ and run smoke tests
         run: |
-          npx serve dist -s -l 4173 &
+          ./node_modules/.bin/serve dist -s -l 4173 &
           SERVER_PID=$!
-          # Wait until the server responds (up to 15 s)
+          # Wait until the server responds (up to 15 s); fail explicitly if it never starts.
+          READY=0
           for i in $(seq 1 30); do
-            curl -sf http://localhost:4173 > /dev/null && break
+            curl -sf http://localhost:4173 > /dev/null && READY=1 && break
             sleep 0.5
           done
-          npx playwright test --reporter=list
+          if [ "$READY" -ne 1 ]; then
+            echo "Server did not respond after 15s — aborting"
+            kill "$SERVER_PID" 2>/dev/null || true
+            exit 1
+          fi
+          npx playwright test
           kill "$SERVER_PID" 2>/dev/null || true
 
       - name: Upload Playwright report on failure
