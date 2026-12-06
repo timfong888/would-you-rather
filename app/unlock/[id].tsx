@@ -354,7 +354,7 @@ export default function UnlockScreen() {
     // The first question the purchase opened (captured when it started; the tranche advances once it lands).
     const startIdx = purchasedStartRef.current;
     const firstLockedQ = questions[startIdx];
-    if (firstLockedQ) {
+    if (firstLockedQ && !isQuestionLocked(category, startIdx, openTranches(category))) {
       router.replace(`/game/${firstLockedQ.id}?cat=${id}&idx=${startIdx}`);
     } else {
       router.replace(`/categories/${id as string}`);
