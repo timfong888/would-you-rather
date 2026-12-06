@@ -73,7 +73,7 @@ export default function CategoryScreen() {
   // What is still locked for this player: banners, headers and the button follow it, not a yes/no unlock.
   const nextTranche = getNextTranche(category, access);
   const stillLocked = questions.filter((_, i) => isQuestionLocked(category, i, access)).length;
-  const sellable = nextTranche !== undefined && isNextTrancheBuyable(category, nextTranche, Platform.OS === 'web');
+  const sellable = nextTranche !== undefined && isNextTrancheBuyable(category, nextTranche, WEB_FREE_UI);
   const freeCount = getFreeQuestionCount(category);
   const lockedCount = getLockedQuestionCount(category);
   const badgeSummary = homeBadgeSummary(access, category);

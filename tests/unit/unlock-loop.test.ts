@@ -52,10 +52,10 @@ test('purchase: cat_career-climber_1 → openTranches Set{1} → questionGate pl
   );
 });
 
-// High Life has 2 tranches; tranche 2 is not for sale on native iOS yet.
-// isNextTrancheBuyable(k=2, isWeb=false) must return false so both the category
-// screen and the paywall agree it is not buyable — preventing a silent dead-end.
-test('high-life sellable=false: isNextTrancheBuyable(k=2, native) → false; paywallEntry → to-category', () => {
+// High Life has 2 tranches; tranche 2 is not for sale on native iOS or on web without
+// WEB_FREE_UI. All three screens (paywall, category, complete) pass WEB_FREE_UI as isWeb
+// so they agree on sellable — disagreement creates a silent dead-end loop (blocksorg P1).
+test('high-life sellable=false: isNextTrancheBuyable(k=2, native/web-no-flag) → false; paywallEntry → to-category', () => {
   const HL = cat('high-life');
   const tranches = getTranches(HL);
   const tranche2 = tranches.find((t) => t.k === 2);
@@ -68,11 +68,19 @@ test('high-life sellable=false: isNextTrancheBuyable(k=2, native) → false; pay
   assert.equal(
     isNextTrancheBuyable(HL, tranche2!, true),
     true,
-    'tranche 2 is buyable on web',
+    'tranche 2 is buyable when WEB_FREE_UI=true (web + free-unlock flag)',
   );
   // paywallEntry with sellable=false redirects to category (not a broken paywall with disabled CTA)
   assert.equal(
     paywallEntry({ entitlementsLoaded: true, navReady: true, unlocked: false, sellable: false }),
     'to-category',
+  );
+  // Web without WEB_FREE_UI (isWeb=false) also returns false — same as native.
+  // Category and complete screens must pass WEB_FREE_UI (not Platform.OS === 'web') so all
+  // three screens agree and don't create a dead-end on web real-purchase preview mode.
+  assert.equal(
+    isNextTrancheBuyable(HL, tranche2!, false),
+    false,
+    'web without WEB_FREE_UI: tranche 2 is not buyable (consistent with paywall → no dead-end)',
   );
 });

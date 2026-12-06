@@ -157,7 +157,7 @@ export default function CompleteScreen() {
   const remaining = questions.length - completedCount;
   const nextTranche = getNextTranche(category, access);
   const nextSize = nextTranche ? trancheSize(nextTranche) : 0;
-  const sellable = nextTranche !== undefined && !!category && isNextTrancheBuyable(category, nextTranche, Platform.OS === 'web');
+  const sellable = nextTranche !== undefined && !!category && isNextTrancheBuyable(category, nextTranche, WEB_FREE_UI);
 
   const nextCategory = pickNextCategory(CATEGORIES, id ?? '');
 

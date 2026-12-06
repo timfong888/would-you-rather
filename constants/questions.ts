@@ -2076,10 +2076,9 @@ export function isTrancheSellable(category: CategoryDef): boolean {
 /**
  * True when `nextTranche` can be purchased today on this platform.
  * On native iOS, tranche-2 products don't exist in App Store Connect yet
- * (only k === 1 is listed). Pass isWeb=true (Platform.OS === 'web') to
- * bypass the native-only k === 1 gate.
- * Both the paywall and the category screen must call this so their
- * "sellable" values agree — a discrepancy creates a silent dead-end loop.
+ * (only k === 1 is listed). Pass isWeb=WEB_FREE_UI (not Platform.OS === 'web')
+ * so the paywall, category and complete screens all agree on sellable —
+ * a discrepancy between screens creates a silent dead-end loop.
  */
 export function isNextTrancheBuyable(category: CategoryDef, nextTranche: Tranche, isWeb: boolean): boolean {
   if (!isTrancheSellable(category)) return false;
