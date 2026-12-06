@@ -59,7 +59,7 @@ export const KIDS_QUESTIONS: Question[] = [
   paid(231, 'tiny-choices', null, 'Sleep in a cozy tent', 'Sleep under the stars'),
   paid(232, 'tiny-choices', null, 'Eat ice cream in a cone', 'Eat ice cream in a cup'),
   paid(233, 'tiny-choices', null, 'Be a big brown bear', 'Be a tiny pink pig'),
-  paid(297, 'tiny-choices', null, 'Have a pet hamster', 'Have a pet goldfish'),
+  paid(297, 'tiny-choices', null, 'Have a pet hamster', 'Have a pet rabbit'),
   paid(298, 'tiny-choices', null, 'Blow bubbles outside', 'Fly a kite outside'),
   paid(299, 'tiny-choices', null, 'Wear a sparkly crown all day', 'Wear a cozy dinosaur hat all day'),
   paid(300, 'tiny-choices', null, 'Make a snowman', 'Make a sandcastle'),
