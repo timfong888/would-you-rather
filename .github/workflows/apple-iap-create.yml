@@ -24,6 +24,11 @@ on:
         type: string
         required: true
         default: '6836653723'
+      products_file:
+        description: Repo-relative path to the products JSON file
+        type: string
+        required: false
+        default: 'store/ios/iap-products.json'
 
 permissions:
   contents: read
@@ -54,5 +59,6 @@ jobs:
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
           ASC_PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}
           APP_ID: ${{ inputs.app_id }}
+          PRODUCTS_FILE: ${{ inputs.products_file }}
           APPLY: ${{ inputs.apply && '--apply' || '' }}
-        run: node scripts/asc-iap-create.mjs --app "$APP_ID" $APPLY
+        run: node scripts/asc-iap-create.mjs --app "$APP_ID" --products-file "$PRODUCTS_FILE" $APPLY

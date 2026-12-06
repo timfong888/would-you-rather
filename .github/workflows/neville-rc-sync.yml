@@ -1,0 +1,69 @@
+name: Neville RevenueCat sync (writes to RevenueCat)
+
+# Manual only, and only with Tim's explicit go. Idempotently creates Neville's products,
+# entitlement, offering and packages in RevenueCat by running scripts/rc-sync.mjs from
+# the timfong888/neville repo. Reads config/credits.json (product ids, types, prices).
+# Skips resources that already exist. Never submits anything to App Store Connect.
+#
+# Credentials: REVENUECAT_API_KEY and REVENUECAT_PROJECT_ID are required and must be
+# present in the apple-ops environment before this workflow will succeed.
+# REVENUECAT_APP_STORE_APP_ID and REVENUECAT_TEST_STORE_APP_ID are optional — omit to
+# skip App Store / Test Store product creation in that store type.
+# EXPO_PUBLIC_RC_IOS_KEY is optional — when set the offering is fetched back for verification.
+on:
+  workflow_dispatch:
+    inputs:
+      neville_sha:
+        description: Full 40-char commit sha on neville main (merged code only)
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: neville-rc-sync
+  cancel-in-progress: false
+
+env:
+  NEVILLE_REPO: timfong888/neville
+
+jobs:
+  rc-sync:
+    runs-on: ubuntu-latest
+    # Key-holding job: runs only from main (GitHub environment branch rule).
+    environment: apple-ops
+    timeout-minutes: 15
+    if: github.event_name == 'workflow_dispatch' && github.actor == 'timfong888' && github.triggering_actor == 'timfong888' && github.repository == 'timfong888/would-you-rather' && github.ref == 'refs/heads/main'
+    steps:
+      - name: Validate neville_sha format
+        env:
+          NEVILLE_SHA: ${{ inputs.neville_sha }}
+        run: |
+          [[ "$NEVILLE_SHA" =~ ^[0-9a-f]{40}$ ]] || { echo "neville_sha must be a full 40-char lowercase hex sha"; exit 1; }
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+
+      - name: Clone neville outside the workspace and pin to requested sha
+        env:
+          NEVILLE_SHA: ${{ inputs.neville_sha }}
+          NEVILLE_DEST: ${{ runner.temp }}/neville
+        run: |
+          git clone --no-tags "https://github.com/${NEVILLE_REPO}.git" "$NEVILLE_DEST"
+          cd "$NEVILLE_DEST"
+          git cat-file -e "${NEVILLE_SHA}^{commit}" || { echo "sha not found in neville"; exit 1; }
+          git merge-base --is-ancestor "$NEVILLE_SHA" origin/main || { echo "sha is not an ancestor of neville main; refusing"; exit 1; }
+          git checkout --detach "$NEVILLE_SHA"
+
+      - name: Sync Neville products to RevenueCat
+        env:
+          REVENUECAT_API_KEY: ${{ secrets.REVENUECAT_API_KEY }}
+          REVENUECAT_PROJECT_ID: ${{ secrets.REVENUECAT_PROJECT_ID }}
+          REVENUECAT_APP_STORE_APP_ID: ${{ secrets.REVENUECAT_APP_STORE_APP_ID }}
+          REVENUECAT_TEST_STORE_APP_ID: ${{ secrets.REVENUECAT_TEST_STORE_APP_ID }}
+          EXPO_PUBLIC_RC_IOS_KEY: ${{ secrets.EXPO_PUBLIC_RC_IOS_KEY }}
+          NEVILLE_ROOT: ${{ runner.temp }}/neville
+        run: node "$NEVILLE_ROOT/scripts/rc-sync.mjs"
+        working-directory: ${{ runner.temp }}/neville

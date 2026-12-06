@@ -30,8 +30,25 @@ test('IAP product file passes App Store Connect field limits', () => {
 });
 
 test('validation catches bad entries', () => {
-  const bad = { type: 'CONSUMABLE', products: [{ productId: 'a b', referenceName: '', displayName: 'x'.repeat(31), description: 'y'.repeat(46), priceUsd: '1.9' }] };
-  assert.equal(validateProducts(bad).length, 6);
+  // type: 'SUBSCRIPTION' is invalid at both spec and effective-product level (7 problems total).
+  const bad = { type: 'SUBSCRIPTION', products: [{ productId: 'a b', referenceName: '', displayName: 'x'.repeat(31), description: 'y'.repeat(46), priceUsd: '1.9' }] };
+  assert.equal(validateProducts(bad).length, 7);
+});
+
+test('CONSUMABLE type is valid at both spec and product level', () => {
+  const consumable = {
+    locale: 'en-US', baseTerritory: 'USA', familySharable: false, reviewNote: 'r',
+    products: [{ productId: 'pack5', type: 'CONSUMABLE', referenceName: 'Pack of 5', displayName: 'Pack of 5', description: '5 credits', priceUsd: '9.99' }],
+  };
+  assert.deepEqual(validateProducts(consumable), []);
+  const mixed = {
+    locale: 'en-US', baseTerritory: 'USA', familySharable: false, reviewNote: 'r',
+    products: [
+      { productId: 'first_recording', type: 'NON_CONSUMABLE', referenceName: 'First Recording', displayName: 'First Recording', description: 'Record your first prayer', priceUsd: '2.99' },
+      { productId: 'pack5', type: 'CONSUMABLE', referenceName: 'Pack of 5', displayName: 'Pack of 5', description: '5 prayer recording credits', priceUsd: '9.99' },
+    ],
+  };
+  assert.deepEqual(validateProducts(mixed), []);
 });
 
 test('price point lookup matches the customer price exactly', () => {

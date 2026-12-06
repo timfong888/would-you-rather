@@ -1,0 +1,25 @@
+{
+  "_comment": "Neville iOS in-app purchases. Product ids and store types from config/credits.json in timfong888/neville (PR #482). Input for scripts/asc-iap-create.mjs. ASC app 6740147041 (bundle pckg.neville).",
+  "locale": "en-US",
+  "baseTerritory": "USA",
+  "familySharable": false,
+  "reviewNote": "Purchase from the paywall. First Recording is a one-time purchase for $2.99. Pack of 5 may be purchased repeatedly for $9.99 each.",
+  "products": [
+    {
+      "productId": "first_recording",
+      "type": "NON_CONSUMABLE",
+      "referenceName": "First Recording",
+      "displayName": "First Recording",
+      "description": "Record your first prayer",
+      "priceUsd": "2.99"
+    },
+    {
+      "productId": "pack5",
+      "type": "CONSUMABLE",
+      "referenceName": "Pack of 5",
+      "displayName": "Pack of 5",
+      "description": "5 prayer recording credits",
+      "priceUsd": "9.99"
+    }
+  ]
+}
