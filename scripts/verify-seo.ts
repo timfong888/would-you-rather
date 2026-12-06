@@ -10,7 +10,7 @@
  * The registry (constants/seoPages.ts) is the single source of truth; this script
  * is what makes "add a page" a checked procedure rather than a memory test.
  */
-import { existsSync, readFileSync, createReadStream } from 'fs';
+import { existsSync, readFileSync } from 'fs';
 import { isDeepStrictEqual } from 'util';
 import { resolve } from 'path';
 import { createHash } from 'crypto';
@@ -48,7 +48,11 @@ function sha256File(rel: string): string {
     fail(`icon: ${touchIconPath} is missing`);
   }
   const logoMarkPath = 'public/logo-mark.png';
-  if (!existsSync(resolve(ROOT, logoMarkPath))) fail(`icon: ${logoMarkPath} is missing (needed by api/og.js for the share card)`);
+  if (existsSync(resolve(ROOT, logoMarkPath))) {
+    if (sha256File(logoMarkPath) === OLD_BLOB_SHA256) fail(`icon: ${logoMarkPath} contains the old blob mascot (sha256 matches the pre-#490 apple-touch-icon)`);
+  } else {
+    fail(`icon: ${logoMarkPath} is missing (needed by api/og.js for the share card)`);
+  }
 }
 
 // --- Registry ---------------------------------------------------------------
