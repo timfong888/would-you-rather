@@ -30,7 +30,12 @@ test('app id, bundle id and profile match app.json and eas.json', () => {
 });
 
 test('parseWyrEasBuild accepts build 23 / 1.0.0 and returns version, build, ipa url', () => {
-  assert.deepEqual(parseWyrEasBuild(eas()), { version: '1.0.0', build: '23', ipaUrl: 'https://expo.dev/artifacts/eas/abc_123.ipa' });
+  const result = parseWyrEasBuild(eas());
+  assert.equal(result.version, '1.0.0');
+  assert.equal(result.build, '23');
+  assert.equal(result.ipaUrl, 'https://expo.dev/artifacts/eas/abc_123.ipa');
+  // timing is extracted opportunistically; null when fields are absent from the fixture
+  assert.deepEqual(result.timing, { createdAt: null, completedAt: null, queueSeconds: null, buildSeconds: null });
   assert.equal(WYR_MIN_BUILD, 23);
 });
 

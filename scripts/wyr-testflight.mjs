@@ -19,6 +19,8 @@ import { makeRedactor } from './lib/ascAppsList.mjs';
 import { finalOutcome, preflightApp, pollBuild, tailErrors, tailLines } from './lib/nevilleRelease.mjs';
 import { WYR_APP_ID, WYR_BUNDLE_ID, WYR_PROFILE, parseWyrEasBuild, wyrSummaryMarkdown, parseBuildVersionGet, checkNextBuildNumber } from './lib/wyrRelease.mjs';
 
+const dispatchTime = new Date(); // as early as possible — approximate workflow dispatch time
+
 const env = process.env;
 const { EXPO_TOKEN, ASC_KEY_ID, ASC_ISSUER_ID, ASC_PRIVATE_KEY, APPLE_TEAM_ID } = env;
 const redact = makeRedactor([EXPO_TOKEN, ASC_KEY_ID, ASC_ISSUER_ID, ASC_PRIVATE_KEY, APPLE_TEAM_ID]);
@@ -94,6 +96,11 @@ try {
     try { next = checkNextBuildNumber(parseBuildVersionGet(v.stdout)); } catch (e) { die(`${e.message} Not starting a build.`); }
     say(`remote build number check ok: the next build will be ${next} (floor 23)`);
   }
+  // Record the sha's commit timestamp for the gap metric (read-only git log on the already-checked-out clone).
+  let commitTime = null;
+  { const gl = spawnSync('git', ['-C', wyrDir, 'log', '-1', '--format=%cI', 'HEAD'], { encoding: 'utf8' });
+    if (gl.status === 0) { const t = new Date(gl.stdout.trim()); if (!isNaN(t)) commitTime = t; } }
+
   say(`eas build: starting (profile ${profile}); output is captured, waiting for EAS`);
   const eas = spawnSync(easBin, ['build', '--platform', 'ios', '--profile', profile,
     '--non-interactive', '--wait', '--json'], { cwd: wyrDir, env: childEnv, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
@@ -102,10 +109,11 @@ try {
     const tail = tailLines(eas.stderr, redact, 60) || '| (no stderr output)';
     die(`eas build failed (exit ${eas.status}). Last lines of EAS output (secrets redacted):\n${tail}`);
   }
-  const { version, build, ipaUrl } = parseWyrEasBuild(eas.stdout);
+  const { version, build, ipaUrl, timing: easTiming } = parseWyrEasBuild(eas.stdout);
   say(`eas build finished: version ${version}, build ${build}`);
 
   // 4. Upload with the existing, unchanged uploader (its output is already secret-safe); stream through the redactor.
+  const appleUploadStart = new Date();
   const up = spawnSync('node', [join(import.meta.dirname, 'asc-upload.mjs'), '--app', WYR_APP_ID,
     '--ipa-url', ipaUrl, '--version', version, '--build', build],
   { env: { PATH: env.PATH, HOME: env.HOME, ASC_KEY_ID, ASC_ISSUER_ID, ASC_PRIVATE_KEY }, encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 });
@@ -116,10 +124,12 @@ try {
   // 5. Poll the builds endpoint (GET). Only build number and processing state are reported.
   const uploadComplete = lines.some((l) => l.trim() === 'state: COMPLETE');
   const { state } = await pollBuild(get, { appId: WYR_APP_ID, build, version, sleep: (ms) => new Promise((r) => setTimeout(r, ms)) });
+  const appleProcessingEnd = new Date();
   say(`build ${build}: ${state}`);
   const outcome = finalOutcome(state, { uploadComplete });
   const shown = outcome.kind === 'unverified' ? 'UPLOADED (Apple reported the upload COMPLETE; status check unreachable)' : state;
-  if (env.GITHUB_STEP_SUMMARY) appendFileSync(env.GITHUB_STEP_SUMMARY, wyrSummaryMarkdown(build, shown, version));
+  const timing = { dispatchTime, commitTime, easTiming, appleUploadStart, appleProcessingEnd };
+  if (env.GITHUB_STEP_SUMMARY) appendFileSync(env.GITHUB_STEP_SUMMARY, wyrSummaryMarkdown(build, shown, version, timing));
   if (outcome.kind === 'valid') say(`Would You Rather ${version} build ${build}: processed by Apple (VALID), ready in TestFlight.`);
   else if (outcome.kind === 'unverified') say(`::warning title=Apple status check failed::Would You Rather ${version} build ${build} was uploaded and Apple reported the upload COMPLETE, but the processing-state check hit a network error after 3 attempts per poll. The build was delivered; check TestFlight.`);
   else if (outcome.kind === 'still-processing') say(`::notice title=Still processing::Build ${build} is ${state} on Apple's side; this is not an error. Re-check with Apple ops "builds".`);
