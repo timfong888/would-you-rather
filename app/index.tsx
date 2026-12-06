@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useCallback } from 'react';
 import {
   View,
   Text,
@@ -7,9 +7,9 @@ import {
   Platform,
   useWindowDimensions,
 } from 'react-native';
-import { Link, useRouter } from 'expo-router';
+import { Link, useRouter, useFocusEffect } from 'expo-router';
 import { FONTS, SPACING, RADIUS, type ThemeColors } from '@/constants/theme';
-import { CATEGORIES, getCategoryQuestions, getAccessibleQuestions } from '@/constants/questions';
+import { CATEGORIES, getCategoryQuestions, getAccessibleQuestions, getFreeQuestionCount, getLockedQuestionCount } from '@/constants/questions';
 import { homeBadgeSummary } from '@/lib/categoryAccess';
 import ModeSwitch from '@/components/ModeSwitch';
 import { categoriesForMode } from '@/lib/browse';
@@ -18,7 +18,7 @@ import { SEO, SITE_URL } from '@/constants/config';
 import PageHead from '@/components/PageHead';
 import JsonLd from '@/components/JsonLd';
 import { SEO_PAGES } from '@/constants/seoPages';
-import { homeJsonLd } from '@/lib/seo';
+import { homeJsonLd, categoriesIndexJsonLd } from '@/lib/seo';
 import { randomPlayCategories } from '@/lib/nextCategory';
 import { useThemedStyles } from '@/contexts/ThemeContext';
 import { useUnlocked } from '@/contexts/UnlockedContext';
@@ -26,6 +26,7 @@ import ThemeToggle from '@/components/ThemeToggle';
 import BrandMark from '@/components/BrandMark';
 import SafeScrollView from '@/components/SafeScrollView';
 import VersionText from '@/components/VersionText';
+import { useAnsweredQuestions } from '@/hooks/useAnsweredQuestions';
 
 /** Grown-ups mode lists adult categories only; kids and teen categories live under With kids (/kids). */
 const GROWNUP_CATEGORIES = categoriesForMode('grownups', CATEGORIES);
@@ -42,6 +43,14 @@ export default function HomeScreen() {
   const { width } = useWindowDimensions();
   const { styles } = useThemedStyles((colors) => makeStyles(colors, width), [width]);
   const { openTranches } = useUnlocked();
+  const { answered, refresh } = useAnsweredQuestions();
+  useFocusEffect(useCallback(() => { refresh(); }, [refresh]));
+
+  const progressFor = (catId: (typeof CATEGORIES)[number]['id']) => {
+    const qs = getCategoryQuestions(catId);
+    const answeredCount = qs.filter((q) => answered[q.id] !== undefined).length;
+    return { total: qs.length, unanswered: qs.length - answeredCount };
+  };
 
   // Random play only ever lands on a question the user can actually play.
   // The game screen expects the category index, so look the question up in the
@@ -71,7 +80,7 @@ export default function HomeScreen() {
         canonicalUrl={SITE_URL}
         twitterCard="summary_large_image"
       />
-      <JsonLd data={homeJsonLd(SEO.defaultDescription)} />
+      <JsonLd data={homeJsonLd(SEO.defaultDescription, GROWNUP_CATEGORIES)} />
       {/* Top bar for headerless home screen */}
       <View style={styles.topBar}>
         <BrandMark size={28} />
@@ -127,18 +136,13 @@ export default function HomeScreen() {
       </View>
 
 
-      {/* All Categories CTA */}
+      {/* All Categories */}
       <View style={styles.section}>
-        <View style={styles.sectionHeader}>
-          <Text style={styles.sectionTitle} {...h2}>ALL CATEGORIES</Text>
-          <Pressable onPress={() => router.push('/categories')}>
-            <Text style={styles.seeAll}>See all →</Text>
-          </Pressable>
-        </View>
+        <Text style={styles.sectionTitle} {...h2}>ALL CATEGORIES</Text>
 
         <View style={styles.categoryList}>
           {GROWNUP_CATEGORIES.map((cat) => {
-            const count = getCategoryQuestions(cat.id).length;
+            const { total, unanswered } = progressFor(cat.id);
             return (
               <Pressable
                 key={cat.id}
@@ -153,7 +157,10 @@ export default function HomeScreen() {
                 </View>
                 <View style={styles.categoryRowContent}>
                   <Text style={styles.categoryRowLabel}>{cat.label.toUpperCase()}</Text>
-                  <Text style={styles.categoryRowCount}>{COPY.dilemmaCount(count)}</Text>
+                  <Text style={styles.categoryRowCount}>{unanswered} of {total} unanswered</Text>
+                  <Text style={styles.categoryRowFreeHint}>
+                    {COPY.freeMoreHint(getFreeQuestionCount(cat), getLockedQuestionCount(cat))}
+                  </Text>
                 </View>
                 {(() => {
                   const badge = homeBadgeSummary(openTranches(cat), cat);
@@ -385,11 +392,6 @@ function makeStyles(colors: ThemeColors, viewportWidth: number) {
       marginBottom: SPACING.xl,
       gap: SPACING.md,
     },
-    sectionHeader: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-    },
     exploreWrap: {
       alignItems: 'center',
       marginTop: SPACING.lg,
@@ -411,11 +413,6 @@ function makeStyles(colors: ThemeColors, viewportWidth: number) {
       fontSize: FONTS.sizes.sm,
       fontWeight: FONTS.weights.extrabold,
       letterSpacing: 3,
-    },
-    seeAll: {
-      color: colors.magenta,
-      fontSize: FONTS.sizes.sm,
-      fontWeight: FONTS.weights.semibold,
     },
     featuredGrid: {
       flexDirection: 'row',
@@ -508,6 +505,11 @@ function makeStyles(colors: ThemeColors, viewportWidth: number) {
       color: colors.textMuted,
       fontSize: FONTS.sizes.xs,
       letterSpacing: 0.5,
+    },
+    categoryRowFreeHint: {
+      color: colors.magenta,
+      fontSize: 10,
+      marginTop: 2,
     },
     premiumBadge: {
       backgroundColor: colors.premiumBg,

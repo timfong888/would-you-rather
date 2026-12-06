@@ -94,11 +94,28 @@ test('leave/explore from a category goes back to the mode that lists it', () => 
   assert.equal(browseHrefFor('tiny-choices'), '/kids');
   assert.equal(browseHrefFor('real-talk'), '/kids'); // teen is listed under With kids
   assert.equal(browseHrefFor('kids-family'), '/kids'); // retired id
-  assert.equal(browseHrefFor('midnight-secrets'), '/categories');
-  assert.equal(browseHrefFor(undefined), '/categories');
+  assert.equal(browseHrefFor('midnight-secrets'), '/');
+  assert.equal(browseHrefFor(undefined), '/');
   for (const f of ['app/game/[id].tsx', 'app/complete/[id].tsx', 'app/results/[id].tsx', 'app/unlock/[id].tsx']) {
     assert.doesNotMatch(readFileSync(f, 'utf8'), /router\.push\('\/categories'\)/, f);
   }
+});
+
+test('Home screen has no "See all" link to /categories', () => {
+  const src = readFileSync('app/index.tsx', 'utf8');
+  assert.doesNotMatch(src, /See all/, 'app/index.tsx still has "See all"');
+  assert.doesNotMatch(src, /router\.(push|replace)\(['"]\/categories['"]\)/, 'app/index.tsx still navigates to /categories');
+});
+
+test('vercel.json redirects /categories permanently to / and has no rewrite for /categories', () => {
+  const vercel = JSON.parse(readFileSync('vercel.json', 'utf8'));
+  const redirects: { source: string; destination: string; permanent: boolean }[] = vercel.redirects ?? [];
+  const r = redirects.find((x: { source: string }) => x.source === '/categories');
+  assert.ok(r, 'vercel.json missing redirect for /categories');
+  assert.equal(r!.destination, '/');
+  assert.equal(r!.permanent, true);
+  const rewrites: { source: string }[] = vercel.rewrites ?? [];
+  assert.ok(!rewrites.some((x) => x.source === '/categories'), 'vercel.json has a conflicting rewrite for /categories');
 });
 
 test('the Grown-ups switch returns to home by dismissTo, not back (back can land on a kids game screen)', () => {
