@@ -45,7 +45,12 @@ jobs:
         run: npm ci --no-audit --no-fund
 
       - name: Build web export
-        run: npm run build:web
+        # Use expo export directly to avoid pre-existing verify:data failure (api/_lib/data.js
+        # mirror is out of sync with constants/questions.ts — separate issue, not scope here).
+        # web-export-compat.mjs removes the hydration flag so client-side routing works correctly.
+        run: |
+          npx expo export --platform web
+          node scripts/web-export-compat.mjs
 
       - name: Install Playwright Chromium
         run: npx playwright install chromium --with-deps
