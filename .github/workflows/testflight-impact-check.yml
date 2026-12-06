@@ -1,0 +1,82 @@
+name: TestFlight impact check
+
+# Posts one status line on every PR that targets main:
+#   "TestFlight build on merge: yes (file1, file2)" or "... no (reason)"
+#
+# This is READ-ONLY and secretless. It uses the shared classifier
+# (scripts/testflight-impact.mjs) to tell the author and reviewer whether
+# this PR will trigger a build — and an EAS credit spend — before merge.
+#
+# Note: for fork PRs, statuses: write is not available; the check is skipped.
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened]
+
+permissions:
+  contents: read
+  statuses: write
+
+jobs:
+  impact:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 20
+
+      - name: Get changed files vs base branch
+        id: changed
+        run: |
+          git fetch origin "${{ github.base_ref }}"
+          CHANGED=$(git diff --name-only "origin/${{ github.base_ref }}...HEAD" 2>/dev/null || echo "")
+
+          PKG_DEP=false
+          if echo "$CHANGED" | grep -q '^package\.json$'; then
+            if git diff "origin/${{ github.base_ref }}...HEAD" -- package.json | \
+                grep -qE '"(dependencies|devDependencies|peerDependencies|optionalDependencies)"'; then
+              PKG_DEP=true
+            fi
+          fi
+
+          {
+            echo "files<<EOF"
+            echo "$CHANGED"
+            echo "EOF"
+          } >> "$GITHUB_OUTPUT"
+          echo "pkg_dep=$PKG_DEP" >> "$GITHUB_OUTPUT"
+
+      - name: Classify impact
+        id: impact
+        env:
+          CHANGED_FILES: ${{ steps.changed.outputs.files }}
+          IMPACT_PROJECT: wyr
+          IMPACT_PKG_DEP: ${{ steps.changed.outputs.pkg_dep }}
+        run: node scripts/testflight-impact.mjs
+
+      - name: Post commit status
+        if: github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUILD: ${{ steps.impact.outputs.build }}
+          MATCHED: ${{ steps.impact.outputs.matched }}
+          REASON: ${{ steps.impact.outputs.reason }}
+        run: |
+          if [ "$BUILD" = "true" ]; then
+            DESC="TestFlight build on merge: yes ($MATCHED)"
+          else
+            DESC="TestFlight build on merge: no ($REASON)"
+          fi
+          # GitHub status description max is 140 chars
+          DESC="${DESC:0:140}"
+          gh api "/repos/${{ github.repository }}/statuses/${{ github.event.pull_request.head.sha }}" \
+            --method POST \
+            --field state=success \
+            --field description="$DESC" \
+            --field context="testflight-impact"

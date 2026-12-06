@@ -9,6 +9,8 @@ import { join } from 'node:path';
 // @ts-ignore plain .mjs module
 import { parseWyrEasBuild, wyrSummaryMarkdown, checkWyrSelfContained, isLocalPlugin, isNonRegistrySpec, parseBuildVersionGet, checkNextBuildNumber, WYR_PREVIEW_PROFILE, WYR_APP_ID, WYR_BUNDLE_ID, WYR_PROFILE, WYR_MIN_BUILD } from '../../scripts/lib/wyrRelease.mjs';
 // @ts-ignore plain .mjs module
+import { classify } from '../../scripts/testflight-impact.mjs';
+// @ts-ignore plain .mjs module
 import { makeRedactor } from '../../scripts/lib/ascAppsList.mjs';
 // @ts-ignore plain .mjs module
 import { tailLines, tailErrors } from '../../scripts/lib/nevilleRelease.mjs';
@@ -50,12 +52,20 @@ test('summary reports build number and state only', () => {
   assert.match(wyrSummaryMarkdown('23', 'PROCESSING', '1.0.0'), /build 23: PROCESSING/);
 });
 
-test('workflow: dispatch only, only by timfong888, only from main, this repo', () => {
-  assert.match(wf, /^on:\n  workflow_dispatch:/m);
-  assert.ok(!/pull_request|push:|schedule:|workflow_run/.test(wf.replace(/#.*$/gm, '')), 'no other trigger');
-  const gate = wf.split('\n').find((l) => l.trim().startsWith('if:')) || '';
-  for (const part of ["github.event_name == 'workflow_dispatch'", "github.actor == 'timfong888'", "github.triggering_actor == 'timfong888'", "github.repository == 'timfong888/would-you-rather'", "github.ref == 'refs/heads/main'"]) {
-    assert.ok(gate.includes(part), `gate missing ${part}`);
+test('workflow: push (gated to app-bundle paths) and dispatch (timfong888 only); both on main only', () => {
+  // Both triggers are present
+  assert.match(wf, /^on:\n  push:/m);
+  assert.match(wf, /workflow_dispatch:/);
+  // Push trigger is scoped to app-bundle paths — not a free-for-all build on any push
+  const triggerBlock = wf.slice(wf.indexOf('\non:'), wf.indexOf('\npermissions:'));
+  assert.match(triggerBlock, /paths:/);
+  // No unsafe additional triggers (workflow_run: as a YAML key, not workflow_runs[] in a jq expr)
+  assert.ok(!/pull_request|schedule:|workflow_run:/.test(wf.replace(/#.*$/gm, '')), 'no other trigger');
+  // Build job gate: find the wyr-ios if: block and check all actor/repo/ref guards
+  const jobStart = wf.indexOf('\n  wyr-ios:\n');
+  const jobBlock = wf.slice(jobStart, jobStart + 1500);
+  for (const part of ["github.actor == 'timfong888'", "github.triggering_actor == 'timfong888'", "github.repository == 'timfong888/would-you-rather'", "github.ref == 'refs/heads/main'"]) {
+    assert.ok(jobBlock.includes(part), `gate missing ${part}`);
   }
   assert.match(wf, /permissions:\n  contents: read/);
 });
@@ -309,4 +319,88 @@ test('check: every Babel and Metro config spelling other than the two scanned pl
     assert.match(errs(tree((d) => writeFileSync(join(d, f), "require('node:child_process').execSync('x')"))), /not allowed/, f);
   }
   assert.deepEqual(tree().errors, []); // the plain babel.config.js and metro.config.js of the real tree still pass
+});
+
+// --- Direct classify() unit tests (Sinatra P2: nothing tested the classifier function itself) ---
+
+test('classify: app-bundle files → build: true', () => {
+  assert.equal(classify({ files: ['app/index.tsx'] }).build, true);
+  assert.equal(classify({ files: ['components/Button.tsx'] }).build, true);
+  assert.equal(classify({ files: ['assets/logo.png'] }).build, true);
+  assert.equal(classify({ files: ['app.json'] }).build, true);
+  assert.equal(classify({ files: ['package-lock.json'] }).build, true);
+  assert.equal(classify({ files: ['babel.config.js'] }).build, true);
+  assert.equal(classify({ files: ['metro.config.js'] }).build, true);
+  assert.deepEqual(classify({ files: ['app/index.tsx'] }).matched, ['app/index.tsx']);
+});
+
+test('classify: docs/tests/workflow/scripts-only → build: false', () => {
+  assert.equal(classify({ files: ['README.md'] }).build, false);
+  assert.equal(classify({ files: ['.github/workflows/unit.yml'] }).build, false);
+  assert.equal(classify({ files: ['tests/unit/foo.test.ts'] }).build, false);
+  assert.equal(classify({ files: ['scripts/testflight-impact.mjs'] }).build, false);
+  assert.equal(classify({ files: ['store/screenshots/en-US.png'] }).build, false);
+  assert.equal(classify({ files: ['docs/ARCHITECTURE.md'] }).build, false);
+});
+
+test('classify: package.json scripts-only → build: false; dep change → build: true', () => {
+  assert.equal(classify({ files: ['package.json'], packageJsonDepChange: false }).build, false);
+  assert.equal(classify({ files: ['package.json'], packageJsonDepChange: true }).build, true);
+  assert.deepEqual(classify({ files: ['package.json'], packageJsonDepChange: true }).matched, ['package.json']);
+});
+
+test('classify: empty files → build: false regardless of packageJsonDepChange', () => {
+  assert.equal(classify({ files: [] }).build, false);
+  assert.equal(classify({ files: [], packageJsonDepChange: true }).build, false);
+});
+
+test('classify: mixed excluded + app-bundle → build: true; matched contains only app-bundle files', () => {
+  const r = classify({ files: ['README.md', 'app/index.tsx', '.github/workflows/unit.yml'] });
+  assert.equal(r.build, true);
+  assert.deepEqual(r.matched, ['app/index.tsx']);
+});
+
+test('workflow: per-run jobs API call fails closed (not || echo 0); per_page=100', () => {
+  const capStep = wf.slice(wf.indexOf('Check daily build cap'), wf.indexOf('wyr-ios:\n'));
+  assert.ok(!capStep.includes('|| echo "0"'), 'per-run jobs call must not fall back to 0');
+  assert.match(capStep, /per_page.*100/, 'per_page must be 100 to avoid missing builds on busy days');
+});
+
+test('workflow: package.json dep check uses --unified=0 to avoid false pos/neg from context lines', () => {
+  const gateJob = wf.slice(wf.indexOf('\n  gate:'), wf.indexOf('\n  wyr-ios:'));
+  assert.match(gateJob, /--unified=0/, 'must use --unified=0 on package.json diff');
+  assert.ok(gateJob.includes("grep -E '^[+]'"), 'must filter to added lines only');
+});
+
+test('workflow: cap step uses --method GET (not --field which forces POST); reason output goes through env, not inline ${{ }}', () => {
+  // P1: --field forces POST; --method GET makes it a real GET request
+  assert.match(wf, /--method GET/);
+  assert.ok(!wf.includes('--field per_page'), '--field must not be used (forces POST)');
+  // P3: reason must flow through an env: var, not be interpolated directly into the shell
+  const skipStep = wf.slice(wf.indexOf('Write skip summary'), wf.indexOf('Check daily build cap'));
+  assert.match(skipStep, /REASON: \$\{\{ steps\.impact\.outputs\.reason \}\}/);
+  assert.ok(!skipStep.includes("echo \"${{ steps.impact.outputs.reason }}\""), 'reason must not be echo-interpolated');
+});
+
+test('workflow: cap step counts wyr-ios job successes (not all workflow run successes)', () => {
+  const capStep = wf.slice(wf.indexOf('Check daily build cap'), wf.indexOf('wyr-ios:\n'));
+  // Must iterate runs and check per-job conclusion — not just count workflow run conclusions
+  assert.match(capStep, /actions\/runs\/\$run_id\/jobs/);
+  assert.match(capStep, /name == "wyr-ios" and \.conclusion == "success"/);
+});
+
+test('workflow: classify uses github.event.before..sha for multi-commit pushes; fetch-depth: 0', () => {
+  const gateJob = wf.slice(wf.indexOf('\n  gate:'), wf.indexOf('\n  wyr-ios:'));
+  assert.match(gateJob, /fetch-depth: 0/);
+  assert.match(gateJob, /github\.event\.before/);
+  assert.match(gateJob, /github\.sha/);
+});
+
+test('workflow: COMMIT_TS=0 guard renders n/a for queue time (same pattern as BUILD_START)', () => {
+  assert.match(wf, /COMMIT_TS.*-le 0.*QUEUE_WAIT=-1/s);
+});
+
+test('testflight-impact-check: Post commit status is skipped on fork PRs', () => {
+  const impactCheck = readFileSync(join(root, '.github/workflows/testflight-impact-check.yml'), 'utf8');
+  assert.match(impactCheck, /github\.event\.pull_request\.head\.repo\.full_name == github\.repository/);
 });
