@@ -16,7 +16,9 @@ name: WYR iOS (build and TestFlight)
 #   secrets step — the apple-ops branch rule ensures only merged main code ever touches secrets;
 # - workflow_dispatch: actor must be timfong888; wyr_sha must be a full sha merged on main;
 # - wyr_sha is checked as an ancestor of main BEFORE any secret is used. The app is built from a
-#   fresh clone of that sha in $RUNNER_TEMP, outside the workspace;
+#   fresh clone of that sha in $RUNNER_TEMP, outside the workspace. The wyr-check.mjs blocklist
+#   refuses known ways a tree can pull in other code — it is a blocklist, not a proof: the
+#   ancestor-of-main rule is the real control;
 # - eas-cli is installed by a secretless step with `npm ci --ignore-scripts` from the committed
 #   tools/eas-cli/package-lock.json (whole tree pinned, registry URLs only);
 # - secrets reach exactly one step; the .p8 goes to a 0600 temp file and is deleted;

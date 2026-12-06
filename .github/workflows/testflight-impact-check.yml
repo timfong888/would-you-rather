@@ -61,6 +61,7 @@ jobs:
         run: node scripts/testflight-impact.mjs
 
       - name: Post commit status
+        if: github.event.pull_request.head.repo.full_name == github.repository
         env:
           GH_TOKEN: ${{ github.token }}
           BUILD: ${{ steps.impact.outputs.build }}
