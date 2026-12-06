@@ -1,0 +1,31 @@
+# Smoke flow: home -> Grown-ups -> Time Traveler -> PLAY ALL -> question renders.
+# Verifies that a free (unlocked) question screen loads and shows the "WOULD YOU RATHER" prompt.
+# No vote is cast: without network credentials the vote call fails, so only navigation and render are checked.
+# Run: maestro test .maestro/free-play-smoke.yaml
+appId: com.timfong888.wouldyourather
+name: Free question play smoke
+---
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible: "Would You Rather?"
+    timeout: 90000
+- waitForAnimationToEnd
+- takeScreenshot: 20-home-grown-ups
+# Scroll to TIME TRAVELER and open it (same category used by adult-paywall-smoke).
+- scrollUntilVisible:
+    element: ".*TIME TRAVELER.*"
+    direction: DOWN
+    timeout: 30000
+- tapOn: ".*TIME TRAVELER.*"
+- extendedWaitUntil:
+    visible: "PLAY ALL.*"
+    timeout: 20000
+- takeScreenshot: 21-category
+# PLAY ALL starts at the first (free) question in the category.
+- tapOn: "PLAY ALL.*"
+- extendedWaitUntil:
+    visible: "WOULD YOU RATHER"
+    timeout: 20000
+- assertVisible: "WOULD YOU RATHER"
+- takeScreenshot: 22-question-screen
