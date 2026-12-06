@@ -26,11 +26,48 @@ export function parseWyrEasBuild(stdout) {
     throw new Error('EAS artifact URL is not an https://expo.dev/artifacts/eas/<id>.ipa URL.');
   }
   if (Number(build) < WYR_MIN_BUILD) throw new Error(`Refusing to upload build ${build}: it must be at least ${WYR_MIN_BUILD}.`);
-  return { version, build, ipaUrl };
+  // Timing: EAS build JSON carries createdAt (queued), updatedAt (completed), and optional metrics.
+  const timing = (() => {
+    try {
+      const createdAt = b.createdAt ? new Date(b.createdAt) : null;
+      const completedAt = b.updatedAt ? new Date(b.updatedAt) : null;
+      // metrics.buildQueueTime = seconds in queue; metrics.buildDuration = seconds building
+      const queueSeconds = Number.isFinite(b.metrics?.buildQueueTime) ? b.metrics.buildQueueTime : null;
+      const buildSeconds = Number.isFinite(b.metrics?.buildDuration) ? b.metrics.buildDuration : null;
+      return { createdAt, completedAt, queueSeconds, buildSeconds };
+    } catch { return null; }
+  })();
+  return { version, build, ipaUrl, timing };
 }
 
-export function wyrSummaryMarkdown(build, state, version) {
-  return `### Would You Rather iOS build\n\nVersion ${version}, build ${build}: ${state === 'VALID' ? 'processed by Apple, ready in TestFlight' : state}\n\n| Build number | TestFlight processing state |\n| --- | --- |\n| ${build} | ${state} |\n`;
+function fmtDur(ms) {
+  if (!Number.isFinite(ms) || ms < 0) return '—';
+  const s = Math.round(ms / 1000);
+  return s < 60 ? `${s}s` : `${Math.floor(s / 60)}m ${s % 60}s`;
+}
+
+function fmtTs(d) { return d instanceof Date && !isNaN(d) ? d.toISOString().replace('T', ' ').slice(0, 19) + ' UTC' : '—'; }
+
+export function wyrSummaryMarkdown(build, state, version, timing) {
+  const stateText = state === 'VALID' ? 'processed by Apple, ready in TestFlight' : state;
+  let md = `### Would You Rather iOS build\n\nVersion ${version}, build ${build}: ${stateText}\n\n| Build number | TestFlight processing state |\n| --- | --- |\n| ${build} | ${state} |\n`;
+  if (!timing) return md;
+  const { dispatchTime, commitTime, easTiming, appleUploadStart, appleProcessingEnd } = timing;
+  const commitGap = commitTime instanceof Date && dispatchTime instanceof Date ? dispatchTime - commitTime : null;
+  const queueMs = easTiming?.queueSeconds != null ? easTiming.queueSeconds * 1000
+    : (easTiming?.createdAt instanceof Date && dispatchTime instanceof Date ? null : null);
+  const buildMs = easTiming?.buildSeconds != null ? easTiming.buildSeconds * 1000 : null;
+  const appleMs = appleUploadStart instanceof Date && appleProcessingEnd instanceof Date ? appleProcessingEnd - appleUploadStart : null;
+  const totalMs = dispatchTime instanceof Date && appleProcessingEnd instanceof Date ? appleProcessingEnd - dispatchTime : null;
+  md += `\n### iOS deployment timing\n\n`;
+  md += `| Phase | Duration |\n| --- | --- |\n`;
+  md += `| Commit → dispatch | ${fmtDur(commitGap)} |\n`;
+  md += `| EAS queue wait | ${easTiming?.queueSeconds != null ? fmtDur(queueMs) : '—'} |\n`;
+  md += `| EAS build | ${buildMs != null ? fmtDur(buildMs) : '—'} |\n`;
+  md += `| Apple processing | ${fmtDur(appleMs)} |\n`;
+  md += `| **Total (dispatch → ready)** | **${fmtDur(totalMs)}** |\n`;
+  md += `\nDispatched: ${fmtTs(dispatchTime)} · EAS queued: ${fmtTs(easTiming?.createdAt)} · EAS finished: ${fmtTs(easTiming?.completedAt)} · Apple ready: ${fmtTs(appleProcessingEnd)}\n`;
+  return md;
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
