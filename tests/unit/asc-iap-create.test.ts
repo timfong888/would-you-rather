@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { buildCatalog } from '../../lib/catalog';
 // @ts-ignore: plain .mjs script
-import { validateProducts, findPricePoint, checkAppId } from '../../scripts/asc-iap-create.mjs';
+import { validateProducts, findPricePoint, checkAppId, checkConfirmToken } from '../../scripts/asc-iap-create.mjs';
 
 const spec = JSON.parse(readFileSync('store/ios/iap-products.json', 'utf8'));
 
@@ -41,14 +41,12 @@ test('CONSUMABLE type is valid at both spec and product level', () => {
     products: [{ productId: 'pack5', type: 'CONSUMABLE', referenceName: 'Pack of 5', displayName: 'Pack of 5', description: '5 credits', priceUsd: '9.99' }],
   };
   assert.deepEqual(validateProducts(consumable), []);
-  const mixed = {
-    locale: 'en-US', baseTerritory: 'USA', familySharable: false, reviewNote: 'r',
-    products: [
-      { productId: 'first_recording', type: 'NON_CONSUMABLE', referenceName: 'First Recording', displayName: 'First Recording', description: 'Record your first prayer', priceUsd: '2.99' },
-      { productId: 'pack5', type: 'CONSUMABLE', referenceName: 'Pack of 5', displayName: 'Pack of 5', description: '5 prayer recording credits', priceUsd: '9.99' },
-    ],
-  };
-  assert.deepEqual(validateProducts(mixed), []);
+});
+
+test('Neville products file passes App Store Connect field limits', () => {
+  const nevSpec = JSON.parse(readFileSync('store/ios/neville-iap-products.json', 'utf8'));
+  assert.deepEqual(validateProducts(nevSpec), [], 'neville-iap-products.json must have no validation errors');
+  assert.equal(nevSpec.products.length, 2, 'Neville catalog should have exactly 2 products');
 });
 
 test('price point lookup matches the customer price exactly', () => {
@@ -65,6 +63,26 @@ test('the workflow defaults to a dry run and passes CONFIRM to the script', () =
   assert.match(wf, /default: false/);
   // Confirmation is validated by the script against spec.confirmToken; CONFIRM must be wired.
   assert.match(wf, /CONFIRM:.*inputs\.confirm/);
+});
+
+test('checkConfirmToken: correct token allows, wrong token blocks, empty blocks, absent confirmToken blocks', () => {
+  const spec = { confirmToken: 'CREATE-2-IAPS' };
+  assert.equal(checkConfirmToken(spec, 'CREATE-2-IAPS'), null, 'correct token should return null');
+  assert.match(
+    checkConfirmToken(spec, 'WRONG') ?? '',
+    /apply=true needs CONFIRM=CREATE-2-IAPS/,
+    'wrong token should return error'
+  );
+  assert.match(
+    checkConfirmToken(spec, '') ?? '',
+    /apply=true needs CONFIRM=CREATE-2-IAPS/,
+    'empty given should return error'
+  );
+  assert.match(
+    checkConfirmToken({}, 'CREATE-2-IAPS') ?? '',
+    /no confirmToken/,
+    'absent confirmToken should return error'
+  );
 });
 
 test('checkAppId: mismatch blocks wrong app, match allows, absent rejects', () => {

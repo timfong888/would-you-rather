@@ -15,6 +15,7 @@
 // Never submits anything for review; the review screenshot stays manual.
 import { createPrivateKey, sign } from 'node:crypto';
 import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 
 export const PRODUCTS_FILE = new URL('../store/ios/iap-products.json', import.meta.url);
 
@@ -41,6 +42,13 @@ export function validateProducts(spec) {
     if (!/^\d+\.\d{2}$/.test(p.priceUsd ?? '')) problems.push(`${p.productId}: priceUsd like "1.99"`);
   }
   return problems;
+}
+
+/** Returns an error string if the confirm token is missing or wrong; otherwise null. */
+export function checkConfirmToken(spec, given) {
+  if (!spec.confirmToken) return 'products file has no confirmToken; cannot apply';
+  if (given !== spec.confirmToken) return `apply=true needs CONFIRM=${spec.confirmToken}.`;
+  return null;
 }
 
 /** Returns an error string if spec.appId is missing or does not match appId; otherwise null. */
@@ -168,9 +176,17 @@ async function main() {
   const appId = args[args.indexOf('--app') + 1];
   const apply = args.includes('--apply');
   const productsFileIdx = args.indexOf('--products-file');
-  const productsFilePath = productsFileIdx >= 0 ? args[productsFileIdx + 1] : PRODUCTS_FILE;
+  let productsFilePath = productsFileIdx >= 0 ? args[productsFileIdx + 1] : PRODUCTS_FILE;
   if (!/^\d{1,20}$/.test(appId ?? '')) { console.error('--app <numeric ASC app id> is required.'); process.exit(2); }
-  if (productsFileIdx >= 0 && !productsFilePath) { console.error('--products-file <path> requires a value.'); process.exit(2); }
+  if (productsFileIdx >= 0) {
+    if (!productsFilePath) { console.error('--products-file <path> requires a value.'); process.exit(2); }
+    const allowedDir = resolve(process.cwd(), 'store/ios');
+    const resolved = resolve(process.cwd(), productsFilePath);
+    if (!resolved.startsWith(allowedDir + '/')) {
+      console.error(`--products-file must be under store/ios/ (got ${productsFilePath})`);
+      process.exit(2);
+    }
+  }
   for (const k of ['ASC_KEY_ID', 'ASC_ISSUER_ID', 'ASC_PRIVATE_KEY']) {
     if (!process.env[k]) { console.error(`Missing ${k} (GitHub Actions secret).`); process.exit(2); }
   }
@@ -183,10 +199,8 @@ async function main() {
   if (appIdError) { console.error(appIdError); process.exit(2); }
 
   if (apply) {
-    const expected = spec.confirmToken;
-    const given = process.env.CONFIRM ?? '';
-    if (!expected) { console.error('products file has no confirmToken; cannot apply'); process.exit(2); }
-    if (given !== expected) { console.error(`apply=true needs CONFIRM=${expected}.`); process.exit(2); }
+    const confirmError = checkConfirmToken(spec, process.env.CONFIRM ?? '');
+    if (confirmError) { console.error(confirmError); process.exit(2); }
   }
 
   const existing = await getAll(`/v1/apps/${appId}/inAppPurchasesV2?limit=200&fields[inAppPurchases]=productId,state`);
