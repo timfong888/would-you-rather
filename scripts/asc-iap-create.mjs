@@ -43,9 +43,12 @@ export function validateProducts(spec) {
   return problems;
 }
 
-/** Returns an error string if spec.appId is set and does not match appId; otherwise null. */
+/** Returns an error string if spec.appId is missing or does not match appId; otherwise null. */
 export function checkAppId(spec, appId) {
-  if (spec.appId && spec.appId !== appId) {
+  if (!spec.appId) {
+    return `products file has no appId; every catalog must declare the app it targets`;
+  }
+  if (spec.appId !== appId) {
     return `products file is for app ${spec.appId}, not ${appId}`;
   }
   return null;

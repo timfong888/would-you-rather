@@ -1,5 +1,6 @@
 {
   "_comment": "Tranche rule (Tim, 2026-12-03, #238): 0-5 free / 6-20 tranche 1 ($1.99) / 21-35 tranche 2 ($1.99). premium_all opens tranche 1 of every category, adult and kids alike. 16 tranche-1 products EXIST in App Store Connect (READY_TO_SUBMIT). 16 tranche-2 products (wyr_unlock_<slug>_2) are NEW; create them with the apple-iap-create workflow. Input for scripts/asc-iap-create.mjs. Must match lib/catalog.ts buildCatalog() (unit-tested). Prices approved by Tim 2026-11-18.",
+  "appId": "6836653723",
   "confirmToken": "CREATE-16-IAPS",
   "type": "NON_CONSUMABLE",
   "locale": "en-US",

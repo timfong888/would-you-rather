@@ -67,7 +67,7 @@ test('the workflow defaults to a dry run and passes CONFIRM to the script', () =
   assert.match(wf, /CONFIRM:.*inputs\.confirm/);
 });
 
-test('checkAppId: mismatch blocks wrong app, match and absent allow', () => {
+test('checkAppId: mismatch blocks wrong app, match allows, absent rejects', () => {
   const nevSpec = JSON.parse(readFileSync('store/ios/neville-iap-products.json', 'utf8'));
   // Mismatch: Neville products file used with WYR app id
   assert.match(
@@ -75,11 +75,21 @@ test('checkAppId: mismatch blocks wrong app, match and absent allow', () => {
     /products file is for app 6740147041, not 6836653723/,
     'mismatch should return an error string'
   );
-  // Match: correct app id
+  // Match: correct app id for Neville
   assert.equal(checkAppId(nevSpec, '6740147041'), null, 'correct app id should return null');
-  // Absent: WYR products file has no appId — no restriction
+  // Match: correct app id for WYR (appId now required in both catalogs)
   const wyrSpec = JSON.parse(readFileSync('store/ios/iap-products.json', 'utf8'));
-  // WYR file has no appId field (or it doesn't restrict):
-  const wyrResult = checkAppId({ ...wyrSpec, appId: undefined }, '6836653723');
-  assert.equal(wyrResult, null, 'absent appId should return null');
+  assert.equal(checkAppId(wyrSpec, '6836653723'), null, 'WYR catalog with correct app id should return null');
+  // Mismatch: WYR catalog used with Neville app id
+  assert.match(
+    checkAppId(wyrSpec, '6740147041') ?? '',
+    /products file is for app 6836653723, not 6740147041/,
+    'WYR catalog with Neville app id should return an error string'
+  );
+  // Absent appId in catalog is now an error
+  assert.match(
+    checkAppId({ ...wyrSpec, appId: undefined }, '6836653723') ?? '',
+    /no appId/,
+    'absent appId should return an error string'
+  );
 });
