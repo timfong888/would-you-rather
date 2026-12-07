@@ -99,7 +99,7 @@ export function createPurchases(sdk: SdkLike, apiKey: string | undefined): Purch
       const offerings = await sdk.getOfferings();
       const offering = offerings.all[OFFERING_ID] ?? offerings.current;
       const pkg = offering?.availablePackages.find((p) => p.product.identifier === productId);
-      if (!pkg) throw new Error('This unlock is not available right now. Please try again later.');
+      if (!pkg) throw Object.assign(new Error('This unlock is not available right now. Please try again later.'), { code: '5' });
       try {
         const { customerInfo } = await sdk.purchasePackage(pkg);
         return { status: 'success', entitlements: active(customerInfo) };
