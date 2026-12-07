@@ -1,5 +1,7 @@
 {
   "_comment": "Neville iOS in-app purchases. Product ids and store types from config/credits.json in timfong888/neville (PR #482). Input for scripts/asc-iap-create.mjs. ASC app 6740147041 (bundle pckg.neville).",
+  "appId": "6740147041",
+  "confirmToken": "CREATE-2-IAPS",
   "locale": "en-US",
   "baseTerritory": "USA",
   "familySharable": false,

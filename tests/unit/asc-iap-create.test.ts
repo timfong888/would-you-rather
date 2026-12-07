@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { buildCatalog } from '../../lib/catalog';
 // @ts-ignore: plain .mjs script
-import { validateProducts, findPricePoint } from '../../scripts/asc-iap-create.mjs';
+import { validateProducts, findPricePoint, checkAppId } from '../../scripts/asc-iap-create.mjs';
 
 const spec = JSON.parse(readFileSync('store/ios/iap-products.json', 'utf8'));
 
@@ -58,10 +58,28 @@ test('price point lookup matches the customer price exactly', () => {
   assert.equal(findPricePoint(pts, '2.49'), null);
 });
 
-test('the workflow defaults to a dry run and needs a typed confirmation to write', () => {
+test('the workflow defaults to a dry run and passes CONFIRM to the script', () => {
   const wf = readFileSync('.github/workflows/apple-iap-create.yml', 'utf8');
   assert.match(wf, /workflow_dispatch:/);
   assert.doesNotMatch(wf, /\n  (push|pull_request|schedule):/);
   assert.match(wf, /default: false/);
-  assert.match(wf, /inputs\.apply && inputs\.confirm != 'CREATE-16-IAPS'/);
+  // Confirmation is validated by the script against spec.confirmToken; CONFIRM must be wired.
+  assert.match(wf, /CONFIRM:.*inputs\.confirm/);
+});
+
+test('checkAppId: mismatch blocks wrong app, match and absent allow', () => {
+  const nevSpec = JSON.parse(readFileSync('store/ios/neville-iap-products.json', 'utf8'));
+  // Mismatch: Neville products file used with WYR app id
+  assert.match(
+    checkAppId(nevSpec, '6836653723') ?? '',
+    /products file is for app 6740147041, not 6836653723/,
+    'mismatch should return an error string'
+  );
+  // Match: correct app id
+  assert.equal(checkAppId(nevSpec, '6740147041'), null, 'correct app id should return null');
+  // Absent: WYR products file has no appId — no restriction
+  const wyrSpec = JSON.parse(readFileSync('store/ios/iap-products.json', 'utf8'));
+  // WYR file has no appId field (or it doesn't restrict):
+  const wyrResult = checkAppId({ ...wyrSpec, appId: undefined }, '6836653723');
+  assert.equal(wyrResult, null, 'absent appId should return null');
 });

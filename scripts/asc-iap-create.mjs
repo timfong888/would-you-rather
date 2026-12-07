@@ -43,6 +43,14 @@ export function validateProducts(spec) {
   return problems;
 }
 
+/** Returns an error string if spec.appId is set and does not match appId; otherwise null. */
+export function checkAppId(spec, appId) {
+  if (spec.appId && spec.appId !== appId) {
+    return `products file is for app ${spec.appId}, not ${appId}`;
+  }
+  return null;
+}
+
 /** Picks the price point whose customerPrice equals the wanted USD price. */
 export function findPricePoint(points, priceUsd) {
   return points.find((pp) => Number(pp.attributes?.customerPrice) === Number(priceUsd)) ?? null;
@@ -167,6 +175,16 @@ async function main() {
   const spec = JSON.parse(readFileSync(productsFilePath, 'utf8'));
   const problems = validateProducts(spec);
   if (problems.length) { console.error(`Product file invalid:\n- ${problems.join('\n- ')}`); process.exit(2); }
+
+  const appIdError = checkAppId(spec, appId);
+  if (appIdError) { console.error(appIdError); process.exit(2); }
+
+  if (apply) {
+    const expected = spec.confirmToken;
+    const given = process.env.CONFIRM ?? '';
+    if (!expected) { console.error('products file has no confirmToken; cannot apply'); process.exit(2); }
+    if (given !== expected) { console.error(`apply=true needs CONFIRM=${expected}.`); process.exit(2); }
+  }
 
   const existing = await getAll(`/v1/apps/${appId}/inAppPurchasesV2?limit=200&fields[inAppPurchases]=productId,state`);
   const have = new Map(existing.map((r) => [r.attributes.productId, r.attributes.state]));
