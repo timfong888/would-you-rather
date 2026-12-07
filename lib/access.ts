@@ -42,6 +42,10 @@ export function canPlayCategory(state: AccessState, id: string): boolean {
   const prefix = `cat_${id}_`;
   for (const set of grantSets(state)) {
     if (set.has(ENTITLEMENT_ALL)) return true;
+    // `cat_<id>` was the entitlement attached to the original single-category
+    // product. It promised the whole category, so keep honoring it for buyers
+    // whose product is still attached to that legacy RevenueCat entitlement.
+    if (set === state.entitlements && set.has(`cat_${id}`)) return true;
     for (const e of set) if (e.startsWith(prefix)) return true;
   }
   return false;
@@ -56,6 +60,12 @@ export function canPlayCategory(state: AccessState, id: string): boolean {
  */
 export function openTranchesFor(state: AccessState, category: CategoryDef): Access {
   if (state.ownerAccess) return true;
+
+  // Before the tranche migration, `wyr_unlock_<slug>` granted
+  // `cat_<id>` and unlocked the entire category. Some live RevenueCat
+  // products can still return that entitlement; never strand a paid buyer on
+  // the free five while the catalog migration catches up.
+  if (state.entitlements.has(`cat_${category.id}`)) return true;
 
   const sets = grantSets(state);
   const hasPremiumAll = sets.some((s) => s.has(ENTITLEMENT_ALL));
@@ -76,7 +86,8 @@ export function openTranchesFor(state: AccessState, category: CategoryDef): Acce
 /** True when the entitlements include `premium_all` or the tranche-1 entitlement for the category. */
 export function holdsAnyTranche(entitlements: Iterable<string>, categoryId: string): boolean {
   const key = entitlementForCategory(categoryId);
-  for (const e of entitlements) if (e === ENTITLEMENT_ALL || e === key) return true;
+  const legacyKey = `cat_${categoryId}`;
+  for (const e of entitlements) if (e === ENTITLEMENT_ALL || e === key || e === legacyKey) return true;
   return false;
 }
 
@@ -88,7 +99,7 @@ export function holdsAnyTranche(entitlements: Iterable<string>, categoryId: stri
 export function restoreOpensTranche(entitlements: Iterable<string>, category: CategoryDef, k = 1): boolean {
   const list = [...entitlements];
   if (k === 1 && list.includes(ENTITLEMENT_ALL)) return true;
-  return list.includes(trancheEntitlementId(category.id, k));
+  return list.includes(trancheEntitlementId(category.id, k)) || list.includes(`cat_${category.id}`);
 }
 
 /**
