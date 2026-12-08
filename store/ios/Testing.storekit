@@ -3,9 +3,11 @@
   "_defaultStorefront": "USA",
   "_storeKitErrors": [],
   "identifier": "Testing",
-  "nonConsumableProducts": [
+  "products": [
     {
       "displayName": "All Grown-up Categories",
+      "displayPrice": "$0.99",
+      "familyShareable": false,
       "internalID": "1",
       "isPremiumContent": false,
       "localizations": [
@@ -21,6 +23,8 @@
     },
     {
       "displayName": "The High Life",
+      "displayPrice": "$0.99",
+      "familyShareable": false,
       "internalID": "2",
       "isPremiumContent": false,
       "localizations": [
@@ -36,6 +40,8 @@
     },
     {
       "displayName": "Moral Compass",
+      "displayPrice": "$0.99",
+      "familyShareable": false,
       "internalID": "3",
       "isPremiumContent": false,
       "localizations": [
@@ -51,6 +57,8 @@
     },
     {
       "displayName": "Social Blunders",
+      "displayPrice": "$0.99",
+      "familyShareable": false,
       "internalID": "4",
       "isPremiumContent": false,
       "localizations": [
@@ -66,6 +74,8 @@
     },
     {
       "displayName": "Time Traveler",
+      "displayPrice": "$0.99",
+      "familyShareable": false,
       "internalID": "5",
       "isPremiumContent": false,
       "localizations": [
@@ -81,6 +91,8 @@
     },
     {
       "displayName": "Career Climber",
+      "displayPrice": "$0.99",
+      "familyShareable": false,
       "internalID": "6",
       "isPremiumContent": false,
       "localizations": [
@@ -96,6 +108,8 @@
     },
     {
       "displayName": "Tech Dystopia",
+      "displayPrice": "$0.99",
+      "familyShareable": false,
       "internalID": "7",
       "isPremiumContent": false,
       "localizations": [
@@ -111,6 +125,8 @@
     },
     {
       "displayName": "Wildest Dreams",
+      "displayPrice": "$0.99",
+      "familyShareable": false,
       "internalID": "8",
       "isPremiumContent": false,
       "localizations": [
@@ -126,6 +142,8 @@
     },
     {
       "displayName": "Tiny Choices",
+      "displayPrice": "$0.99",
+      "familyShareable": false,
       "internalID": "9",
       "isPremiumContent": false,
       "localizations": [
@@ -141,6 +159,8 @@
     },
     {
       "displayName": "Make-Believe",
+      "displayPrice": "$0.99",
+      "familyShareable": false,
       "internalID": "10",
       "isPremiumContent": false,
       "localizations": [
@@ -156,6 +176,8 @@
     },
     {
       "displayName": "Giggle Factory",
+      "displayPrice": "$0.99",
+      "familyShareable": false,
       "internalID": "11",
       "isPremiumContent": false,
       "localizations": [
@@ -171,6 +193,8 @@
     },
     {
       "displayName": "Road Trip Rally",
+      "displayPrice": "$0.99",
+      "familyShareable": false,
       "internalID": "12",
       "isPremiumContent": false,
       "localizations": [
@@ -186,6 +210,8 @@
     },
     {
       "displayName": "Dinner Table",
+      "displayPrice": "$0.99",
+      "familyShareable": false,
       "internalID": "13",
       "isPremiumContent": false,
       "localizations": [
@@ -201,6 +227,8 @@
     },
     {
       "displayName": "Heart to Heart",
+      "displayPrice": "$0.99",
+      "familyShareable": false,
       "internalID": "14",
       "isPremiumContent": false,
       "localizations": [
@@ -216,6 +244,8 @@
     },
     {
       "displayName": "Future Me",
+      "displayPrice": "$0.99",
+      "familyShareable": false,
       "internalID": "15",
       "isPremiumContent": false,
       "localizations": [
@@ -231,6 +261,8 @@
     },
     {
       "displayName": "Real Talk",
+      "displayPrice": "$0.99",
+      "familyShareable": false,
       "internalID": "16",
       "isPremiumContent": false,
       "localizations": [
@@ -246,6 +278,8 @@
     },
     {
       "displayName": "Holiday Table",
+      "displayPrice": "$0.99",
+      "familyShareable": false,
       "internalID": "17",
       "isPremiumContent": false,
       "localizations": [
@@ -260,7 +294,6 @@
       "type": "NonConsumable"
     }
   ],
-  "products": [],
   "subscriptionGroups": [],
   "version": {
     "major": 3,

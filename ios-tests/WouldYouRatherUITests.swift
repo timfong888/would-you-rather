@@ -154,6 +154,9 @@ final class WouldYouRatherUITests: XCTestCase {
     /// Skipped automatically when no RC key was embedded (the app reports
     /// isAvailable = false, and the paywall buy button is absent).
     func testSimulatedPurchaseUnlocksCategory() throws {
+        guard ProcessInfo.processInfo.environment["PURCHASE_TESTS_ENABLED"] == "1" else {
+            throw XCTSkip("Purchase tests require EXPO_PUBLIC_RC_IOS_KEY — set the secret to enable")
+        }
         guard let session = session else {
             throw XCTSkip("SKTestSession unavailable — Testing.storekit not bundled")
         }
@@ -193,6 +196,9 @@ final class WouldYouRatherUITests: XCTestCase {
 
     /// After a simulated purchase, Restore Purchases surfaces the same entitlement.
     func testRestorePurchasesRecovery() throws {
+        guard ProcessInfo.processInfo.environment["PURCHASE_TESTS_ENABLED"] == "1" else {
+            throw XCTSkip("Purchase tests require EXPO_PUBLIC_RC_IOS_KEY — set the secret to enable")
+        }
         guard let session = session else {
             throw XCTSkip("SKTestSession unavailable — Testing.storekit not bundled")
         }

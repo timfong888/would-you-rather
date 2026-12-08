@@ -25,7 +25,7 @@ name: Free question play smoke
 # PLAY ALL starts at the first (free) question in the category.
 - tapOn: "PLAY ALL.*"
 - extendedWaitUntil:
-    visible: "WOULD YOU RATHER"
+    visible: "WOULD YOU RATHER.*"
     timeout: 20000
-- assertVisible: "WOULD YOU RATHER"
+- assertVisible: "WOULD YOU RATHER.*"
 - takeScreenshot: 22-question-screen

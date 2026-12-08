@@ -8,7 +8,7 @@ Workflow: `.github/workflows/ios-simulator-smoke.yml`. Flows: `.maestro/*.yaml`.
 1. `expo prebuild --platform ios`, then `pod install`, then `scripts/add_uitest_target.rb` (adds `WouldYouRatherUITests` target using the xcodeproj gem already installed by CocoaPods).
 2. `xcodebuild -configuration Release -sdk iphonesimulator` builds the app. A Release build embeds the JS bundle, so no Metro server is needed.
 3. Boot an iPhone simulator, install the `.app`, run the three named Maestro flows.
-4. `xcodebuild test -scheme WouldYouRatherUITests` runs the XCUITest suite on the same simulator. Navigation/paywall/parental-gate tests run unconditionally; purchase-simulation tests are skipped automatically via `XCTSkip` when no RC key is embedded.
+4. `xcodebuild test -scheme "$SCHEME" -configuration Release` runs the XCUITest suite on the same simulator. Navigation/paywall/parental-gate tests run unconditionally; purchase-simulation tests skip via `XCTSkip` when `EXPO_PUBLIC_RC_IOS_KEY` is absent (the workflow passes `TEST_RUNNER_PURCHASE_TESTS_ENABLED=1` only when the secret is set).
 5. Upload screenshots, the JUnit report, the XCResult bundle, and the last simulator frame as the artifact `smoke-report` (kept 14 days).
 
 Runs on pull requests that touch app code (`app/`, `components/`, `constants/`, `contexts/`, `hooks/`, `lib/`, `store/`,

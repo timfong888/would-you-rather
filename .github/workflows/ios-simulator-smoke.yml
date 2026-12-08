@@ -174,17 +174,24 @@ jobs:
           WORKSPACE=$(ls -d ios/*.xcworkspace | head -1)
           SCHEME=$(basename "$WORKSPACE" .xcworkspace)
           mkdir -p xctest-out
-          # xcodebuild test rebuilds only what changed (the UITest target) then runs.
-          # Navigation and paywall tests always run; purchase-simulation tests auto-skip
-          # when EXPO_PUBLIC_RC_IOS_KEY is absent (XCTSkip inside the test).
+          # Purchase-simulation tests skip unless EXPO_PUBLIC_RC_IOS_KEY is set.
+          # Pass the flag via TEST_RUNNER_ prefix so it surfaces in ProcessInfo.environment.
+          PURCHASE_FLAG=""
+          if [ -n "$EXPO_PUBLIC_RC_IOS_KEY" ]; then
+            PURCHASE_FLAG="TEST_RUNNER_PURCHASE_TESTS_ENABLED=1"
+          fi
+          # -configuration Release matches the earlier build so xcodebuild reuses
+          # the cached app and only compiles the UITest bundle.
           xcodebuild test \
             -workspace "$WORKSPACE" \
-            -scheme "WouldYouRatherUITests" \
+            -scheme "$SCHEME" \
+            -configuration Release \
             -sdk iphonesimulator \
             -destination "id=$UDID" \
             -derivedDataPath build \
             ARCHS=arm64 ONLY_ACTIVE_ARCH=YES \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO \
+            $PURCHASE_FLAG \
             -resultBundlePath xctest-out/results.xcresult \
             2>&1 | tail -n 400 > xctest-out/xcodebuild.log || {
               tail -n 60 xctest-out/xcodebuild.log
