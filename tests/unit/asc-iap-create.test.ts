@@ -30,8 +30,62 @@ test('IAP product file passes App Store Connect field limits', () => {
 });
 
 test('validation catches bad entries', () => {
-  const bad = { type: 'CONSUMABLE', products: [{ productId: 'a b', referenceName: '', displayName: 'x'.repeat(31), description: 'y'.repeat(46), priceUsd: '1.9' }] };
-  assert.equal(validateProducts(bad).length, 6);
+  // 7 errors: invalid spec.type, bad productId, no-valid-resolved-type, empty referenceName, displayName>30, description>45, bad priceUsd
+  const bad = { type: 'SUBSCRIPTION', products: [{ productId: 'a b', referenceName: '', displayName: 'x'.repeat(31), description: 'y'.repeat(46), priceUsd: '1.9' }] };
+  assert.equal(validateProducts(bad).length, 7);
+});
+
+test('validateProducts accepts CONSUMABLE at spec level', () => {
+  const spec = {
+    type: 'CONSUMABLE',
+    locale: 'en-US', baseTerritory: 'USA', familySharable: false,
+    products: [{ productId: 'pack5', referenceName: 'Pack of 5', displayName: 'Pack of 5', description: 'Pack of 5 credits', priceUsd: '9.99' }],
+  };
+  assert.deepEqual(validateProducts(spec), []);
+});
+
+test('validateProducts accepts per-product inAppPurchaseType overriding spec.type', () => {
+  const spec = {
+    type: 'NON_CONSUMABLE',
+    locale: 'en-US', baseTerritory: 'USA', familySharable: false,
+    products: [
+      { productId: 'prod_a', referenceName: 'Prod A', displayName: 'Prod A', description: 'Non consumable product', priceUsd: '2.99' },
+      { productId: 'prod_b', inAppPurchaseType: 'CONSUMABLE', referenceName: 'Prod B', displayName: 'Prod B', description: 'Consumable product', priceUsd: '9.99' },
+    ],
+  };
+  assert.deepEqual(validateProducts(spec), []);
+});
+
+test('validateProducts rejects invalid per-product inAppPurchaseType', () => {
+  const spec = {
+    type: 'NON_CONSUMABLE',
+    products: [{ productId: 'prod_a', inAppPurchaseType: 'SUBSCRIPTION', referenceName: 'Prod A', displayName: 'Prod A', description: 'A product', priceUsd: '1.99' }],
+  };
+  const problems = validateProducts(spec);
+  assert.ok(problems.some((m: string) => m.includes('inAppPurchaseType')), `expected inAppPurchaseType error, got: ${problems}`);
+});
+
+test('Neville products file passes App Store Connect field limits', () => {
+  const nevilleSpec = JSON.parse(readFileSync('store/ios/neville-iap-products.json', 'utf8'));
+  assert.deepEqual(validateProducts(nevilleSpec), []);
+  assert.equal(nevilleSpec.products.length, 2);
+  const firstRec = nevilleSpec.products.find((p: any) => p.productId === 'first_recording');
+  const pack5 = nevilleSpec.products.find((p: any) => p.productId === 'pack5');
+  assert.ok(firstRec, 'first_recording product missing');
+  assert.ok(pack5, 'pack5 product missing');
+  assert.equal(firstRec.priceUsd, '2.99');
+  assert.equal(pack5.priceUsd, '9.99');
+  assert.equal(pack5.inAppPurchaseType, 'CONSUMABLE');
+  assert.equal(nevilleSpec.expectedBundleId, 'pckg.neville');
+});
+
+test('Neville workflow uses correct confirm token and defaults to dry run', () => {
+  const wf = readFileSync('.github/workflows/neville-iap-create.yml', 'utf8');
+  assert.match(wf, /workflow_dispatch:/);
+  assert.doesNotMatch(wf, /\n  (push|pull_request|schedule):/);
+  assert.match(wf, /default: false/);
+  assert.match(wf, /inputs\.apply && inputs\.confirm != 'CREATE-2-NEVILLE-IAPS'/);
+  assert.match(wf, /--products store\/ios\/neville-iap-products\.json/);
 });
 
 test('price point lookup matches the customer price exactly', () => {

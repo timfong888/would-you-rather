@@ -1,0 +1,26 @@
+{
+  "_comment": "Neville app (ID 6740147041, bundle pckg.neville) in-app purchases. Created 2026-12-09 per Tim's instruction.",
+  "expectedBundleId": "pckg.neville",
+  "type": "NON_CONSUMABLE",
+  "locale": "en-US",
+  "baseTerritory": "USA",
+  "familySharable": false,
+  "reviewNote": "Purchase from the in-app screen. Restore Purchases is available on the same screen.",
+  "products": [
+    {
+      "productId": "first_recording",
+      "referenceName": "First Recording",
+      "displayName": "First Recording",
+      "description": "Unlock your first recording",
+      "priceUsd": "2.99"
+    },
+    {
+      "productId": "pack5",
+      "inAppPurchaseType": "CONSUMABLE",
+      "referenceName": "Pack of 5 Recordings",
+      "displayName": "Pack of 5",
+      "description": "Pack of 5 recording credits",
+      "priceUsd": "9.99"
+    }
+  ]
+}

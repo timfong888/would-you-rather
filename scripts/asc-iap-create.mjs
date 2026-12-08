@@ -17,16 +17,23 @@ import { createPrivateKey, sign } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 
 export const PRODUCTS_FILE = new URL('../store/ios/iap-products.json', import.meta.url);
+const VALID_IAP_TYPES = new Set(['NON_CONSUMABLE', 'CONSUMABLE']);
 
 /** Validates the product file against App Store Connect's field limits. Returns problems. */
 export function validateProducts(spec) {
   const problems = [];
   const seen = new Set();
-  if (spec.type !== 'NON_CONSUMABLE') problems.push(`type must be NON_CONSUMABLE, got ${spec.type}`);
+  if (spec.type !== undefined && !VALID_IAP_TYPES.has(spec.type))
+    problems.push(`spec type must be NON_CONSUMABLE or CONSUMABLE, got ${spec.type}`);
   for (const p of spec.products ?? []) {
     if (!/^[A-Za-z0-9_.]{1,100}$/.test(p.productId ?? '')) problems.push(`bad productId ${p.productId}`);
     if (seen.has(p.productId)) problems.push(`duplicate productId ${p.productId}`);
     seen.add(p.productId);
+    if (p.inAppPurchaseType !== undefined && !VALID_IAP_TYPES.has(p.inAppPurchaseType))
+      problems.push(`${p.productId}: inAppPurchaseType must be NON_CONSUMABLE or CONSUMABLE`);
+    const resolvedType = p.inAppPurchaseType ?? spec.type;
+    if (!VALID_IAP_TYPES.has(resolvedType))
+      problems.push(`${p.productId}: no valid inAppPurchaseType (set on product or spec.type)`);
     if (!p.referenceName || p.referenceName.length > 64) problems.push(`${p.productId}: referenceName 1-64 chars`);
     if (!p.displayName || p.displayName.length > 30) problems.push(`${p.productId}: displayName 1-30 chars`);
     if (!p.description || p.description.length > 45) problems.push(`${p.productId}: description 1-45 chars`);
@@ -86,7 +93,7 @@ async function createOne(appId, spec, p, territories) {
       attributes: {
         name: p.referenceName,
         productId: p.productId,
-        inAppPurchaseType: spec.type,
+        inAppPurchaseType: p.inAppPurchaseType ?? spec.type,
         reviewNote: spec.reviewNote,
         familySharable: spec.familySharable,
       },
@@ -148,12 +155,25 @@ async function main() {
   const args = process.argv.slice(2);
   const appId = args[args.indexOf('--app') + 1];
   const apply = args.includes('--apply');
+  const productsFlag = args.indexOf('--products');
+  const productsPath = productsFlag !== -1 ? args[productsFlag + 1] : null;
   if (!/^\d{1,20}$/.test(appId ?? '')) { console.error('--app <numeric ASC app id> is required.'); process.exit(2); }
   for (const k of ['ASC_KEY_ID', 'ASC_ISSUER_ID', 'ASC_PRIVATE_KEY']) {
     if (!process.env[k]) { console.error(`Missing ${k} (GitHub Actions secret).`); process.exit(2); }
   }
 
-  const spec = JSON.parse(readFileSync(PRODUCTS_FILE, 'utf8'));
+  const specFile = productsPath ? new URL(`file://${process.cwd()}/${productsPath}`) : PRODUCTS_FILE;
+  const spec = JSON.parse(readFileSync(specFile, 'utf8'));
+
+  if (spec.expectedBundleId) {
+    const appData = await api('GET', `/v1/apps/${appId}?fields[apps]=bundleId,name`);
+    const actual = appData.data?.attributes?.bundleId;
+    if (actual !== spec.expectedBundleId) {
+      console.error(`App ${appId} bundle id is "${actual}", expected "${spec.expectedBundleId}". Stop: wrong app id.`);
+      process.exit(2);
+    }
+    console.log(`Confirmed: app ${appId} is ${appData.data?.attributes?.name} (${actual})`);
+  }
   const problems = validateProducts(spec);
   if (problems.length) { console.error(`Product file invalid:\n- ${problems.join('\n- ')}`); process.exit(2); }
 
