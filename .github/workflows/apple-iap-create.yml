@@ -15,7 +15,7 @@ on:
         required: true
         default: false
       confirm:
-        description: Type CREATE-16-IAPS to allow apply=true
+        description: "Type the confirmToken from the products file to allow apply=true (e.g. CREATE-16-IAPS for WYR, CREATE-2-IAPS for Neville)"
         type: string
         required: false
         default: ''
@@ -24,6 +24,11 @@ on:
         type: string
         required: true
         default: '6836653723'
+      products_file:
+        description: Repo-relative path to the products JSON file
+        type: string
+        required: false
+        default: 'store/ios/iap-products.json'
 
 permissions:
   contents: read
@@ -43,16 +48,13 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 20
-      - name: Refuse apply without confirmation
-        if: ${{ inputs.apply && inputs.confirm != 'CREATE-16-IAPS' }}
-        run: |
-          echo "apply=true needs confirm=CREATE-16-IAPS."
-          exit 1
       - name: Create in-app purchases
         env:
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
           ASC_PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}
           APP_ID: ${{ inputs.app_id }}
+          PRODUCTS_FILE: ${{ inputs.products_file }}
+          CONFIRM: ${{ inputs.confirm }}
           APPLY: ${{ inputs.apply && '--apply' || '' }}
-        run: node scripts/asc-iap-create.mjs --app "$APP_ID" $APPLY
+        run: node scripts/asc-iap-create.mjs --app "$APP_ID" --products-file "$PRODUCTS_FILE" $APPLY

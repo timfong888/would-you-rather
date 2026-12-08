@@ -15,15 +15,24 @@
 // Never submits anything for review; the review screenshot stays manual.
 import { createPrivateKey, sign } from 'node:crypto';
 import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 
 export const PRODUCTS_FILE = new URL('../store/ios/iap-products.json', import.meta.url);
+
+const VALID_IAP_TYPES = new Set(['NON_CONSUMABLE', 'CONSUMABLE']);
 
 /** Validates the product file against App Store Connect's field limits. Returns problems. */
 export function validateProducts(spec) {
   const problems = [];
   const seen = new Set();
-  if (spec.type !== 'NON_CONSUMABLE') problems.push(`type must be NON_CONSUMABLE, got ${spec.type}`);
+  if (spec.type !== undefined && !VALID_IAP_TYPES.has(spec.type)) {
+    problems.push(`spec type must be NON_CONSUMABLE or CONSUMABLE, got ${spec.type}`);
+  }
   for (const p of spec.products ?? []) {
+    const effectiveType = p.type ?? spec.type;
+    if (!VALID_IAP_TYPES.has(effectiveType)) {
+      problems.push(`${p.productId ?? '(no id)'}: type must be NON_CONSUMABLE or CONSUMABLE (got ${effectiveType})`);
+    }
     if (!/^[A-Za-z0-9_.]{1,100}$/.test(p.productId ?? '')) problems.push(`bad productId ${p.productId}`);
     if (seen.has(p.productId)) problems.push(`duplicate productId ${p.productId}`);
     seen.add(p.productId);
@@ -33,6 +42,24 @@ export function validateProducts(spec) {
     if (!/^\d+\.\d{2}$/.test(p.priceUsd ?? '')) problems.push(`${p.productId}: priceUsd like "1.99"`);
   }
   return problems;
+}
+
+/** Returns an error string if the confirm token is missing or wrong; otherwise null. */
+export function checkConfirmToken(spec, given) {
+  if (!spec.confirmToken) return 'products file has no confirmToken; cannot apply';
+  if (given !== spec.confirmToken) return `apply=true needs CONFIRM=${spec.confirmToken}.`;
+  return null;
+}
+
+/** Returns an error string if spec.appId is missing or does not match appId; otherwise null. */
+export function checkAppId(spec, appId) {
+  if (!spec.appId) {
+    return `products file has no appId; every catalog must declare the app it targets`;
+  }
+  if (spec.appId !== appId) {
+    return `products file is for app ${spec.appId}, not ${appId}`;
+  }
+  return null;
 }
 
 /** Picks the price point whose customerPrice equals the wanted USD price. */
@@ -86,7 +113,7 @@ async function createOne(appId, spec, p, territories) {
       attributes: {
         name: p.referenceName,
         productId: p.productId,
-        inAppPurchaseType: spec.type,
+        inAppPurchaseType: p.type ?? spec.type,
         reviewNote: spec.reviewNote,
         familySharable: spec.familySharable,
       },
@@ -148,14 +175,33 @@ async function main() {
   const args = process.argv.slice(2);
   const appId = args[args.indexOf('--app') + 1];
   const apply = args.includes('--apply');
+  const productsFileIdx = args.indexOf('--products-file');
+  let productsFilePath = productsFileIdx >= 0 ? args[productsFileIdx + 1] : PRODUCTS_FILE;
   if (!/^\d{1,20}$/.test(appId ?? '')) { console.error('--app <numeric ASC app id> is required.'); process.exit(2); }
+  if (productsFileIdx >= 0) {
+    if (!productsFilePath) { console.error('--products-file <path> requires a value.'); process.exit(2); }
+    const allowedDir = resolve(process.cwd(), 'store/ios');
+    const resolved = resolve(process.cwd(), productsFilePath);
+    if (!resolved.startsWith(allowedDir + '/')) {
+      console.error(`--products-file must be under store/ios/ (got ${productsFilePath})`);
+      process.exit(2);
+    }
+  }
   for (const k of ['ASC_KEY_ID', 'ASC_ISSUER_ID', 'ASC_PRIVATE_KEY']) {
     if (!process.env[k]) { console.error(`Missing ${k} (GitHub Actions secret).`); process.exit(2); }
   }
 
-  const spec = JSON.parse(readFileSync(PRODUCTS_FILE, 'utf8'));
+  const spec = JSON.parse(readFileSync(productsFilePath, 'utf8'));
   const problems = validateProducts(spec);
   if (problems.length) { console.error(`Product file invalid:\n- ${problems.join('\n- ')}`); process.exit(2); }
+
+  const appIdError = checkAppId(spec, appId);
+  if (appIdError) { console.error(appIdError); process.exit(2); }
+
+  if (apply) {
+    const confirmError = checkConfirmToken(spec, process.env.CONFIRM ?? '');
+    if (confirmError) { console.error(confirmError); process.exit(2); }
+  }
 
   const existing = await getAll(`/v1/apps/${appId}/inAppPurchasesV2?limit=200&fields[inAppPurchases]=productId,state`);
   const have = new Map(existing.map((r) => [r.attributes.productId, r.attributes.state]));
