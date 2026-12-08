@@ -48,3 +48,37 @@ jobs:
           node-version: '22'
       - name: OSV dedup script tests
         run: node .github/scripts/osv-open-issues.test.mjs
+
+  # Verify the edge-runtime mirror (api/_lib/data.js) matches constants/questions.ts.
+  # Moved here from npm run build:web so a mismatch surfaces on the PR, not as a failed
+  # Vercel preview build (#504).
+  verify-data:
+    name: verify-data
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Verify data mirror
+        run: npm run verify:data
+
+  # Test the vercel.json ignoreCommand with a known docs-only commit and a known app commit.
+  # Requires full history (fetch-depth: 0) to resolve those SHAs.
+  ignore-cmd:
+    name: ignore-cmd
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Test ignoreCommand
+        run: node scripts/test-ignore-command.mjs

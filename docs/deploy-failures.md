@@ -19,6 +19,7 @@ Machine-readable copy: `.github/deploy-known-causes.json` (used by the backstop 
 | Error text (candidate) | Confirm with | Action once confirmed |
 |---|---|---|
 | `BUILD_FAILED: Resource provisioning failed` | Neon API: branch count at the limit (10; the project API does not expose the plan limit, so it is configured), and no failed `create_branch` operation with a different error. A limit rejection returns before an operation exists, so "no failed operation" is expected. | Run the cleanup (`Neon preview cleanup`, untick `dry_run`). Preview: the backstop Action cleans up and redeploys once per commit. Do not change code. |
+| `verify-questions: N problem(s) — mirror mismatch` in the Vercel build log | Run `npm run verify:data` locally on the branch. If it fails with "mirror mismatch", the branch pre-dates the edge-runtime mirror fix (SAT-460, `4335cd4`). | Rebase the branch onto current `main`, re-run `npm run verify:data` to confirm it passes, then push. CI `verify-data` job now catches this before Vercel. |
 
 Not confirmed (for example the branch count is below the limit): the error stays unexplained. Open a `needs-rca` issue with what was ruled out. Do not retry or clean up as a guess.
 
