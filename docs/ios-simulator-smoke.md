@@ -1,35 +1,50 @@
-# iOS simulator smoke test (Maestro, GitHub macOS runner)
+# iOS simulator smoke test (Maestro + XCUITest, GitHub macOS runner)
 
 Issue #199. Replaces "install the TestFlight build and click through it" for the basics.
 
-Workflow: `.github/workflows/ios-simulator-smoke.yml`. Flows: `.maestro/*.yaml`.
+Workflow: `.github/workflows/ios-simulator-smoke.yml`. Flows: `.maestro/*.yaml`. XCUITest: `ios-tests/WouldYouRatherUITests.swift`.
 
 ## How it runs
-1. `expo prebuild --platform ios`, then `xcodebuild -configuration Release -sdk iphonesimulator` with signing off.
-   A Release build embeds the JS bundle, so no Metro server is needed.
-2. Boot an iPhone simulator, install the `.app`, run every flow in `.maestro/` with Maestro (pinned version and sha256).
-3. Upload screenshots, the JUnit report and the last simulator frame as the artifact `maestro-screenshots-and-report`
-   (kept 14 days).
+1. `expo prebuild --platform ios`, then `pod install`, then `scripts/add_uitest_target.rb` (adds `WouldYouRatherUITests` target using the xcodeproj gem already installed by CocoaPods).
+2. `xcodebuild -configuration Release -sdk iphonesimulator` builds the app. A Release build embeds the JS bundle, so no Metro server is needed.
+3. Boot an iPhone simulator, install the `.app`, run the three named Maestro flows.
+4. `xcodebuild test -scheme WouldYouRatherUITests` runs the XCUITest suite on the same simulator. Navigation/paywall/parental-gate tests run unconditionally; purchase-simulation tests are skipped automatically via `XCTSkip` when no RC key is embedded.
+5. Upload screenshots, the JUnit report, the XCResult bundle, and the last simulator frame as the artifact `smoke-report` (kept 14 days).
 
 Runs on pull requests that touch app code (`app/`, `components/`, `constants/`, `contexts/`, `hooks/`, `lib/`, `store/`,
 `assets/`, `app.json`, `package*.json`, `.maestro/`) and on manual dispatch (Actions tab, "iOS simulator smoke").
 
 ## What it covers
+
+### Maestro flows (`.maestro/`)
 - Launch to the home screen (cold start, embedded bundle).
 - Grown-ups | With kids switch, both directions.
 - `/kids` renders; an age chip filters the list.
 - Open a kids category, tap a locked question, and the parental gate ("Grown-ups only") appears.
   A wrong answer does not pass the gate and shows no buy button.
 - Adult category (Time Traveler, premium): tap a locked question and the paywall UI appears (PREMIUM ACCESS, buy button, Restore). The buy button is never tapped.
+- Free question smoke (`free-play-smoke.yaml`): navigate to Time Traveler → PLAY ALL → first free question renders "WOULD YOU RATHER".
+
+### XCUITest suite (`ios-tests/WouldYouRatherUITests.swift`)
+- `testLaunch` — home screen visible after cold start.
+- `testCategoryOpens` — adult category shows PLAY ALL.
+- `testFreeQuestionRenders` — free question screen shows the WOULD YOU RATHER prompt.
+- `testParentalGateRejectsWrongAnswer` — kids gate rejects a wrong answer and suppresses the buy button.
+- `testAdultPaywallVisible` — paywall appears on a locked adult question.
+- `testSimulatedPurchaseUnlocksCategory` _(skipped without RC key)_ — `SKTestSession` injects a successful purchase; lock icons disappear within 10 s.
+- `testRestorePurchasesRecovery` _(skipped without RC key)_ — pre-seeded transaction restores after Restore Purchases.
+
+## Enabling purchase-simulation tests
+Add `EXPO_PUBLIC_RC_IOS_KEY` to the repository or environment secrets and pass it into the workflow's `env` block. The app will initialize RevenueCat; `SKTestSession` will inject purchases without a payment sheet; and the two skipped tests will run.
 
 ## What it cannot cover (stays manual on a real device)
-- Real purchases, sandbox purchases, Restore with an Apple ID, Ask to Buy. The CI build has **no RevenueCat key**, so
-  the paywall shows the fallback price and the buy button is never tapped. A StoreKit configuration file only helps once a
-  RevenueCat public key is in the build, and that is payments territory (out of scope here).
+- Real Apple payment sheet confirmation (Apple blocks all automation tools from interacting with it).
+- Real sandbox purchases and Restore with a live Apple ID, Ask to Buy.
+- RevenueCat dashboard `is_sandbox: true` check (manual step AC-6 from issue #390).
 - Background and lock-screen audio, haptics, share sheets, universal links, push.
 - Anything that needs the network backend (votes, results): the build points at no deployment keys.
 - Real-device performance, the App Store build's signing and entitlements (this is a simulator, unsigned build).
-- Whether the app is correct on the iOS version users run: the job boots the simulator runtime that matches the runner's Xcode SDK (iOS 18.5 on Xcode 16.4). An iOS 26 runtime under Xcode 16 drops taps, so do not pick the newest runtime.
+- Whether the app is correct on the iOS version users run: the job boots the simulator runtime that matches the runner's Xcode SDK.
 
 ## Kids-route rule
 No tracking and no persisted IDs on kids routes still holds: the CI build sets no analytics key (`EXPO_PUBLIC_POSTHOG_KEY`

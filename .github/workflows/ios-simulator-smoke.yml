@@ -1,9 +1,14 @@
-name: iOS simulator smoke (Maestro)
+name: iOS simulator smoke (Maestro + XCUITest)
 
-# Builds the app for the iOS SIMULATOR (no signing) on a GitHub macOS runner and runs the Maestro flows in
-# .maestro/. No secrets, no EAS, no TestFlight, no analytics key: the build cannot reach App Store Connect,
+# Builds the app for the iOS SIMULATOR (no signing) on a GitHub macOS runner, runs the Maestro flows in
+# .maestro/, and runs the XCUITest suite in ios-tests/ via the WouldYouRatherUITests target.
+# No secrets, no EAS, no TestFlight, no analytics key: the build cannot reach App Store Connect,
 # Expo, RevenueCat or PostHog with credentials, so nothing is tracked on the kids routes either.
 # See docs/ios-simulator-smoke.md for what this covers and what stays manual.
+#
+# XCUITest purchase simulation (testSimulatedPurchaseUnlocksCategory / testRestorePurchasesRecovery)
+# requires EXPO_PUBLIC_RC_IOS_KEY to be set at build time. Without it those two tests are
+# automatically skipped via XCTSkip; navigation/paywall/parental-gate tests run unconditionally.
 #
 # Security (public repo, public logs):
 # - `pull_request` only, never `pull_request_target`; fork PRs get a read-only token and no secrets (there are none);
@@ -29,6 +34,9 @@ on:
       - 'package-lock.json'
       - '.maestro/**'
       - '!.maestro/screenshots/**'
+      - 'ios-tests/**'
+      - 'scripts/add_uitest_target.rb'
+      - 'store/ios/Testing.storekit'
       - '.github/workflows/ios-simulator-smoke.yml'
   workflow_dispatch:
 
@@ -45,11 +53,13 @@ env:
   MAESTRO_SHA256: 54dbb0716425626604973cbb374c585ca30272375d9ce15177a1152765ddd9d7
   # Not a production build; no store or analytics keys are set anywhere in this workflow.
   EXPO_PUBLIC_DEPLOY_ENV: development
+  # Give the XCTest driver 3 minutes to start (default ~2 min is too tight on loaded runners, issue #220).
+  MAESTRO_DRIVER_STARTUP_TIMEOUT: "180"
 
 jobs:
   smoke:
     runs-on: macos-15
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
@@ -76,6 +86,9 @@ jobs:
       - name: Install pods
         working-directory: ios
         run: pod install
+
+      - name: Add WouldYouRatherUITests target (xcodeproj gem, installed by CocoaPods)
+        run: ruby scripts/add_uitest_target.rb
 
       - name: Build for the simulator (Release, no signing)
         run: |
@@ -132,11 +145,12 @@ jobs:
         run: |
           mkdir -p maestro-out
           run_maestro() {
-            # Run only the two smoke flows explicitly; .maestro/screenshots/ is for the
+            # Run only the named smoke flows explicitly; .maestro/screenshots/ is for the
             # screenshot-capture workflow and must not run as part of the smoke suite.
             maestro --device "$UDID" test \
               .maestro/kids-smoke.yaml \
               .maestro/adult-paywall-smoke.yaml \
+              .maestro/free-play-smoke.yaml \
               --format junit --output maestro-out/report.xml \
               --test-output-dir maestro-out/artifacts 2>&1 | tee "$1"
             return "${PIPESTATUS[0]}"
@@ -148,11 +162,35 @@ jobs:
           if [ "$rc" -ne 0 ] && grep -q 'iOS driver not ready in time' maestro-out/run-1.log; then
             echo "::warning::Maestro iOS driver did not start in time (issue #220); retrying the flows once"
             pkill -f xcodebuild || true
-            sleep 5
+            sleep 30
             rc=0
             run_maestro maestro-out/run-2.log || rc=$?
           fi
           exit "$rc"
+
+      - name: Run XCUITest suite (navigation + purchase simulation)
+        run: |
+          set -o pipefail
+          WORKSPACE=$(ls -d ios/*.xcworkspace | head -1)
+          SCHEME=$(basename "$WORKSPACE" .xcworkspace)
+          mkdir -p xctest-out
+          # xcodebuild test rebuilds only what changed (the UITest target) then runs.
+          # Navigation and paywall tests always run; purchase-simulation tests auto-skip
+          # when EXPO_PUBLIC_RC_IOS_KEY is absent (XCTSkip inside the test).
+          xcodebuild test \
+            -workspace "$WORKSPACE" \
+            -scheme "WouldYouRatherUITests" \
+            -sdk iphonesimulator \
+            -destination "id=$UDID" \
+            -derivedDataPath build \
+            ARCHS=arm64 ONLY_ACTIVE_ARCH=YES \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO \
+            -resultBundlePath xctest-out/results.xcresult \
+            2>&1 | tail -n 400 > xctest-out/xcodebuild.log || {
+              tail -n 60 xctest-out/xcodebuild.log
+              exit 1
+            }
+        continue-on-error: false
 
       - name: Screenshot and UI hierarchy of the simulator at the end
         if: always()
@@ -187,9 +225,10 @@ jobs:
       - uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5.0.0
         if: always()
         with:
-          name: maestro-screenshots-and-report
+          name: smoke-report
           path: |
             maestro-out/
+            xctest-out/
             xcodebuild-tail.log
           if-no-files-found: warn
           retention-days: 14
