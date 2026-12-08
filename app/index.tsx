@@ -139,12 +139,14 @@ export default function HomeScreen() {
         <View style={styles.categoryList}>
           {GROWNUP_CATEGORIES.map((cat) => {
             const count = getCategoryQuestions(cat.id).length;
+            const badge = homeBadgeSummary(openTranches(cat), cat);
+            const isUnlocked = badge.kind !== 'locked';
             return (
               <Pressable
                 key={cat.id}
                 onPress={() => router.push(`/categories/${cat.id}`)}
                 accessibilityRole="button"
-                accessibilityLabel={`${cat.label.toUpperCase()}, ${count} dilemmas`}
+                accessibilityLabel={`${cat.label.toUpperCase()}, ${COPY.dilemmaCount(count)}, ${badge.text}`}
                 style={({ pressed }) => [
                   styles.categoryRow,
                   pressed && styles.buttonPressed,
@@ -157,15 +159,9 @@ export default function HomeScreen() {
                   <Text style={styles.categoryRowLabel}>{cat.label.toUpperCase()}</Text>
                   <Text style={styles.categoryRowCount}>{COPY.dilemmaCount(count)}</Text>
                 </View>
-                {(() => {
-                  const badge = homeBadgeSummary(openTranches(cat), cat);
-                  const isUnlocked = badge.kind !== 'locked';
-                  return (
-                    <View style={[styles.freeBadge, isUnlocked && styles.unlockedBadge]}>
-                      <Text style={[styles.freeBadgeText, isUnlocked && styles.unlockedBadgeText]}>{badge.text}</Text>
-                    </View>
-                  );
-                })()}
+                <View style={[styles.freeBadge, isUnlocked && styles.unlockedBadge]}>
+                  <Text style={[styles.freeBadgeText, isUnlocked && styles.unlockedBadgeText]}>{badge.text}</Text>
+                </View>
                 <Text style={styles.rowChevron}>›</Text>
               </Pressable>
             );

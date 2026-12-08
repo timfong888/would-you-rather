@@ -51,8 +51,11 @@ env:
   APP_ID: com.timfong888.wouldyourather
   MAESTRO_VERSION: 2.12.1
   MAESTRO_SHA256: 54dbb0716425626604973cbb374c585ca30272375d9ce15177a1152765ddd9d7
-  # Not a production build; no store or analytics keys are set anywhere in this workflow.
+  # Not a production build; no store or analytics keys are set. EXPO_PUBLIC_RC_IOS_KEY is
+  # optional: when present (repository secret), purchase-simulation XCUITests run; otherwise
+  # those two tests skip automatically via XCTSkip.
   EXPO_PUBLIC_DEPLOY_ENV: development
+  EXPO_PUBLIC_RC_IOS_KEY: ${{ secrets.EXPO_PUBLIC_RC_IOS_KEY }}
   # Give the XCTest driver 3 minutes to start (default ~2 min is too tight on loaded runners, issue #220).
   MAESTRO_DRIVER_STARTUP_TIMEOUT: "180"
 
