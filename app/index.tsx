@@ -143,6 +143,8 @@ export default function HomeScreen() {
               <Pressable
                 key={cat.id}
                 onPress={() => router.push(`/categories/${cat.id}`)}
+                accessibilityRole="button"
+                accessibilityLabel={`${cat.label.toUpperCase()}, ${count} dilemmas`}
                 style={({ pressed }) => [
                   styles.categoryRow,
                   pressed && styles.buttonPressed,

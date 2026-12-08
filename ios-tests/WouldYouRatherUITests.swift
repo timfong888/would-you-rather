@@ -45,7 +45,7 @@ final class WouldYouRatherUITests: XCTestCase {
         app.launch()
         XCTAssertTrue(app.staticTexts["Would You Rather?"].waitForExistence(timeout: 30))
 
-        let timeTraveler = app.staticTexts.matching(NSPredicate(format: "label CONTAINS[c] 'TIME TRAVELER'")).firstMatch
+        let timeTraveler = app.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'TIME TRAVELER'")).firstMatch
         if !timeTraveler.waitForExistence(timeout: 5) {
             app.swipeUp()
         }
@@ -59,7 +59,7 @@ final class WouldYouRatherUITests: XCTestCase {
         app.launch()
         XCTAssertTrue(app.staticTexts["Would You Rather?"].waitForExistence(timeout: 30))
 
-        let timeTraveler = app.staticTexts.matching(NSPredicate(format: "label CONTAINS[c] 'TIME TRAVELER'")).firstMatch
+        let timeTraveler = app.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'TIME TRAVELER'")).firstMatch
         if !timeTraveler.waitForExistence(timeout: 5) { app.swipeUp() }
         timeTraveler.tap()
 
@@ -84,7 +84,7 @@ final class WouldYouRatherUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS[c] 'Pick a topic'")).firstMatch.waitForExistence(timeout: 20))
 
         // Open a category with locked questions.
-        let tinyChoices = app.staticTexts.matching(NSPredicate(format: "label CONTAINS[c] 'Tiny Choices'")).firstMatch
+        let tinyChoices = app.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'Tiny Choices'")).firstMatch
         if !tinyChoices.waitForExistence(timeout: 5) { app.swipeUp() }
         tinyChoices.tap()
 
@@ -124,7 +124,7 @@ final class WouldYouRatherUITests: XCTestCase {
         app.launch()
         XCTAssertTrue(app.staticTexts["Would You Rather?"].waitForExistence(timeout: 30))
 
-        let timeTraveler = app.staticTexts.matching(NSPredicate(format: "label CONTAINS[c] 'TIME TRAVELER'")).firstMatch
+        let timeTraveler = app.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'TIME TRAVELER'")).firstMatch
         if !timeTraveler.waitForExistence(timeout: 5) { app.swipeUp() }
         timeTraveler.tap()
 
@@ -164,7 +164,7 @@ final class WouldYouRatherUITests: XCTestCase {
         app.launch()
         XCTAssertTrue(app.staticTexts["Would You Rather?"].waitForExistence(timeout: 30))
 
-        let timeTraveler = app.staticTexts.matching(NSPredicate(format: "label CONTAINS[c] 'TIME TRAVELER'")).firstMatch
+        let timeTraveler = app.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'TIME TRAVELER'")).firstMatch
         if !timeTraveler.waitForExistence(timeout: 5) { app.swipeUp() }
         timeTraveler.tap()
 
@@ -221,7 +221,7 @@ final class WouldYouRatherUITests: XCTestCase {
         // After restore completes, the unlocked category should show no paywall.
         // Navigate back to Time Traveler.
         app.navigationBars.buttons.firstMatch.tap() // back
-        let timeTraveler = app.staticTexts.matching(NSPredicate(format: "label CONTAINS[c] 'TIME TRAVELER'")).firstMatch
+        let timeTraveler = app.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'TIME TRAVELER'")).firstMatch
         if !timeTraveler.waitForExistence(timeout: 5) { app.swipeUp() }
         timeTraveler.tap()
 

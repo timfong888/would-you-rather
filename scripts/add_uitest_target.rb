@@ -34,7 +34,7 @@ abort "No application target found in #{project_path}" unless app_target
 # --- Create UITest target ---
 uitest_target = project.new_target(:ui_test_bundle, TARGET_NAME, :ios, IOS_DEPLOYMENT)
 uitest_target.build_configurations.each do |config|
-  config.build_settings['BUNDLE_IDENTIFIER']          = BUNDLE_ID
+  config.build_settings['PRODUCT_BUNDLE_IDENTIFIER']  = BUNDLE_ID
   config.build_settings['TEST_TARGET_NAME']           = app_target.name
   config.build_settings['SWIFT_VERSION']              = '5.0'
   config.build_settings['TARGETED_DEVICE_FAMILY']     = '1'

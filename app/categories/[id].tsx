@@ -162,6 +162,8 @@ export default function CategoryScreen() {
 
         <Pressable
           onPress={() => handlePlay(0)}
+          accessibilityRole="button"
+          accessibilityLabel="PLAY ALL"
           style={({ pressed }) => [
             styles.playButton,
             { backgroundColor: category.color },
@@ -209,6 +211,7 @@ export default function CategoryScreen() {
                   handlePlay(idx);
                 }
               }}
+              accessibilityRole="button"
               style={({ pressed }) => [
                 styles.questionRow,
                 isLocked && styles.questionRowLocked,

@@ -175,10 +175,10 @@ jobs:
           SCHEME=$(basename "$WORKSPACE" .xcworkspace)
           mkdir -p xctest-out
           # Purchase-simulation tests skip unless EXPO_PUBLIC_RC_IOS_KEY is set.
-          # Pass the flag via TEST_RUNNER_ prefix so it surfaces in ProcessInfo.environment.
-          PURCHASE_FLAG=""
+          # Export TEST_RUNNER_PURCHASE_TESTS_ENABLED so xcodebuild reads it from the
+          # process environment and forwards PURCHASE_TESTS_ENABLED to the test runner.
           if [ -n "$EXPO_PUBLIC_RC_IOS_KEY" ]; then
-            PURCHASE_FLAG="TEST_RUNNER_PURCHASE_TESTS_ENABLED=1"
+            export TEST_RUNNER_PURCHASE_TESTS_ENABLED=1
           fi
           # -configuration Release matches the earlier build so xcodebuild reuses
           # the cached app and only compiles the UITest bundle.
@@ -191,7 +191,6 @@ jobs:
             -derivedDataPath build \
             ARCHS=arm64 ONLY_ACTIVE_ARCH=YES \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO \
-            $PURCHASE_FLAG \
             -resultBundlePath xctest-out/results.xcresult \
             2>&1 | tail -n 400 > xctest-out/xcodebuild.log || {
               tail -n 60 xctest-out/xcodebuild.log
