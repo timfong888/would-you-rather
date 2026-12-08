@@ -53,6 +53,8 @@ env:
   MAESTRO_SHA256: 54dbb0716425626604973cbb374c585ca30272375d9ce15177a1152765ddd9d7
   # Not a production build; no store or analytics keys are set anywhere in this workflow.
   EXPO_PUBLIC_DEPLOY_ENV: development
+  # Give the XCTest driver 3 minutes to start (default ~2 min is too tight on loaded runners, issue #220).
+  MAESTRO_DRIVER_STARTUP_TIMEOUT: "180"
 
 jobs:
   smoke:
@@ -160,7 +162,7 @@ jobs:
           if [ "$rc" -ne 0 ] && grep -q 'iOS driver not ready in time' maestro-out/run-1.log; then
             echo "::warning::Maestro iOS driver did not start in time (issue #220); retrying the flows once"
             pkill -f xcodebuild || true
-            sleep 5
+            sleep 30
             rc=0
             run_maestro maestro-out/run-2.log || rc=$?
           fi
