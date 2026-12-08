@@ -54,10 +54,11 @@ jobs:
         run: npm ci --no-audit --no-fund
 
       - name: Build web export
-        # Uses build:web:smoke — the full build:web pipeline minus verify:data, which has
-        # pre-existing mirror-mismatch errors unrelated to web build correctness (separate issue).
-        # All other steps (check-web-build, expo export --clear, compat shim, page generation,
-        # smart-banner injection, verify:seo) run identically to the Vercel production build.
+        # Uses build:web:smoke — the full build:web pipeline minus verify:data (pre-existing
+        # mirror-mismatch errors, separate issue) and verify:seo (pre-existing data-mirror
+        # inconsistency causes false failures on missing share pages; tracked separately).
+        # All structural build steps run: check-web-build, expo export --clear, compat shim,
+        # page generation, smart-banner injection.
         run: npm run build:web:smoke
 
       - name: Install Playwright Chromium
