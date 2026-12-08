@@ -24,7 +24,8 @@ import { useAnsweredQuestions } from '@/hooks/useAnsweredQuestions';
 import { useUnlocked } from '@/contexts/UnlockedContext';
 import { questionGate } from '@/lib/access';
 import { replaceWhenReady } from '@/lib/navigateWhenReady';
-import { useThemedStyles } from '@/contexts/ThemeContext';
+import { useThemedStyles, useTheme } from '@/contexts/ThemeContext';
+import { ctaTokensForTheme } from '@/lib/ctaContrast';
 import { useAnalytics } from '@/contexts/AnalyticsContext';
 import { track, buildShareUrl, trackVoteForActivation } from '@/lib/analytics';
 import { shareLink, shareEvents, SHARE_FEEDBACK } from '@/lib/shareQuestion';
@@ -61,6 +62,7 @@ export default function GameScreen() {
   const router = useRouter();
   const { openTranches, entitlementsLoaded } = useUnlocked();
   const { styles, colors } = useThemedStyles(makeStyles);
+  const { isDark } = useTheme();
   const [selected, setSelected] = useState<'A' | 'B' | null>(null);
   const [confirmed, setConfirmed] = useState(false);
   // Real result for this question. Stays the invite until the server answers,
@@ -257,6 +259,7 @@ export default function GameScreen() {
   }
 
   const catColor = category?.color ?? colors.magenta;
+  const cta = ctaTokensForTheme(catColor, isDark);
   const isLastInCategory = catId ? currentIdx >= totalInCategory - 1 : false;
   const nextIdx = currentIdx + 1;
   const nextQuestion = catId && nextIdx < categoryQuestions.length ? categoryQuestions[nextIdx] : null;
@@ -459,7 +462,7 @@ export default function GameScreen() {
         <View style={styles.progressHeader}>
           <View style={[styles.categoryBadge, { backgroundColor: `${catColor}20` }]}>
             <Text style={styles.categoryEmoji}>{category.emoji}</Text>
-            <Text style={[styles.categoryLabel, { color: catColor }]}>
+            <Text style={[styles.categoryLabel, { color: cta.ctaBg }]}>
               {category.label.toUpperCase()}
             </Text>
           </View>
@@ -488,7 +491,7 @@ export default function GameScreen() {
 
       {/* Opened from a share link: say what one tap does (#134). */}
       {arrivedViaShare && !confirmed && (
-        <Text style={[styles.recipientIntro, { color: catColor }]} testID="recipient-intro">
+        <Text style={[styles.recipientIntro, { color: cta.ctaBg }]} testID="recipient-intro">
           {recipientIntro(isKidsCategory, friend)}
         </Text>
       )}
@@ -639,11 +642,11 @@ export default function GameScreen() {
                   testID="play-another"
                   style={({ pressed }) => [
                     styles.nextButton,
-                    { backgroundColor: catColor },
+                    { backgroundColor: cta.ctaBg },
                     pressed && styles.buttonPressed,
                   ]}
                 >
-                  <Text style={styles.nextButtonText}>{uiText(isKidsCategory, 'recipient_play_another')}</Text>
+                  <Text style={[styles.nextButtonText, { color: cta.ctaText }]}>{uiText(isKidsCategory, 'recipient_play_another')}</Text>
                 </Pressable>
                 <Pressable
                   onPress={handleSendBack}
@@ -655,7 +658,7 @@ export default function GameScreen() {
                     pressed && { opacity: 0.8 },
                   ]}
                 >
-                  <Text style={[styles.shareButtonText, { color: catColor }]}>
+                  <Text style={[styles.shareButtonText, { color: cta.ctaBg }]}>
                     {copyFeedback ?? uiText(isKidsCategory, 'recipient_send_back')}
                   </Text>
                 </Pressable>
@@ -679,12 +682,12 @@ export default function GameScreen() {
               accessibilityRole="button"
               accessibilityLabel="Share this question"
               style={({ pressed }) => [
-                styles.shareButton,
-                { borderColor: catColor },
-                pressed && { opacity: 0.8 },
+                styles.shareCtaButton,
+                { backgroundColor: cta.ctaBg },
+                pressed && styles.buttonPressed,
               ]}
             >
-              <Text style={[styles.shareButtonText, { color: catColor }]}>
+              <Text style={[styles.shareCtaButtonText, { color: cta.ctaText }]}>
                 {copyFeedback ?? uiText(isKidsCategory, 'send_question')}
               </Text>
             </Pressable>
@@ -692,12 +695,12 @@ export default function GameScreen() {
             <Pressable
               onPress={handleNext}
               style={({ pressed }) => [
-                styles.nextButton,
-                { backgroundColor: catColor },
-                pressed && styles.buttonPressed,
+                styles.nextButtonSecondary,
+                { borderColor: catColor },
+                pressed && { opacity: 0.7 },
               ]}
             >
-              <Text style={styles.nextButtonText}>
+              <Text style={[styles.nextButtonText, { color: catColor }]}>
                 {isLastInCategory || endsFreeSet ? 'SEE RESULTS →' : 'NEXT QUESTION →'}
               </Text>
             </Pressable>
@@ -932,11 +935,33 @@ function makeStyles(colors: ThemeColors) {
         },
       }),
     },
+    nextButtonSecondary: {
+      borderRadius: RADIUS.full,
+      paddingVertical: SPACING.md,
+      alignItems: 'center',
+      borderWidth: 1.5,
+      ...Platform.select({
+        web: {
+          cursor: 'pointer',
+          transition: 'opacity 0.15s ease',
+        },
+      }),
+    },
     nextButtonText: {
-      color: colors.textOnColor,
       fontSize: FONTS.sizes.md,
       fontWeight: FONTS.weights.extrabold,
       letterSpacing: 2,
+    },
+    shareCtaButton: {
+      alignItems: 'center',
+      paddingVertical: 16,
+      borderRadius: RADIUS.full,
+      ...Platform.select({ web: { cursor: 'pointer', transition: 'opacity 0.15s ease' } }),
+    },
+    shareCtaButtonText: {
+      fontSize: 17,
+      fontWeight: FONTS.weights.semibold,
+      letterSpacing: 0.5,
     },
     disclosure: {
       color: colors.textMuted,
