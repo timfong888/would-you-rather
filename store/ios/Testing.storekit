@@ -1,0 +1,269 @@
+{
+  "_comment": "StoreKit Testing configuration for XCUITest and local Xcode testing. Attach to the test scheme under Run > Options > StoreKit Configuration. Lists all 17 tranche-1 products from store/ios/iap.md so the app serves product metadata without RevenueCat credentials. Used by ios-simulator-smoke.yml and any future XCUITest suites. Does NOT substitute for a real sandbox purchase — the Apple payment sheet cannot be automated.",
+  "_defaultStorefront": "USA",
+  "_storeKitErrors": [],
+  "identifier": "Testing",
+  "nonConsumableProducts": [
+    {
+      "displayName": "All Grown-up Categories",
+      "internalID": "1",
+      "isPremiumContent": false,
+      "localizations": [
+        {
+          "description": "Unlock tranche 1 of every category",
+          "displayName": "All Grown-up Categories",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "wyr_premium_all",
+      "referenceName": "All Categories",
+      "type": "NonConsumable"
+    },
+    {
+      "displayName": "The High Life",
+      "internalID": "2",
+      "isPremiumContent": false,
+      "localizations": [
+        {
+          "description": "Unlock questions 6-20 of The High Life",
+          "displayName": "The High Life",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "wyr_unlock_high_life",
+      "referenceName": "Unlock The High Life",
+      "type": "NonConsumable"
+    },
+    {
+      "displayName": "Moral Compass",
+      "internalID": "3",
+      "isPremiumContent": false,
+      "localizations": [
+        {
+          "description": "Unlock questions 6-20 of Moral Compass",
+          "displayName": "Moral Compass",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "wyr_unlock_moral_compass",
+      "referenceName": "Unlock Moral Compass",
+      "type": "NonConsumable"
+    },
+    {
+      "displayName": "Social Blunders",
+      "internalID": "4",
+      "isPremiumContent": false,
+      "localizations": [
+        {
+          "description": "Unlock questions 6-20 of Social Blunders",
+          "displayName": "Social Blunders",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "wyr_unlock_social_blunders",
+      "referenceName": "Unlock Social Blunders",
+      "type": "NonConsumable"
+    },
+    {
+      "displayName": "Time Traveler",
+      "internalID": "5",
+      "isPremiumContent": false,
+      "localizations": [
+        {
+          "description": "Unlock questions 6-20 of Time Traveler",
+          "displayName": "Time Traveler",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "wyr_unlock_time_traveler",
+      "referenceName": "Unlock Time Traveler",
+      "type": "NonConsumable"
+    },
+    {
+      "displayName": "Career Climber",
+      "internalID": "6",
+      "isPremiumContent": false,
+      "localizations": [
+        {
+          "description": "Unlock questions 6-20 of Career Climber",
+          "displayName": "Career Climber",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "wyr_unlock_career_climber",
+      "referenceName": "Unlock Career Climber",
+      "type": "NonConsumable"
+    },
+    {
+      "displayName": "Tech Dystopia",
+      "internalID": "7",
+      "isPremiumContent": false,
+      "localizations": [
+        {
+          "description": "Unlock questions 6-20 of Tech Dystopia",
+          "displayName": "Tech Dystopia",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "wyr_unlock_tech_dystopia",
+      "referenceName": "Unlock Tech Dystopia",
+      "type": "NonConsumable"
+    },
+    {
+      "displayName": "Wildest Dreams",
+      "internalID": "8",
+      "isPremiumContent": false,
+      "localizations": [
+        {
+          "description": "Unlock questions 6-20 of Wildest Dreams",
+          "displayName": "Wildest Dreams",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "wyr_unlock_wildest_dreams",
+      "referenceName": "Unlock Wildest Dreams",
+      "type": "NonConsumable"
+    },
+    {
+      "displayName": "Tiny Choices",
+      "internalID": "9",
+      "isPremiumContent": false,
+      "localizations": [
+        {
+          "description": "Unlock questions 6-20 of Tiny Choices",
+          "displayName": "Tiny Choices",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "wyr_unlock_tiny_choices",
+      "referenceName": "Unlock Tiny Choices",
+      "type": "NonConsumable"
+    },
+    {
+      "displayName": "Make-Believe",
+      "internalID": "10",
+      "isPremiumContent": false,
+      "localizations": [
+        {
+          "description": "Unlock questions 6-20 of Make-Believe",
+          "displayName": "Make-Believe",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "wyr_unlock_make_believe",
+      "referenceName": "Unlock Make-Believe",
+      "type": "NonConsumable"
+    },
+    {
+      "displayName": "Giggle Factory",
+      "internalID": "11",
+      "isPremiumContent": false,
+      "localizations": [
+        {
+          "description": "Unlock questions 6-20 of Giggle Factory",
+          "displayName": "Giggle Factory",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "wyr_unlock_giggle_factory",
+      "referenceName": "Unlock Giggle Factory",
+      "type": "NonConsumable"
+    },
+    {
+      "displayName": "Road Trip Rally",
+      "internalID": "12",
+      "isPremiumContent": false,
+      "localizations": [
+        {
+          "description": "Unlock questions 6-20 of Road Trip Rally",
+          "displayName": "Road Trip Rally",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "wyr_unlock_road_trip_rally",
+      "referenceName": "Unlock Road Trip Rally",
+      "type": "NonConsumable"
+    },
+    {
+      "displayName": "Dinner Table",
+      "internalID": "13",
+      "isPremiumContent": false,
+      "localizations": [
+        {
+          "description": "Unlock questions 6-20 of Dinner Table",
+          "displayName": "Dinner Table",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "wyr_unlock_dinner_table",
+      "referenceName": "Unlock Dinner Table",
+      "type": "NonConsumable"
+    },
+    {
+      "displayName": "Heart to Heart",
+      "internalID": "14",
+      "isPremiumContent": false,
+      "localizations": [
+        {
+          "description": "Unlock questions 6-20 of Heart to Heart",
+          "displayName": "Heart to Heart",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "wyr_unlock_heart_to_heart",
+      "referenceName": "Unlock Heart to Heart",
+      "type": "NonConsumable"
+    },
+    {
+      "displayName": "Future Me",
+      "internalID": "15",
+      "isPremiumContent": false,
+      "localizations": [
+        {
+          "description": "Unlock questions 6-20 of Future Me",
+          "displayName": "Future Me",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "wyr_unlock_future_me",
+      "referenceName": "Unlock Future Me",
+      "type": "NonConsumable"
+    },
+    {
+      "displayName": "Real Talk",
+      "internalID": "16",
+      "isPremiumContent": false,
+      "localizations": [
+        {
+          "description": "Unlock questions 6-20 of Real Talk",
+          "displayName": "Real Talk",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "wyr_unlock_real_talk",
+      "referenceName": "Unlock Real Talk",
+      "type": "NonConsumable"
+    },
+    {
+      "displayName": "Holiday Table",
+      "internalID": "17",
+      "isPremiumContent": false,
+      "localizations": [
+        {
+          "description": "Unlock questions 6-20 of Holiday Table",
+          "displayName": "Holiday Table",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "wyr_unlock_holiday_table",
+      "referenceName": "Unlock Holiday Table",
+      "type": "NonConsumable"
+    }
+  ],
+  "products": [],
+  "subscriptionGroups": [],
+  "version": {
+    "major": 3,
+    "minor": 0
+  }
+}
