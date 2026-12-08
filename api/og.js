@@ -4,14 +4,28 @@
 // anything, so it is safe for kids questions (kf-*). Plain `.js` with createElement, like card.js (#73).
 import { createElement as h } from "react";
 import { ImageResponse } from "@vercel/og";
-import { QUESTIONS, CATEGORIES, THEME_FOR_CATEGORY } from "./_lib/data.js";
+import { QUESTIONS, CATEGORIES } from "./_lib/data.js";
 import { LOGO_PATH, SITE_NAME } from "../lib/site.js";
 export const config = { runtime: "edge" };
 
-const THEMES = {
-  bright: { bg: "linear-gradient(135deg, #F472B6 0%, #7C3AED 100%)", box: "rgba(255,255,255,0.16)", border: "rgba(255,255,255,0.3)", accentA: "#EC4899", accentB: "#7C3AED" },
-  moody: { bg: "linear-gradient(135deg, #0D0D1A 0%, #1C0D30 100%)", box: "rgba(255,255,255,0.07)", border: "rgba(255,255,255,0.14)", accentA: "#C9A84C", accentB: "#7B2FBE" }
-};
+// Home card keeps the brand gradient; question cards derive from their category colour.
+const BRAND_GRADIENT = "linear-gradient(135deg, #F472B6 0%, #7C3AED 100%)";
+const BOX_BG  = "rgba(255,255,255,0.14)";
+const BOX_BORDER = "rgba(255,255,255,0.28)";
+
+// Darken a hex colour by a factor in [0,1] (0 = black, 1 = original).
+function darken(hex, f) {
+  const r = parseInt(hex.slice(1, 3), 16);
+  const g = parseInt(hex.slice(3, 5), 16);
+  const b = parseInt(hex.slice(5, 7), 16);
+  return `rgb(${Math.round(r * f)},${Math.round(g * f)},${Math.round(b * f)})`;
+}
+
+// Two-stop gradient that keeps the lighter end dark enough for white text at WCAG AA (4.5:1).
+export function categoryGradient(hex) {
+  return `linear-gradient(135deg, ${darken(hex, 0.2)} 0%, ${darken(hex, 0.6)} 100%)`;
+}
+
 const truncate = (t, max) => (t.length > max ? t.slice(0, max - 1) + "…" : t);
 
 async function logoDataUri(origin) {
@@ -36,16 +50,18 @@ export default async function handler(req) {
   const question = id ? QUESTIONS.find((q) => q.id === id) : null;
   if (id && !question) return new Response("Question not found", { status: 404 });
 
-  const t = THEMES[question ? THEME_FOR_CATEGORY[question.category] === "moody" ? "moody" : "bright" : "bright"];
+  const catColor = question ? CATEGORIES.find((c) => c.id === question.category)?.color : null;
+  const bg = catColor ? categoryGradient(catColor) : BRAND_GRADIENT;
+
   const logo = await logoDataUri(url.origin);
   const flex = (style, ...children) => h("div", { style: { display: "flex", ...style } }, ...children);
   // Big, bold option text; shrink only for long options so it stays at most ~2 lines at iMessage card size.
   const optionSize = (text) => (text.length <= 30 ? 68 : text.length <= 52 ? 58 : 48);
   const option = (text) =>
-    flex({ flex: 1, alignItems: "center", background: t.box, border: `2px solid ${t.border}`, borderRadius: 28, padding: "0 40px" },
+    flex({ flex: 1, alignItems: "center", background: BOX_BG, border: `2px solid ${BOX_BORDER}`, borderRadius: 28, padding: "0 40px" },
       flex({ color: "#FFFFFF", fontSize: optionSize(text), fontWeight: 800, lineHeight: 1.15 }, text));
 
-  // Brand mark + app name, prominent. The logo is LOGO_PATH (swap the asset when the final icon lands).
+  // Brand mark + app name, prominent. The logo is LOGO_PATH (swap the asset when the icon changes).
   const header = flex({ alignItems: "center", gap: 28 },
     logo ? h("img", { src: logo, width: 132, height: 132 }) : null,
     flex({ color: "#FFFFFF", fontSize: 68, fontWeight: 800, letterSpacing: 1 }, SITE_NAME));
@@ -65,7 +81,7 @@ export default async function handler(req) {
     flex({}, "wouldyourather.fyi"));
 
   const image = new ImageResponse(
-    flex({ width: "100%", height: "100%", flexDirection: "column", background: t.bg, padding: "36px 56px 32px", gap: 16 }, header, body, footer),
+    flex({ width: "100%", height: "100%", flexDirection: "column", background: bg, padding: "36px 56px 32px", gap: 16 }, header, body, footer),
     { width: 1200, height: 630 }
   );
   const res = new Response(image.body, image);

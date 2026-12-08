@@ -66,7 +66,7 @@ const lines: string[] = [
 ];
 
 for (const cat of CATEGORIES) {
-  lines.push(`  { id: ${s(cat.id)}, label: ${s(cat.label)}, emoji: ${s(cat.emoji)}, audience: ${s(cat.audience)}, ages: [${cat.ages[0]}, ${cat.ages[1]}] },`);
+  lines.push(`  { id: ${s(cat.id)}, label: ${s(cat.label)}, emoji: ${s(cat.emoji)}, color: ${s(cat.color)}, audience: ${s(cat.audience)}, ages: [${cat.ages[0]}, ${cat.ages[1]}] },`);
 }
 
 lines.push(`];`, ``);

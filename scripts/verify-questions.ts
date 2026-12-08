@@ -108,7 +108,7 @@ for (const cat of CATEGORIES) {
 // --- edge mirror -------------------------------------------------------------
 const mirror = mirrorModule as unknown as {
   QUESTIONS: PlainQuestion[];
-  CATEGORIES: { id: string; audience?: string; ages?: number[] }[];
+  CATEGORIES: { id: string; color?: string; audience?: string; ages?: number[] }[];
 };
 if (mirror.QUESTIONS.length !== QUESTIONS.length) {
   fail(`api/_lib/data.js has ${mirror.QUESTIONS.length} questions, constants/questions.ts has ${QUESTIONS.length}`);
@@ -131,6 +131,9 @@ for (const cat of CATEGORIES) {
   // The server decides "kids vote" from the mirror's audience, so it must match exactly.
   if (m.audience !== cat.audience) fail(`mirror mismatch for category ${cat.id}: audience ts=${cat.audience} js=${m.audience}`);
   if (m.ages?.[0] !== cat.ages[0] || m.ages?.[1] !== cat.ages[1]) fail(`mirror mismatch for category ${cat.id}: ages ts=${cat.ages} js=${m.ages}`);
+  // api/og.js uses color to build the per-category gradient; a missing or mismatched colour ships the wrong card.
+  if (!m.color) fail(`mirror missing color for category ${cat.id} (run npx tsx scripts/sync-data-js.ts)`);
+  else if (m.color !== cat.color) fail(`mirror mismatch for category ${cat.id}: color ts=${cat.color} js=${m.color}`);
 }
 
 if (errors.length) {
