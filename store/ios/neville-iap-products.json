@@ -12,7 +12,7 @@
       "type": "NON_CONSUMABLE",
       "referenceName": "First Recording",
       "displayName": "First Recording",
-      "description": "Record your first prayer",
+      "description": "Record your first manifestation",
       "priceUsd": "2.99"
     },
     {
@@ -20,7 +20,7 @@
       "type": "CONSUMABLE",
       "referenceName": "Pack of 5",
       "displayName": "Pack of 5",
-      "description": "5 prayer recording credits",
+      "description": "5 manifestation recording credits",
       "priceUsd": "9.99"
     }
   ]
