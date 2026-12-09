@@ -113,5 +113,23 @@ for (const filePath of COMPONENTS_AND_SCREENS) {
       const hits = collectMatches(src, /color:\s*colors\.textMuted/);
       assert.equal(hits.length, 0, `${label} uses colors.textMuted for text (use colors.textSecondary):\n${hits.join('\n')}`);
     });
+
+    test('no raw catColor/category.color as text or border color', () => {
+      const hits = src.split('\n').flatMap((line, idx) => {
+        if (RAW_CAT_COLOR_TEXT.test(line) || ALPHA_TINTED_BORDER.test(line)) return [`  line ${idx + 1}: ${line.trim()}`];
+        return [];
+      });
+      assert.equal(hits.length, 0, `${label} has raw category colour as text/border:\n${hits.join('\n')}`);
+    });
+
+    test('no raw catColor/category.color as CTA fill without palette', () => {
+      const hits = collectMatches(src, RAW_CAT_COLOR_BG);
+      assert.equal(hits.length, 0, `${label} has raw category colour as backgroundColor:\n${hits.join('\n')}`);
+    });
+
+    test('no hardcoded #FFFFFF as text on category-colour CTA', () => {
+      const hits = collectMatches(src, /color:\s*['"]#FFFFFF['"]/);
+      assert.equal(hits.length, 0, `${label} uses hardcoded white as text colour (use palette.onCta):\n${hits.join('\n')}`);
+    });
   });
 }

@@ -38,6 +38,7 @@ export default function OptionButton({
   const isA = label === 'A';
   const fillColor = isA ? optPal.solidFillA : optPal.solidFillB;
   const textColor = isA ? optPal.textA : optPal.textB;
+  const selectedText = isA ? optPal.selectedTextA : optPal.selectedTextB;
   const badgeLabel = isA ? optPal.badgeLabelA : optPal.badgeLabelB;
   const borderColor = isA ? optPal.borderA : optPal.borderB;
   const onFill = isA ? optPal.onFillA : optPal.onFillB;
@@ -61,7 +62,7 @@ export default function OptionButton({
             {label}
           </Text>
         </View>
-        <Text style={[styles.optionText, selected && { color: textColor }]}>
+        <Text style={[styles.optionText, selected && { color: selectedText }]}>
           {text}
         </Text>
       </View>
@@ -76,7 +77,7 @@ export default function OptionButton({
               ]}
             />
           </View>
-          <Text style={[styles.consensusPct, { color: selected ? textColor : colors.textSecondary }]}>
+          <Text style={[styles.consensusPct, { color: selected ? selectedText : colors.textSecondary }]}>
             {percentage}%
           </Text>
           <Text style={styles.consensusLabel}>VOTER CONSENSUS</Text>

@@ -5,7 +5,7 @@ import { FONTS, SPACING, RADIUS, type ThemeColors } from '@/constants/theme';
 import type { Question } from '@/constants/questions';
 import { CATEGORIES } from '@/constants/questions';
 import { useThemedStyles, useTheme } from '@/contexts/ThemeContext';
-import { optionPaletteForTheme } from '@/lib/ctaContrast';
+import { optionPaletteForTheme, paletteForCategory, CHIP_ALPHA_HEX } from '@/lib/ctaContrast';
 
 interface QuestionCardProps {
   question: Question;
@@ -18,6 +18,7 @@ export default function QuestionCard({ question, compact = false }: QuestionCard
   const { isDark } = useTheme();
   const optPal = optionPaletteForTheme(isDark);
   const category = CATEGORIES.find((c) => c.id === question.category);
+  const catPalette = category ? paletteForCategory(category.color, isDark) : null;
 
   return (
     <Pressable
@@ -27,10 +28,10 @@ export default function QuestionCard({ question, compact = false }: QuestionCard
         pressed && styles.pressed,
       ]}
     >
-      {category && (
-        <View style={[styles.categoryBadge, { backgroundColor: `${category.color}20` }]}>
+      {category && catPalette && (
+        <View style={[styles.categoryBadge, { backgroundColor: `${category.color}${CHIP_ALPHA_HEX}` }]}>
           <Text style={styles.categoryEmoji}>{category.emoji}</Text>
-          <Text style={[styles.categoryLabel, { color: category.color }]}>
+          <Text style={[styles.categoryLabel, { color: catPalette.surfaceChipText }]}>
             {category.label}
           </Text>
         </View>
