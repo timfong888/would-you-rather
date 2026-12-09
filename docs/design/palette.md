@@ -12,10 +12,11 @@ Screens never read a raw hex or `colors.textMuted` for real (non-decorative) tex
 
 | Role | Used for | Min contrast | Measured against |
 |------|----------|--------------|-----------------|
-| `accentText` | Category chip label, outline-button text, back/nav links | **4.5 : 1** | `pageBg` |
+| `accentText` | Outline-button text, back/nav links | **4.5 : 1** | Harder of `pageBg` and `surface` (dark: `surface`; light: `pageBg`) |
+| `chipText` | Category chip label (drawn on tinted chip bg) | **4.5 : 1** | `catColor`@12.5% composited over `pageBg` |
 | `ctaFill` | Primary filled CTA background (share, play another, confirm) | **3.0 : 1** | `pageBg` |
 | `onCta` | Text drawn on `ctaFill` | **4.5 : 1** | `ctaFill` |
-| `border` | Option outlines, heart badge border, card borders, progress fill | **3.0 : 1** | `pageBg` |
+| `border` | Option outlines, heart badge border, card borders, progress fill | **3.0 : 1** | Harder of `pageBg` and `surface` (dark: `surface`; light: `pageBg`) |
 
 Theme-level typography roles (from `constants/theme.ts`):
 
@@ -35,11 +36,14 @@ Theme-level typography roles (from `constants/theme.ts`):
 Given a category colour `C` and a boolean `isDark`:
 
 ```
-pageBg = isDark ? '#12121F' : '#F5E6F0'
+pageBg   = isDark ? '#12121F' : '#F5E6F0'
+surface  = isDark ? '#1E1E32' : '#FFFFFF'
+target   = harder of (pageBg, surface) = isDark ? surface : pageBg
 
-accentText = adjust(C, pageBg, minRatio=4.5, direction=lighter-on-dark)
-ctaFill    = adjust(C, pageBg, minRatio=3.0, then ensure onCta ≥ 4.5)
-border     = adjust(C, pageBg, minRatio=3.0, direction=lighter-on-dark)
+accentText = adjust(C, target,  minRatio=4.5, direction=lighter-on-dark)
+chipText   = adjust(C, chipBg,  minRatio=4.5)   where chipBg = composite(C, 12.5%, pageBg)
+ctaFill    = adjust(C, pageBg,  minRatio=3.0, then ensure onCta ≥ 4.5)
+border     = adjust(C, target,  minRatio=3.0, direction=lighter-on-dark)
 ```
 
 `adjust` shifts the HSL lightness of `C` in the given direction (lighter on a dark page, darker on a light page) until the WCAG contrast formula yields the target ratio.
@@ -52,7 +56,7 @@ The same hue is preserved throughout — the palette stays on-brand for every ca
 
 | Element | Style property | Use |
 |---------|---------------|-----|
-| Category chip label | `color` | `palette.accentText` |
+| Category chip label | `color` | `palette.chipText` |
 | Option A/B unselected border | `borderColor` | `palette.border` |
 | Option A/B selected border | `borderColor` | `colors.optionA/B` (brand purple / pink) |
 | Heart ♥ divider border | `borderColor` | `palette.border` |

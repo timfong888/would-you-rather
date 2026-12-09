@@ -25,7 +25,7 @@ import { useUnlocked } from '@/contexts/UnlockedContext';
 import { questionGate } from '@/lib/access';
 import { replaceWhenReady } from '@/lib/navigateWhenReady';
 import { useThemedStyles, useTheme } from '@/contexts/ThemeContext';
-import { paletteForCategory } from '@/lib/ctaContrast';
+import { paletteForCategory, CHIP_ALPHA_HEX } from '@/lib/ctaContrast';
 import { useAnalytics } from '@/contexts/AnalyticsContext';
 import { track, buildShareUrl, trackVoteForActivation } from '@/lib/analytics';
 import { shareLink, shareEvents, SHARE_FEEDBACK } from '@/lib/shareQuestion';
@@ -460,7 +460,7 @@ export default function GameScreen() {
       {/* Category + Progress Header */}
       {category && (
         <View style={styles.progressHeader}>
-          <View style={[styles.categoryBadge, { backgroundColor: `${catColor}20` }]}>
+          <View style={[styles.categoryBadge, { backgroundColor: `${catColor}${CHIP_ALPHA_HEX}` }]}>
             <Text style={styles.categoryEmoji}>{category.emoji}</Text>
             <Text style={[styles.categoryLabel, { color: palette.chipText }]}>
               {category.label.toUpperCase()}

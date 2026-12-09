@@ -79,9 +79,15 @@ export const DARK_TEXT = '#10131F';
 const DARK_BG = '#12121F';
 const LIGHT_BG = '#F5E6F0';
 
-/** Surface (card) backgrounds from constants/theme.ts — darker than pageBg in dark mode,
- *  so the harder target for accentText calibration. */
+/** Surface (card) backgrounds from constants/theme.ts — lighter than pageBg in dark mode,
+ *  so the harder target for accentText and border calibration. */
 const DARK_SURFACE = '#1E1E32';
+
+/** Hex opacity suffix for the category-colour chip background (0x20 = 12.5% alpha).
+ *  Exported so app/game/[id].tsx and tests share one source of truth. */
+export const CHIP_ALPHA_HEX = '20';
+/** Chip alpha as a decimal fraction. */
+export const CHIP_ALPHA = 0x20 / 255; // 0.12549…
 
 export interface CtaTokens {
   ctaBg: string;
@@ -102,7 +108,7 @@ export interface CategoryPalette {
   ctaFill: string;
   /** White or near-black at ≥4.5:1 on ctaFill. Use for text on filled CTAs. */
   onCta: string;
-  /** Category colour adjusted to ≥3:1 vs pageBg. Use for outlines, dividers, card borders, progress fill. */
+  /** Category colour adjusted to ≥3:1 vs harder of pageBg and surface. Use for outlines, dividers, card borders, progress fill. */
   border: string;
 }
 
@@ -174,15 +180,17 @@ export function paletteForCategory(categoryColor: string, isDark: boolean): Cate
     accentText = shiftToMeetRatio(accentText, accentTarget, 4.5, !bgIsLight);
   }
 
-  // border: category colour at ≥3:1 vs page (outline elements, dividers, progress fill)
+  // border: ≥3:1 vs harder of pageBg and surface (option cards, result banner, match card all use surface).
+  // In dark mode surface (#1E1E32) is lighter than pageBg, making it the harder target.
+  // In light mode pageBg (#F5E6F0) is harder than pure-white surface (#FFFFFF).
+  const borderTarget = isDark ? DARK_SURFACE : pageBg;
   let border = categoryColor;
-  if (contrastRatio(border, pageBg) < 3.0) {
-    border = shiftToMeetRatio(border, pageBg, 3.0, !bgIsLight);
+  if (contrastRatio(border, borderTarget) < 3.0) {
+    border = shiftToMeetRatio(border, borderTarget, 3.0, !bgIsLight);
   }
 
   // chipText: category colour at ≥4.5:1 vs composited chip background
-  // The chip uses backgroundColor: `${catColor}20` = catColor @ hex 20 = 32/255 ≈ 0.1255 alpha over pageBg
-  const CHIP_ALPHA = 0x20 / 255; // 0.12549…
+  // The chip uses backgroundColor: `${catColor}${CHIP_ALPHA_HEX}` = catColor @ 12.5% alpha over pageBg
   const chipBg = compositeColors(categoryColor, CHIP_ALPHA, pageBg);
   const chipBgIsLight = relativeLuminance(chipBg) > 0.5;
   let chipText = categoryColor;

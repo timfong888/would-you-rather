@@ -86,15 +86,19 @@ function compositeColors(fg, alpha, bg) {
   return '#'+[r,g,b].map(c=>Math.min(255,Math.max(0,c)).toString(16).padStart(2,'0')).join('');
 }
 
+const CHIP_ALPHA = 0x20 / 255; // 12.5% — matches lib/ctaContrast.ts CHIP_ALPHA export
+
 function paletteForCategory(categoryColor, isDark) {
   const pageBg = isDark ? '#12121F' : '#F5E6F0';
+  const surface = isDark ? '#1E1E32' : '#FFFFFF';
   const bgIsLight = relativeLuminance(pageBg) > 0.5;
   const { ctaBg: ctaFill, ctaText: onCta } = ctaTokensForTheme(categoryColor, isDark);
+  const accentTarget = isDark ? surface : pageBg;
   let accentText = categoryColor;
-  if (contrastRatio(accentText, pageBg) < 4.5) accentText = shiftToMeetRatio(accentText, pageBg, 4.5, !bgIsLight);
+  if (contrastRatio(accentText, accentTarget) < 4.5) accentText = shiftToMeetRatio(accentText, accentTarget, 4.5, !bgIsLight);
+  const borderTarget = isDark ? surface : pageBg;
   let border = categoryColor;
-  if (contrastRatio(border, pageBg) < 3.0) border = shiftToMeetRatio(border, pageBg, 3.0, !bgIsLight);
-  const CHIP_ALPHA = 0x20/255;
+  if (contrastRatio(border, borderTarget) < 3.0) border = shiftToMeetRatio(border, borderTarget, 3.0, !bgIsLight);
   const chipBg = compositeColors(categoryColor, CHIP_ALPHA, pageBg);
   const chipBgIsLight = relativeLuminance(chipBg) > 0.5;
   let chipText = categoryColor;
@@ -132,8 +136,7 @@ function questionCard(cat, isDark) {
   const optionA = isDark ? '#7A74F0' : '#5C54E8';   // brand purple
   const optionB = isDark ? '#F05585' : '#E8316A';   // brand pink
 
-  const CHIP_ALPHA_DISPLAY = 0x20/255;
-  const chipBgForDisplay = compositeColors(cat.color, CHIP_ALPHA_DISPLAY, pal.pageBg);
+  const chipBgForDisplay = compositeColors(cat.color, CHIP_ALPHA, pal.pageBg);
   const ratios = [
     `accentText ${contrastRatio(pal.accentText, pal.pageBg).toFixed(1)}:1`,
     `chipText ${contrastRatio(pal.chipText, chipBgForDisplay).toFixed(1)}:1`,
