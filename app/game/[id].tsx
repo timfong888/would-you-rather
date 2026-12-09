@@ -241,15 +241,16 @@ export default function GameScreen() {
   }
 
   if (mustRedirect && category) {
+    const lockedPalette = paletteForCategory(category.color, isDark);
     return (
       <View style={styles.errorContainer}>
         <Text style={styles.errorText}>🔒 This question is part of {category.label}.</Text>
         <Pressable
           onPress={() => router.replace(`/unlock/${category.id}`)}
-          style={[styles.backButton, { backgroundColor: category.color }]}
+          style={[styles.backButton, { backgroundColor: lockedPalette.ctaFill }]}
           accessibilityRole="button"
         >
-          <Text style={styles.backButtonText}>Unlock {category.label}</Text>
+          <Text style={[styles.backButtonText, { color: lockedPalette.onCta }]}>Unlock {category.label}</Text>
         </Pressable>
         <Pressable onPress={() => router.replace(`/categories/${category.id}`)} accessibilityRole="button">
           <Text style={styles.errorText}>Back to the category</Text>
@@ -512,11 +513,11 @@ export default function GameScreen() {
         />
 
         <View style={styles.orDivider}>
-          <View style={styles.dividerLine} />
+          <View style={[styles.dividerLine, { backgroundColor: palette.border }]} />
           <View style={[styles.heartBadge, { borderColor: palette.border, backgroundColor: `${catColor}15` }]}>
             <Text style={[styles.heartText, { color: palette.border }]}>♥</Text>
           </View>
-          <View style={styles.dividerLine} />
+          <View style={[styles.dividerLine, { backgroundColor: palette.border }]} />
         </View>
 
         <OptionButton
@@ -564,6 +565,7 @@ export default function GameScreen() {
                 onPress={() => handleChallengeShare('game_challenge')}
                 style={({ pressed }) => [
                   styles.challengeButton,
+                  { borderColor: palette.border },
                   pressed && { opacity: 0.7 },
                 ]}
               >
@@ -850,7 +852,6 @@ function makeStyles(colors: ThemeColors) {
       alignItems: 'center',
       paddingVertical: SPACING.sm,
       borderWidth: 1,
-      borderColor: colors.border,
       borderRadius: RADIUS.full,
       backgroundColor: colors.surface,
       ...Platform.select({ web: { cursor: 'pointer' } }),

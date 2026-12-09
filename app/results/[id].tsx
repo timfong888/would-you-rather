@@ -16,7 +16,8 @@ import type { CategoryId } from '@/constants/questions';
 import VoteBar from '@/components/VoteBar';
 import { useTally } from '@/lib/useTally';
 import { INVITE_TITLE, INVITE_TEXT } from '@/lib/results';
-import { useThemedStyles } from '@/contexts/ThemeContext';
+import { useThemedStyles, useTheme } from '@/contexts/ThemeContext';
+import { paletteForCategory } from '@/lib/ctaContrast';
 import { useUnlocked } from '@/contexts/UnlockedContext';
 import { useAnalytics } from '@/contexts/AnalyticsContext';
 import { track, buildShareUrl } from '@/lib/analytics';
@@ -28,6 +29,7 @@ export default function ResultsScreen() {
   const { id, voted, cat } = useLocalSearchParams<{ id: string; voted: string; cat: string }>();
   const router = useRouter();
   const { styles, colors } = useThemedStyles(makeStyles);
+  const { isDark } = useTheme();
   const { openTranches } = useUnlocked();
   const [copyFeedback, setCopyFeedback] = useState<string | null>(null);
   const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -58,6 +60,7 @@ export default function ResultsScreen() {
   }
 
   const catColor = category?.color ?? colors.primary;
+  const palette = paletteForCategory(catColor, isDark);
 
   // Real percentages only (server, at or above the vote threshold); otherwise the invite.
   const hasCrowd = result.kind === 'percent';
@@ -251,14 +254,14 @@ export default function ResultsScreen() {
       {category && (
         <View style={[styles.categoryBadge, { backgroundColor: `${catColor}20` }]}>
           <Text style={styles.categoryEmoji}>{category.emoji}</Text>
-          <Text style={[styles.categoryLabel, { color: catColor }]}>
+          <Text style={[styles.categoryLabel, { color: palette.chipText }]}>
             {category.label.toUpperCase()}
           </Text>
         </View>
       )}
 
       {/* Result banner */}
-      <View style={styles.resultBanner}>
+      <View style={[styles.resultBanner, { borderColor: palette.border }]}>
         {safeVoted ? (
           <>
             <Text style={styles.resultEmoji}>
@@ -285,7 +288,7 @@ export default function ResultsScreen() {
       </View>
 
       {/* Question recap */}
-      <View style={styles.questionCard}>
+      <View style={[styles.questionCard, { borderColor: palette.border }]}>
         <Text style={styles.questionLabel}>Would you rather...</Text>
 
         <View style={styles.voteBars}>
@@ -329,7 +332,7 @@ export default function ResultsScreen() {
       </View>
 
       {/* Share card */}
-      <View style={styles.shareCard}>
+      <View style={[styles.shareCard, { borderColor: palette.border }]}>
         <View style={styles.shareCardHeader}>
           <Text style={styles.shareCardTitle}>Share & Challenge</Text>
           <Text style={styles.shareCardSub}>
@@ -373,7 +376,7 @@ export default function ResultsScreen() {
         {Platform.OS === 'web' && (
           <Pressable
             onPress={handleInstagramStories}
-            style={({ pressed }) => [styles.igButton, pressed && styles.buttonPressed]}
+            style={({ pressed }) => [styles.igButton, { borderColor: palette.border }, pressed && styles.buttonPressed]}
           >
             <Text style={styles.igButtonText}>📸  Instagram Stories</Text>
           </Pressable>
@@ -382,7 +385,7 @@ export default function ResultsScreen() {
         {/* TikTok share — includes category hashtags */}
         <Pressable
           onPress={handleTikTokShare}
-          style={({ pressed }) => [styles.igButton, pressed && styles.buttonPressed]}
+          style={({ pressed }) => [styles.igButton, { borderColor: palette.border }, pressed && styles.buttonPressed]}
         >
           <Text style={styles.igButtonText}>🎵  TikTok</Text>
         </Pressable>
@@ -401,22 +404,22 @@ export default function ResultsScreen() {
             onPress={handleNextQuestion}
             style={({ pressed }) => [
               styles.nextButton,
-              { backgroundColor: catColor },
+              { backgroundColor: palette.ctaFill },
               pressed && styles.buttonPressed,
             ]}
           >
-            <Text style={styles.nextButtonText}>{endsFreeSet ? 'See Results →' : 'Next Question →'}</Text>
+            <Text style={[styles.nextButtonText, { color: palette.onCta }]}>{endsFreeSet ? 'See Results →' : 'Next Question →'}</Text>
           </Pressable>
         ) : (
           <Pressable
             onPress={() => router.push(browseHrefFor(category?.id ?? question?.category))}
             style={({ pressed }) => [
               styles.nextButton,
-              { backgroundColor: catColor },
+              { backgroundColor: palette.ctaFill },
               pressed && styles.buttonPressed,
             ]}
           >
-            <Text style={styles.nextButtonText}>Explore Categories →</Text>
+            <Text style={[styles.nextButtonText, { color: palette.onCta }]}>Explore Categories →</Text>
           </Pressable>
         )}
 
@@ -424,10 +427,11 @@ export default function ResultsScreen() {
           onPress={() => router.push(`/game/${id}${cat ? `?cat=${cat}&idx=${currentIdx}` : ''}`)}
           style={({ pressed }) => [
             styles.replayButton,
+            { borderColor: palette.border },
             pressed && styles.buttonPressed,
           ]}
         >
-          <Text style={styles.replayButtonText}>Change my answer</Text>
+          <Text style={[styles.replayButtonText, { color: palette.accentText }]}>Change my answer</Text>
         </Pressable>
 
         <Pressable
@@ -500,7 +504,6 @@ function makeStyles(colors: ThemeColors) {
       alignItems: 'center',
       gap: SPACING.sm,
       borderWidth: 1,
-      borderColor: colors.border,
     },
     resultEmoji: {
       fontSize: 40,
@@ -523,7 +526,6 @@ function makeStyles(colors: ThemeColors) {
       padding: SPACING.lg,
       gap: SPACING.lg,
       borderWidth: 1,
-      borderColor: colors.border,
     },
     questionLabel: {
       color: colors.textSecondary,
@@ -544,7 +546,7 @@ function makeStyles(colors: ThemeColors) {
       gap: SPACING.xs,
     },
     yourChoiceLabel: {
-      color: colors.textMuted,
+      color: colors.textSecondary,
       fontSize: FONTS.sizes.xs,
       fontWeight: FONTS.weights.extrabold,
       textTransform: 'uppercase',
@@ -556,7 +558,7 @@ function makeStyles(colors: ThemeColors) {
       lineHeight: 18,
     },
     totalVotes: {
-      color: colors.textMuted,
+      color: colors.textSecondary,
       fontSize: FONTS.sizes.sm,
       textAlign: 'center',
     },
@@ -565,7 +567,6 @@ function makeStyles(colors: ThemeColors) {
       borderRadius: RADIUS.lg,
       padding: SPACING.lg,
       borderWidth: 1,
-      borderColor: colors.border,
       gap: SPACING.sm,
     },
     shareCardHeader: {
@@ -578,7 +579,7 @@ function makeStyles(colors: ThemeColors) {
       fontWeight: FONTS.weights.bold,
     },
     shareCardSub: {
-      color: colors.textMuted,
+      color: colors.textSecondary,
       fontSize: FONTS.sizes.xs,
       lineHeight: 16,
     },
@@ -595,7 +596,7 @@ function makeStyles(colors: ThemeColors) {
       fontWeight: FONTS.weights.bold,
     },
     shareButtonHint: {
-      color: colors.textMuted,
+      color: colors.textSecondary,
       fontSize: FONTS.sizes.xs,
       textAlign: 'center',
       lineHeight: 16,
@@ -622,7 +623,6 @@ function makeStyles(colors: ThemeColors) {
       paddingVertical: SPACING.md,
       alignItems: 'center',
       borderWidth: 1,
-      borderColor: colors.border,
       ...Platform.select({ web: { cursor: 'pointer' } }),
     },
     igButtonText: {
@@ -631,7 +631,7 @@ function makeStyles(colors: ThemeColors) {
       fontWeight: FONTS.weights.medium,
     },
     shareLink: {
-      color: colors.textMuted,
+      color: colors.textSecondary,
       fontSize: FONTS.sizes.xs,
       textAlign: 'center',
       marginTop: SPACING.xs,
@@ -654,7 +654,6 @@ function makeStyles(colors: ThemeColors) {
     },
     replayButton: {
       borderWidth: 1.5,
-      borderColor: colors.border,
       borderRadius: RADIUS.full,
       paddingVertical: SPACING.md,
       alignItems: 'center',
@@ -673,7 +672,7 @@ function makeStyles(colors: ThemeColors) {
       ...Platform.select({ web: { cursor: 'pointer' } }),
     },
     homeButton2Text: {
-      color: colors.textMuted,
+      color: colors.textSecondary,
       fontSize: FONTS.sizes.md,
     },
     buttonPressed: {
