@@ -564,7 +564,7 @@ export default function GameScreen() {
             >
               <Text style={[
                 styles.confirmButtonText,
-                !selected && styles.confirmButtonTextDisabled,
+                selected ? { color: palette.onCta } : styles.confirmButtonTextDisabled,
               ]}>
                 {selected ? 'CONFIRM PREFERENCE' : 'PICK AN OPTION FIRST'}
               </Text>
