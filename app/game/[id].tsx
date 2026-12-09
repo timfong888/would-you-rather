@@ -25,7 +25,7 @@ import { useUnlocked } from '@/contexts/UnlockedContext';
 import { questionGate } from '@/lib/access';
 import { replaceWhenReady } from '@/lib/navigateWhenReady';
 import { useThemedStyles, useTheme } from '@/contexts/ThemeContext';
-import { ctaTokensForTheme } from '@/lib/ctaContrast';
+import { paletteForCategory } from '@/lib/ctaContrast';
 import { useAnalytics } from '@/contexts/AnalyticsContext';
 import { track, buildShareUrl, trackVoteForActivation } from '@/lib/analytics';
 import { shareLink, shareEvents, SHARE_FEEDBACK } from '@/lib/shareQuestion';
@@ -259,7 +259,7 @@ export default function GameScreen() {
   }
 
   const catColor = category?.color ?? colors.magenta;
-  const cta = ctaTokensForTheme(catColor, isDark);
+  const palette = paletteForCategory(catColor, isDark);
   const isLastInCategory = catId ? currentIdx >= totalInCategory - 1 : false;
   const nextIdx = currentIdx + 1;
   const nextQuestion = catId && nextIdx < categoryQuestions.length ? categoryQuestions[nextIdx] : null;
@@ -462,7 +462,7 @@ export default function GameScreen() {
         <View style={styles.progressHeader}>
           <View style={[styles.categoryBadge, { backgroundColor: `${catColor}20` }]}>
             <Text style={styles.categoryEmoji}>{category.emoji}</Text>
-            <Text style={[styles.categoryLabel, { color: cta.ctaBg }]}>
+            <Text style={[styles.categoryLabel, { color: palette.accentText }]}>
               {category.label.toUpperCase()}
             </Text>
           </View>
@@ -481,7 +481,7 @@ export default function GameScreen() {
             style={[
               styles.progressFill,
               {
-                backgroundColor: catColor,
+                backgroundColor: palette.border,
                 width: `${((currentIdx + (confirmed ? 1 : 0)) / totalInCategory) * 100}%` as any,
               },
             ]}
@@ -491,7 +491,7 @@ export default function GameScreen() {
 
       {/* Opened from a share link: say what one tap does (#134). */}
       {arrivedViaShare && !confirmed && (
-        <Text style={[styles.recipientIntro, { color: cta.ctaBg }]} testID="recipient-intro">
+        <Text style={[styles.recipientIntro, { color: palette.accentText }]} testID="recipient-intro">
           {recipientIntro(isKidsCategory, friend)}
         </Text>
       )}
@@ -508,12 +508,13 @@ export default function GameScreen() {
           onPress={() => handleOptionPress('A')}
           disabled={confirmed}
           percentage={pctFor('A')}
+          borderColorOverride={palette.border}
         />
 
         <View style={styles.orDivider}>
           <View style={styles.dividerLine} />
-          <View style={[styles.heartBadge, { borderColor: `${catColor}60`, backgroundColor: `${catColor}15` }]}>
-            <Text style={[styles.heartText, { color: catColor }]}>♥</Text>
+          <View style={[styles.heartBadge, { borderColor: palette.border, backgroundColor: `${catColor}15` }]}>
+            <Text style={[styles.heartText, { color: palette.border }]}>♥</Text>
           </View>
           <View style={styles.dividerLine} />
         </View>
@@ -525,6 +526,7 @@ export default function GameScreen() {
           onPress={() => handleOptionPress('B')}
           disabled={confirmed}
           percentage={pctFor('B')}
+          borderColorOverride={palette.border}
         />
       </View>
 
@@ -541,7 +543,7 @@ export default function GameScreen() {
               disabled={!selected}
               style={({ pressed }) => [
                 styles.confirmButton,
-                { backgroundColor: selected ? catColor : colors.surfaceLight },
+                { backgroundColor: selected ? palette.ctaFill : colors.surfaceLight },
                 pressed && selected && styles.buttonPressed,
               ]}
             >
@@ -596,7 +598,7 @@ export default function GameScreen() {
           </>
         ) : (
           <>
-            <View style={[styles.resultBanner, { borderColor: `${catColor}40` }]}>
+            <View style={[styles.resultBanner, { borderColor: palette.border }]}>
               <Text style={styles.resultBannerEmoji}>
                 {result.kind !== 'percent'
                   ? '✨'
@@ -619,7 +621,7 @@ export default function GameScreen() {
             </View>
 
             {((outcome && matchLine !== null) || asked) && (
-              <View style={[styles.matchCard, { borderColor: `${catColor}60` }]} testID="match-card">
+              <View style={[styles.matchCard, { borderColor: palette.border }]} testID="match-card">
                 <Text style={styles.matchTitle}>
                   {uiText(isKidsCategory, outcome === 'matched' ? 'icon_matched' : outcome === 'different' ? 'icon_different' : 'icon_asked')}
                   {headingFor(isKidsCategory, outcome ?? 'asked')}
@@ -642,11 +644,11 @@ export default function GameScreen() {
                   testID="play-another"
                   style={({ pressed }) => [
                     styles.nextButton,
-                    { backgroundColor: cta.ctaBg },
+                    { backgroundColor: palette.ctaFill },
                     pressed && styles.buttonPressed,
                   ]}
                 >
-                  <Text style={[styles.nextButtonText, { color: cta.ctaText }]}>{uiText(isKidsCategory, 'recipient_play_another')}</Text>
+                  <Text style={[styles.nextButtonText, { color: palette.onCta }]}>{uiText(isKidsCategory, 'recipient_play_another')}</Text>
                 </Pressable>
                 <Pressable
                   onPress={handleSendBack}
@@ -654,11 +656,11 @@ export default function GameScreen() {
                   testID="send-back"
                   style={({ pressed }) => [
                     styles.shareButton,
-                    { borderColor: catColor },
+                    { borderColor: palette.border },
                     pressed && { opacity: 0.8 },
                   ]}
                 >
-                  <Text style={[styles.shareButtonText, { color: cta.ctaBg }]}>
+                  <Text style={[styles.shareButtonText, { color: palette.accentText }]}>
                     {copyFeedback ?? uiText(isKidsCategory, 'recipient_send_back')}
                   </Text>
                 </Pressable>
@@ -683,11 +685,11 @@ export default function GameScreen() {
               accessibilityLabel="Share this question"
               style={({ pressed }) => [
                 styles.shareCtaButton,
-                { backgroundColor: cta.ctaBg },
+                { backgroundColor: palette.ctaFill },
                 pressed && styles.buttonPressed,
               ]}
             >
-              <Text style={[styles.shareCtaButtonText, { color: cta.ctaText }]}>
+              <Text style={[styles.shareCtaButtonText, { color: palette.onCta }]}>
                 {copyFeedback ?? uiText(isKidsCategory, 'send_question')}
               </Text>
             </Pressable>
@@ -696,11 +698,11 @@ export default function GameScreen() {
               onPress={handleNext}
               style={({ pressed }) => [
                 styles.nextButtonSecondary,
-                { borderColor: catColor },
+                { borderColor: palette.border },
                 pressed && { opacity: 0.7 },
               ]}
             >
-              <Text style={[styles.nextButtonText, { color: catColor }]}>
+              <Text style={[styles.nextButtonText, { color: palette.accentText }]}>
                 {isLastInCategory || endsFreeSet ? 'SEE RESULTS →' : 'NEXT QUESTION →'}
               </Text>
             </Pressable>
@@ -773,7 +775,7 @@ function makeStyles(colors: ThemeColors) {
       letterSpacing: 1,
     },
     progressText: {
-      color: colors.textMuted,
+      color: colors.textSecondary,
       fontSize: FONTS.sizes.xs,
       fontWeight: FONTS.weights.bold,
       letterSpacing: 1.5,
@@ -842,7 +844,7 @@ function makeStyles(colors: ThemeColors) {
       letterSpacing: 2,
     },
     confirmButtonTextDisabled: {
-      color: colors.textMuted,
+      color: colors.textSecondary,
     },
     challengeButton: {
       alignItems: 'center',
@@ -880,7 +882,7 @@ function makeStyles(colors: ThemeColors) {
       }),
     },
     skipText: {
-      color: colors.textMuted,
+      color: colors.textSecondary,
       fontSize: FONTS.sizes.md,
     },
     matchCard: {
@@ -964,7 +966,7 @@ function makeStyles(colors: ThemeColors) {
       letterSpacing: 0.5,
     },
     disclosure: {
-      color: colors.textMuted,
+      color: colors.textSecondary,
       fontSize: FONTS.sizes.sm,
       textAlign: 'center',
     },
@@ -973,7 +975,7 @@ function makeStyles(colors: ThemeColors) {
       transform: [{ scale: 0.98 }],
     },
     hint: {
-      color: colors.textMuted,
+      color: colors.textSecondary,
       fontSize: FONTS.sizes.sm,
       textAlign: 'center',
       fontStyle: 'italic',
@@ -1002,7 +1004,7 @@ function makeStyles(colors: ThemeColors) {
       gap: SPACING.md,
     },
     leaveActionText: {
-      color: colors.textMuted,
+      color: colors.textSecondary,
       fontSize: FONTS.sizes.sm,
       fontWeight: FONTS.weights.medium,
       letterSpacing: 0.3,

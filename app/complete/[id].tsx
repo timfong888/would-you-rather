@@ -28,7 +28,8 @@ import { useUnlocked, WEB_FREE_UNLOCK } from '@/contexts/UnlockedContext';
 
 // Inline env test so the minifier drops the marker string when the flag is off (see app/unlock/[id].tsx).
 const WEB_FREE_UI = Platform.OS === 'web' && process.env.EXPO_PUBLIC_WEB_FREE_UNLOCK === '1' && WEB_FREE_UNLOCK;
-import { useThemedStyles } from '@/contexts/ThemeContext';
+import { useThemedStyles, useTheme } from '@/contexts/ThemeContext';
+import { paletteForCategory } from '@/lib/ctaContrast';
 import VoteBar from '@/components/VoteBar';
 import { useAnalytics } from '@/contexts/AnalyticsContext';
 import { track, buildShareUrl } from '@/lib/analytics';
@@ -45,6 +46,7 @@ export default function CompleteScreen() {
   const router = useRouter();
   const { openTranches, priceForCategory } = useUnlocked();
   const { styles, colors } = useThemedStyles(makeStyles);
+  const { isDark } = useTheme();
   const anim = useRef(new Animated.Value(0)).current;
   const [copyFeedback, setCopyFeedback] = useState<string | null>(null);
   const { incomingLinkId, incomingGeneration, visitorId } = useAnalytics();
@@ -150,6 +152,7 @@ export default function CompleteScreen() {
   }
 
   const catColor = category.color;
+  const palette = paletteForCategory(catColor, isDark);
   const access = openTranches(category);
   // "Completed" is the open run from question 1 (the free set plus consecutive owned tranches);
   // what's left is the upsell: the next tranche to open.
@@ -179,7 +182,7 @@ export default function CompleteScreen() {
         {/* Completion Header */}
         <View style={[styles.completionHeader, { borderColor: `${catColor}30`, backgroundColor: `${catColor}10` }]}>
           <Text style={styles.completionEmoji}>🏁</Text>
-          <Text style={[styles.completionTitle, { color: catColor }]} accessibilityRole="header">
+          <Text style={[styles.completionTitle, { color: palette.accentText }]} accessibilityRole="header">
             {remaining > 0 ? `You've finished the free part of ${category.label}` : `You've finished ${category.label}`}
           </Text>
           <Text style={styles.completionSubtitle}>
@@ -307,11 +310,11 @@ export default function CompleteScreen() {
             onPress={() => router.push(browseHrefFor(category.id))}
             style={({ pressed }) => [
               styles.exploreCta,
-              { borderColor: catColor },
+              { borderColor: palette.border },
               pressed && { opacity: 0.8 },
             ]}
           >
-            <Text style={[styles.exploreCtaText, { color: catColor }]}>ALL CATEGORIES →</Text>
+            <Text style={[styles.exploreCtaText, { color: palette.accentText }]}>ALL CATEGORIES →</Text>
           </Pressable>
 
           <Pressable
@@ -397,7 +400,7 @@ function makeStyles(colors: ThemeColors) {
       textAlign: 'center',
     },
     completionSubtitle: {
-      color: colors.textMuted,
+      color: colors.textSecondary,
       fontSize: FONTS.sizes.sm,
       letterSpacing: 2,
       fontWeight: FONTS.weights.bold,
@@ -427,13 +430,13 @@ function makeStyles(colors: ThemeColors) {
       backgroundColor: colors.border,
     },
     orText: {
-      color: colors.textMuted,
+      color: colors.textSecondary,
       fontSize: FONTS.sizes.xs,
       fontWeight: FONTS.weights.bold,
       letterSpacing: 2,
     },
     totalVotesText: {
-      color: colors.textMuted,
+      color: colors.textSecondary,
       fontSize: FONTS.sizes.sm,
       textAlign: 'center',
     },
@@ -587,7 +590,7 @@ function makeStyles(colors: ThemeColors) {
       ...Platform.select({ web: { cursor: 'pointer' } }),
     },
     homeLinkText: {
-      color: colors.textMuted,
+      color: colors.textSecondary,
       fontSize: FONTS.sizes.sm,
     },
   });

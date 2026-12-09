@@ -17,6 +17,8 @@ interface OptionButtonProps {
   disabled?: boolean;
   /** Real share of voters who chose this option (0-100). Omit to show no result. */
   percentage?: number;
+  /** Override the unselected border colour (use palette.border for ≥3:1 contrast). */
+  borderColorOverride?: string;
 }
 
 export default function OptionButton({
@@ -26,6 +28,7 @@ export default function OptionButton({
   onPress,
   disabled,
   percentage,
+  borderColorOverride,
 }: OptionButtonProps) {
   const { styles, colors } = useThemedStyles(makeStyles);
 
@@ -39,7 +42,7 @@ export default function OptionButton({
       style={({ pressed }) => [
         styles.container,
         {
-          borderColor: selected ? baseColor : colors.border,
+          borderColor: selected ? baseColor : (borderColorOverride ?? colors.border),
           backgroundColor: selected ? `${baseColor}15` : colors.surface,
           transform: [{ scale: pressed && !disabled ? 0.98 : 1 }],
         },
@@ -66,7 +69,7 @@ export default function OptionButton({
               ]}
             />
           </View>
-          <Text style={[styles.consensusPct, { color: selected ? baseColor : colors.textMuted }]}>
+          <Text style={[styles.consensusPct, { color: selected ? baseColor : colors.textSecondary }]}>
             {percentage}%
           </Text>
           <Text style={styles.consensusLabel}>VOTER CONSENSUS</Text>
@@ -143,7 +146,7 @@ function makeStyles(colors: ThemeColors) {
       textAlign: 'right',
     },
     consensusLabel: {
-      color: colors.textMuted,
+      color: colors.textSecondary,
       fontSize: 9,
       fontWeight: FONTS.weights.semibold,
       letterSpacing: 0.8,
