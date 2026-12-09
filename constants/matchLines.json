@@ -6,6 +6,10 @@
       "different": "You and the person who sent this picked differently",
       "asked": "You picked one. Tell them so they can see if you match."
     },
+    "verdict": {
+      "matched": "Same pick.",
+      "different": "Split decision."
+    },
     "matched": [
       "Same brain, apparently.",
       "Great minds… or equally questionable ones.",
@@ -58,6 +62,10 @@
       "matched": "You matched the person who sent this",
       "different": "You and the person who sent this picked differently",
       "asked": "You picked one. Tell them what you picked."
+    },
+    "verdict": {
+      "matched": "Same pick!",
+      "different": "Split decision!"
     },
     "matched": [
       "Same pick! Tell them why you picked it.",

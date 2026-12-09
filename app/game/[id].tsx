@@ -7,6 +7,8 @@ import {
   Pressable,
   Platform,
   Share,
+  Animated,
+  AccessibilityInfo,
 } from 'react-native';
 import { useLocalSearchParams, useRouter, useFocusEffect, useRootNavigationState } from 'expo-router';
 import { browseHrefFor } from '@/lib/browse';
@@ -29,8 +31,8 @@ import { ctaTokensForTheme } from '@/lib/ctaContrast';
 import { useAnalytics } from '@/contexts/AnalyticsContext';
 import { track, buildShareUrl, trackVoteForActivation } from '@/lib/analytics';
 import { shareLink, shareEvents, SHARE_FEEDBACK } from '@/lib/shareQuestion';
-import { SHARE_PROMPT } from '@/lib/shareInvite';
-import { decodeFriend, matchOutcome, pickLine, headingFor, shareText, uiText, matchEvent } from '@/lib/matchShare';
+import { sharePrompt } from '@/lib/shareInvite';
+import { decodeFriend, matchOutcome, pickLine, headingFor, verdictFor, shareText, uiText, matchEvent } from '@/lib/matchShare';
 import { castVote, fetchTally, getLockedChoice } from '@/lib/votes';
 import { reconcileChoice } from '@/lib/votes-core';
 import { formatResult, INVITE_TITLE, INVITE_TEXT, type ResultDisplay } from '@/lib/results';
@@ -75,6 +77,11 @@ export default function GameScreen() {
   const scrollRef = useRef<ScrollView>(null);
   const actionsY = useRef(0);
   const { incomingLinkId, incomingGeneration, visitorId } = useAnalytics();
+  const revealAnim = useRef(new Animated.Value(0)).current;
+  const [reduceMotion, setReduceMotion] = useState(false);
+  useEffect(() => {
+    AccessibilityInfo.isReduceMotionEnabled().then(setReduceMotion).catch(() => {});
+  }, []);
 
   const question = getQuestionById(id);
   // The category always comes from the question itself (the URL's `cat` is a
@@ -187,8 +194,8 @@ export default function GameScreen() {
       track(ev.name, ev.props);
     }
 
-    // The link card shows the question, so the text is only an invitation (#186).
-    await runShare(shareUrl, SHARE_PROMPT);
+    // The link card shows the question, so the text is only an invitation (#521).
+    await runShare(shareUrl, sharePrompt(isKidsCategory, myPick !== 'ask'));
   }, [question, catId, id, selected, confirmed, incomingGeneration, incomingLinkId, visitorId, isKidsCategory, runShare]);
 
   // Match share (#92): once this player has an answer, compare it with the friend's pick
@@ -220,6 +227,14 @@ export default function GameScreen() {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [outcome, question?.id]);
+
+  useEffect(() => {
+    if (!outcome && !asked) return;
+    revealAnim.setValue(0);
+    if (reduceMotion) { revealAnim.setValue(1); return; }
+    Animated.timing(revealAnim, { toValue: 1, duration: 350, useNativeDriver: true }).start();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [outcome, asked, reduceMotion]);
 
   if (!question) {
     return (
@@ -619,48 +634,78 @@ export default function GameScreen() {
             </View>
 
             {((outcome && matchLine !== null) || asked) && (
-              <View style={[styles.matchCard, { borderColor: `${catColor}60` }]} testID="match-card">
+              <Animated.View
+                style={[
+                  styles.matchCard,
+                  { borderColor: `${catColor}60` },
+                  {
+                    opacity: revealAnim,
+                    transform: [{ translateY: revealAnim.interpolate({ inputRange: [0, 1], outputRange: [12, 0] }) }],
+                  },
+                ]}
+                testID="match-card"
+              >
+                {/* Heading — kept for screen readers and the browserless tests */}
                 <Text style={styles.matchTitle}>
                   {uiText(isKidsCategory, outcome === 'matched' ? 'icon_matched' : outcome === 'different' ? 'icon_different' : 'icon_asked')}
                   {headingFor(isKidsCategory, outcome ?? 'asked')}
                 </Text>
-                {outcome && <Text style={styles.matchLine}>{matchLine}</Text>}
-                {friendPick && (
-                  <Text style={styles.theyPicked} testID="they-picked">
-                    {theyPickedLine(isKidsCategory, friendPick === 'A' ? question.optionA : question.optionB)}
+
+                {/* Side-by-side reveal (#521) */}
+                {outcome && friendPick && selected && (
+                  <View style={styles.matchReveal} testID="they-picked">
+                    <View style={styles.matchSide}>
+                      <Text style={styles.matchSideLabel}>You</Text>
+                      <Text style={styles.matchSideOption}>{selected === 'A' ? question.optionA : question.optionB}</Text>
+                    </View>
+                    <Text style={[styles.matchVs, { color: catColor }]}>vs</Text>
+                    <View style={styles.matchSide}>
+                      <Text style={styles.matchSideLabel}>Them</Text>
+                      <Text style={styles.matchSideOption}>{friendPick === 'A' ? question.optionA : question.optionB}</Text>
+                    </View>
+                  </View>
+                )}
+
+                {/* Short verdict */}
+                {outcome && (
+                  <Text style={[styles.matchVerdict, { color: catColor }]}>
+                    {verdictFor(isKidsCategory, outcome)}
                   </Text>
                 )}
-              </View>
+
+                {/* Fun line */}
+                {outcome && <Text style={styles.matchLine}>{matchLine}</Text>}
+              </Animated.View>
             )}
 
-            {/* Recipient next steps (#134): play more, or send one back. */}
+            {/* Recipient next steps (#134, #521): send one back (primary), play more (secondary). */}
             {arrivedViaShare && (
               <View style={styles.recipientActions} testID="recipient-actions">
                 <Pressable
-                  onPress={handlePlayAnother}
+                  onPress={handleSendBack}
                   accessibilityRole="button"
-                  testID="play-another"
+                  testID="send-back"
                   style={({ pressed }) => [
                     styles.nextButton,
                     { backgroundColor: cta.ctaBg },
                     pressed && styles.buttonPressed,
                   ]}
                 >
-                  <Text style={[styles.nextButtonText, { color: cta.ctaText }]}>{uiText(isKidsCategory, 'recipient_play_another')}</Text>
+                  <Text style={[styles.nextButtonText, { color: cta.ctaText }]}>
+                    {copyFeedback ?? uiText(isKidsCategory, 'recipient_send_back')}
+                  </Text>
                 </Pressable>
                 <Pressable
-                  onPress={handleSendBack}
+                  onPress={handlePlayAnother}
                   accessibilityRole="button"
-                  testID="send-back"
+                  testID="play-another"
                   style={({ pressed }) => [
                     styles.shareButton,
                     { borderColor: catColor },
                     pressed && { opacity: 0.8 },
                   ]}
                 >
-                  <Text style={[styles.shareButtonText, { color: cta.ctaBg }]}>
-                    {copyFeedback ?? uiText(isKidsCategory, 'recipient_send_back')}
-                  </Text>
+                  <Text style={[styles.shareButtonText, { color: cta.ctaBg }]}>{uiText(isKidsCategory, 'recipient_play_another')}</Text>
                 </Pressable>
                 {showGetApp && (
                   <Pressable
@@ -894,6 +939,37 @@ function makeStyles(colors: ThemeColors) {
       color: colors.text,
       fontSize: FONTS.sizes.md,
       fontWeight: FONTS.weights.bold,
+    },
+    matchReveal: {
+      flexDirection: 'row',
+      alignItems: 'flex-start',
+      gap: SPACING.sm,
+    },
+    matchSide: {
+      flex: 1,
+      gap: 2,
+    },
+    matchSideLabel: {
+      color: colors.textMuted,
+      fontSize: FONTS.sizes.xs,
+      fontWeight: FONTS.weights.bold,
+      letterSpacing: 1,
+      textTransform: 'uppercase' as const,
+    },
+    matchSideOption: {
+      color: colors.text,
+      fontSize: FONTS.sizes.sm,
+      fontWeight: FONTS.weights.semibold,
+    },
+    matchVs: {
+      fontSize: FONTS.sizes.sm,
+      fontWeight: FONTS.weights.bold,
+      marginTop: 18,
+    },
+    matchVerdict: {
+      fontSize: FONTS.sizes.lg,
+      fontWeight: FONTS.weights.extrabold,
+      letterSpacing: 0.3,
     },
     matchLine: {
       color: colors.textSecondary,
