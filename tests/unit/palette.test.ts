@@ -3,10 +3,11 @@
  * This test fails on main (before this branch) because paletteForCategory does not exist there.
  *
  * Role minimums (see docs/design/palette.md):
- *   accentText vs pageBg  >= 4.5:1
- *   ctaFill    vs pageBg  >= 3.0:1
- *   onCta      vs ctaFill >= 4.5:1
- *   border     vs pageBg  >= 3.0:1
+ *   accentText vs pageBg           >= 4.5:1
+ *   chipText   vs composited chipBg >= 4.5:1   (chipBg = catColor@12.5% over pageBg)
+ *   ctaFill    vs pageBg           >= 3.0:1
+ *   onCta      vs ctaFill          >= 4.5:1
+ *   border     vs pageBg           >= 3.0:1
  *
  * Additional: recipient-actions screen elements (play-another, send-back, match-card,
  * result-banner, heart-divider) all use the same palette roles, so covering the roles
@@ -15,8 +16,10 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { CATEGORIES } from '../../constants/questions';
-import { paletteForCategory, contrastRatio } from '../../lib/ctaContrast';
+import { paletteForCategory, contrastRatio, compositeColors } from '../../lib/ctaContrast';
 import { DARK_COLORS, LIGHT_COLORS } from '../../constants/theme';
+
+const CHIP_ALPHA = 0x20 / 255; // matches app/game/[id].tsx: backgroundColor: `${catColor}20`
 
 const DARK_BG = '#12121F';
 const LIGHT_BG = '#F5E6F0';
@@ -37,6 +40,15 @@ for (const category of CATEGORIES) {
         assert.ok(
           ratio >= 4.5,
           `${category.id} ${theme}: accentText ${pal.accentText} on ${pageBg} = ${ratio.toFixed(2)}:1 (need 4.5)`,
+        );
+      });
+
+      test('chipText vs composited chipBg >= 4.5:1', () => {
+        const chipBg = compositeColors(category.color, CHIP_ALPHA, pageBg);
+        const ratio = contrastRatio(pal.chipText, chipBg);
+        assert.ok(
+          ratio >= 4.5,
+          `${category.id} ${theme}: chipText ${pal.chipText} on chipBg ${chipBg} (${category.color}@12.5% over ${pageBg}) = ${ratio.toFixed(2)}:1 (need 4.5)`,
         );
       });
 
