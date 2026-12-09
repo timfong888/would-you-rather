@@ -89,6 +89,12 @@ export const CHIP_ALPHA_HEX = '20';
 /** Chip alpha as a decimal fraction. */
 export const CHIP_ALPHA = 0x20 / 255; // 0.12549…
 
+/** Hex opacity suffix for the category-colour hero background (0x10 = 6.25% alpha).
+ *  Used by app/complete/[id].tsx and app/categories/[id].tsx hero sections. */
+export const HERO_ALPHA_HEX = '10';
+/** Hero alpha as a decimal fraction. */
+export const HERO_ALPHA = 0x10 / 255; // 0.06275…
+
 export interface CtaTokens {
   ctaBg: string;
   ctaText: string;
@@ -104,6 +110,8 @@ export interface CategoryPalette {
   accentText: string;
   /** Category colour adjusted to ≥4.5:1 vs composited chip bg (catColor@12.5% over pageBg). Use for chip labels. */
   chipText: string;
+  /** Category colour adjusted to ≥4.5:1 vs composited hero bg (catColor@6.25% over pageBg). Use for hero/completion titles. */
+  heroText: string;
   /** Category colour adjusted to ≥3:1 vs pageBg with text ≥4.5:1 on it. Use for filled CTAs. */
   ctaFill: string;
   /** White or near-black at ≥4.5:1 on ctaFill. Use for text on filled CTAs. */
@@ -198,5 +206,14 @@ export function paletteForCategory(categoryColor: string, isDark: boolean): Cate
     chipText = shiftToMeetRatio(chipText, chipBg, 4.5, !chipBgIsLight);
   }
 
-  return { pageBg, accentText, chipText, ctaFill, onCta, border };
+  // heroText: category colour at ≥4.5:1 vs composited hero background
+  // Hero sections use backgroundColor: `${catColor}${HERO_ALPHA_HEX}` = catColor @ 6.25% alpha over pageBg
+  const heroBg = compositeColors(categoryColor, HERO_ALPHA, pageBg);
+  const heroBgIsLight = relativeLuminance(heroBg) > 0.5;
+  let heroText = categoryColor;
+  if (contrastRatio(heroText, heroBg) < 4.5) {
+    heroText = shiftToMeetRatio(heroText, heroBg, 4.5, !heroBgIsLight);
+  }
+
+  return { pageBg, accentText, chipText, heroText, ctaFill, onCta, border };
 }

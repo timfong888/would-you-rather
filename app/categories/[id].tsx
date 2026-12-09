@@ -115,7 +115,7 @@ export default function CategoryScreen() {
       {/* Category Hero */}
       <View style={[styles.hero, { borderColor: palette.border, backgroundColor: `${category.color}10` }]}>
         <Text style={styles.heroEmoji}>{category.emoji}</Text>
-        <Text style={[styles.heroName, { color: palette.accentText }]}>
+        <Text style={[styles.heroName, { color: palette.heroText }]}>
           {category.label.toUpperCase()}
         </Text>
         <Text style={styles.heroCount}>{unanswered} of {total} unanswered</Text>
