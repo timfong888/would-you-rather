@@ -217,3 +217,15 @@ export function paletteForCategory(categoryColor: string, isDark: boolean): Cate
 
   return { pageBg, accentText, chipText, heroText, ctaFill, onCta, border };
 }
+
+/**
+ * Returns the most-readable AA-safe text colour for a given opaque background.
+ * Prefers white, then DARK_TEXT, then pure black (needed for medium-luminance fills
+ * such as the option-B colour in the light theme where neither white nor DARK_TEXT
+ * alone reaches 4.5:1).
+ */
+export function accessibleTextOn(bg: string): string {
+  if (contrastRatio(bg, WHITE) >= 4.5) return WHITE;
+  if (contrastRatio(bg, DARK_TEXT) >= 4.5) return DARK_TEXT;
+  return '#000000';
+}

@@ -8,6 +8,7 @@ import {
 } from 'react-native';
 import { FONTS, SPACING, RADIUS, type ThemeColors } from '@/constants/theme';
 import { useThemedStyles } from '@/contexts/ThemeContext';
+import { accessibleTextOn } from '@/lib/ctaContrast';
 
 interface OptionButtonProps {
   label: 'A' | 'B';
@@ -34,6 +35,8 @@ export default function OptionButton({
 
   const isA = label === 'A';
   const baseColor = isA ? colors.optionA : colors.optionB;
+  // Pick accessible badge text: white fails AA on lighter option colours in the light theme.
+  const badgeLabelColor = accessibleTextOn(baseColor);
 
   return (
     <Pressable
@@ -50,11 +53,11 @@ export default function OptionButton({
     >
       <View style={styles.topRow}>
         <View style={[styles.labelBadge, { backgroundColor: selected ? baseColor : `${baseColor}20`, borderWidth: selected ? 0 : 1.5, borderColor: baseColor }]}>
-          <Text style={[styles.labelText, { color: selected ? colors.textOnColor : baseColor }]}>
+          <Text style={[styles.labelText, { color: selected ? badgeLabelColor : baseColor }]}>
             {label}
           </Text>
         </View>
-        <Text style={[styles.optionText, selected && { color: baseColor }]}>
+        <Text style={[styles.optionText]}>
           {text}
         </Text>
       </View>
@@ -69,7 +72,7 @@ export default function OptionButton({
               ]}
             />
           </View>
-          <Text style={[styles.consensusPct, { color: selected ? baseColor : colors.textSecondary }]}>
+          <Text style={[styles.consensusPct, { color: colors.textSecondary }]}>
             {percentage}%
           </Text>
           <Text style={styles.consensusLabel}>VOTER CONSENSUS</Text>

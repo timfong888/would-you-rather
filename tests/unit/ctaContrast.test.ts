@@ -10,7 +10,7 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { CATEGORIES } from '../../constants/questions';
-import { ctaTokensForTheme, contrastRatio } from '../../lib/ctaContrast';
+import { ctaTokensForTheme, contrastRatio, accessibleTextOn } from '../../lib/ctaContrast';
 
 const DARK_BG = '#12121F';
 const LIGHT_BG = '#F5E6F0';
@@ -43,3 +43,25 @@ for (const category of CATEGORIES) {
     });
   }
 }
+
+// OptionButton badge label: uses accessibleTextOn() which falls back to pure black
+// for medium-luminance fills where neither white nor DARK_TEXT meets 4.5:1.
+const OPTION_COLORS: { theme: string; optionA: string; optionB: string }[] = [
+  { theme: 'dark', optionA: '#5C54E8', optionB: '#E8316A' },
+  { theme: 'light', optionA: '#7A74F0', optionB: '#F05585' },
+];
+
+describe('OptionButton badge label accessibility', () => {
+  for (const { theme, optionA, optionB } of OPTION_COLORS) {
+    for (const [name, color] of [['A', optionA], ['B', optionB]] as const) {
+      test(`${theme} option ${name}: badge label meets 4.5:1 on ${color}`, () => {
+        const badgeLabelColor = accessibleTextOn(color);
+        const ratio = contrastRatio(color, badgeLabelColor);
+        assert.ok(
+          ratio >= 4.5,
+          `${theme} option ${name}: badge label ${badgeLabelColor} on ${color} = ${ratio.toFixed(2)}:1 (need 4.5)`,
+        );
+      });
+    }
+  }
+});

@@ -34,7 +34,7 @@ import { useAnsweredQuestions } from '@/hooks/useAnsweredQuestions';
 import { useUnlocked, WEB_FREE_UNLOCK } from '@/contexts/UnlockedContext';
 import { openUnlockRoute, homeBadgeSummary } from '@/lib/categoryAccess';
 import { useThemedStyles, useTheme } from '@/contexts/ThemeContext';
-import { paletteForCategory } from '@/lib/ctaContrast';
+import { paletteForCategory, HERO_ALPHA_HEX } from '@/lib/ctaContrast';
 
 // Inline env test so the minifier drops the copy when the flag is off (see app/unlock/[id].tsx).
 const WEB_FREE_UI = Platform.OS === 'web' && process.env.EXPO_PUBLIC_WEB_FREE_UNLOCK === '1' && WEB_FREE_UNLOCK;
@@ -113,7 +113,7 @@ export default function CategoryScreen() {
       {/* Schema lists only the free questions, never locked text. */}
       <JsonLd data={categoryJsonLd(category, getPublicQuestions(category))} />
       {/* Category Hero */}
-      <View style={[styles.hero, { borderColor: palette.border, backgroundColor: `${category.color}10` }]}>
+      <View style={[styles.hero, { borderColor: palette.border, backgroundColor: `${category.color}${HERO_ALPHA_HEX}` }]}>
         <Text style={styles.heroEmoji}>{category.emoji}</Text>
         <Text style={[styles.heroName, { color: palette.heroText }]}>
           {category.label.toUpperCase()}

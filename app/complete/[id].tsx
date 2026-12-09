@@ -29,7 +29,7 @@ import { useUnlocked, WEB_FREE_UNLOCK } from '@/contexts/UnlockedContext';
 // Inline env test so the minifier drops the marker string when the flag is off (see app/unlock/[id].tsx).
 const WEB_FREE_UI = Platform.OS === 'web' && process.env.EXPO_PUBLIC_WEB_FREE_UNLOCK === '1' && WEB_FREE_UNLOCK;
 import { useThemedStyles, useTheme } from '@/contexts/ThemeContext';
-import { paletteForCategory } from '@/lib/ctaContrast';
+import { paletteForCategory, HERO_ALPHA_HEX } from '@/lib/ctaContrast';
 import VoteBar from '@/components/VoteBar';
 import { useAnalytics } from '@/contexts/AnalyticsContext';
 import { track, buildShareUrl } from '@/lib/analytics';
@@ -181,7 +181,7 @@ export default function CompleteScreen() {
       <Animated.View style={{ opacity: anim, transform: [{ translateY: anim.interpolate({ inputRange: [0, 1], outputRange: [20, 0] }) }] }}>
 
         {/* Completion Header */}
-        <View style={[styles.completionHeader, { borderColor: palette.border, backgroundColor: `${catColor}10` }]}>
+        <View style={[styles.completionHeader, { borderColor: palette.border, backgroundColor: `${catColor}${HERO_ALPHA_HEX}` }]}>
           <Text style={styles.completionEmoji}>🏁</Text>
           <Text style={[styles.completionTitle, { color: palette.heroText }]} accessibilityRole="header">
             {remaining > 0 ? `You've finished the free part of ${category.label}` : `You've finished ${category.label}`}

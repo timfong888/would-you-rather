@@ -26,15 +26,17 @@ const SCREENS = [
   path.join(ROOT, 'categories/[id].tsx'),
 ];
 
-// Raw catColor / category.color used as color: or borderColor: (not inside alpha suffix)
-const RAW_CAT_COLOR_TEXT = /(?:color|borderColor):\s*(?:catColor|category\.color)\b(?!['"`\d])/;
-// backgroundColor: catColor or category.color without an alpha hex suffix (e.g. `${catColor}10` is OK)
-const RAW_CAT_COLOR_BG = /backgroundColor:\s*(?:catColor|category\.color)\b(?!['"`\d])/;
+// Raw catColor / category.color used as the value of color: or borderColor:, including
+// ternary/conditional forms (e.g. `selected ? catColor : x`).
+// Template-literal alpha washes like `${catColor}10` are excluded: catColor there is
+// immediately followed by `}`, which is in the negative lookahead.
+const RAW_CAT_COLOR_TEXT = /(?:color|borderColor):[^,}\n]*\b(?:catColor|category\.color)\b(?![}`])/;
+// backgroundColor: catColor or category.color NOT inside a template literal alpha wash.
+// Same lookahead: `${catColor}20` → catColor followed by `}` → not matched.
+const RAW_CAT_COLOR_BG = /backgroundColor:[^,}\n]*\b(?:catColor|category\.color)\b(?![}`])/;
 // Alpha-tinted category border like `${catColor}30` or `${category.color}30` (alpha >= 20 means low contrast)
 // Allow `10` (6.25% alpha used as a background wash) but reject 20–ff as border/outline values.
 const ALPHA_TINTED_BORDER_PATTERN = /borderColor:\s*`\$\{(?:catColor|category\.color)\}(?:[2-9][0-9a-fA-F]|[a-fA-F][0-9a-fA-F])`/;
-// colors.textMuted used as color: (the textLockedBlur deliberate-blur usage is acceptable; we exclude that specific property name)
-const TEXT_MUTED_REAL_TEXT = /(?<!\btextLockedBlur[^}]{0,200})color:\s*colors\.textMuted/;
 // colors.border used as borderColor: (theme border, ~1.3:1 — always fails non-text minimum)
 const THEME_BORDER_AS_OUTLINE = /borderColor:\s*colors\.border\b/;
 
