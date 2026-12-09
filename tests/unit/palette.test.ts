@@ -23,6 +23,7 @@ const CHIP_ALPHA = 0x20 / 255; // matches app/game/[id].tsx: backgroundColor: `$
 
 const DARK_BG = '#12121F';
 const LIGHT_BG = '#F5E6F0';
+const DARK_SURFACE = '#1E1E32'; // theme.ts dark surface — harder accentText target in dark mode
 
 for (const category of CATEGORIES) {
   for (const isDark of [true, false]) {
@@ -42,6 +43,16 @@ for (const category of CATEGORIES) {
           `${category.id} ${theme}: accentText ${pal.accentText} on ${pageBg} = ${ratio.toFixed(2)}:1 (need 4.5)`,
         );
       });
+
+      if (isDark) {
+        test('accentText vs dark surface >= 4.5:1 (send-back/outline buttons)', () => {
+          const ratio = contrastRatio(pal.accentText, DARK_SURFACE);
+          assert.ok(
+            ratio >= 4.5,
+            `${category.id} dark: accentText ${pal.accentText} on surface ${DARK_SURFACE} = ${ratio.toFixed(2)}:1 (need 4.5)`,
+          );
+        });
+      }
 
       test('chipText vs composited chipBg >= 4.5:1', () => {
         const chipBg = compositeColors(category.color, CHIP_ALPHA, pageBg);

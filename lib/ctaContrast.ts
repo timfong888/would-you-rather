@@ -79,6 +79,10 @@ export const DARK_TEXT = '#10131F';
 const DARK_BG = '#12121F';
 const LIGHT_BG = '#F5E6F0';
 
+/** Surface (card) backgrounds from constants/theme.ts — darker than pageBg in dark mode,
+ *  so the harder target for accentText calibration. */
+const DARK_SURFACE = '#1E1E32';
+
 export interface CtaTokens {
   ctaBg: string;
   ctaText: string;
@@ -161,10 +165,13 @@ export function paletteForCategory(categoryColor: string, isDark: boolean): Cate
   // ctaFill + onCta: reuse existing logic (3:1 fill, 4.5:1 text)
   const { ctaBg: ctaFill, ctaText: onCta } = ctaTokensForTheme(categoryColor, isDark);
 
-  // accentText: category colour at ≥4.5:1 vs page (lighter on dark page, darker on light)
+  // accentText: ≥4.5:1 vs both pageBg and surface.
+  // In dark mode, surface (#1E1E32) is lighter than pageBg (#12121F), so it is the harder target.
+  // In light mode, pageBg (#F5E6F0) is harder than pure-white surface (#FFFFFF).
+  const accentTarget = isDark ? DARK_SURFACE : pageBg;
   let accentText = categoryColor;
-  if (contrastRatio(accentText, pageBg) < 4.5) {
-    accentText = shiftToMeetRatio(accentText, pageBg, 4.5, !bgIsLight);
+  if (contrastRatio(accentText, accentTarget) < 4.5) {
+    accentText = shiftToMeetRatio(accentText, accentTarget, 4.5, !bgIsLight);
   }
 
   // border: category colour at ≥3:1 vs page (outline elements, dividers, progress fill)
