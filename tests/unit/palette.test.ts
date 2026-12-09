@@ -1,0 +1,205 @@
+/**
+ * Every category palette role must meet its WCAG minimum in dark AND light theme.
+ * This test fails on main (before this branch) because paletteForCategory does not exist there.
+ *
+ * Role minimums (see docs/design/palette.md):
+ *   accentText vs pageBg           >= 4.5:1
+ *   chipText   vs composited chipBg >= 4.5:1   (chipBg = catColor@12.5% over pageBg)
+ *   ctaFill    vs pageBg           >= 3.0:1
+ *   onCta      vs ctaFill          >= 4.5:1
+ *   border     vs pageBg + surface  >= 3.0:1   (surface is harder target in dark mode)
+ *
+ * Additional: recipient-actions screen elements (play-another, send-back, match-card,
+ * result-banner, heart-divider) all use the same palette roles, so covering the roles
+ * covers those elements too.
+ */
+import { test, describe } from 'node:test';
+import assert from 'node:assert/strict';
+import { CATEGORIES } from '../../constants/questions';
+import { paletteForCategory, contrastRatio, compositeColors, optionPaletteForTheme, CHIP_ALPHA, HERO_ALPHA, SELECTED_ALPHA } from '../../lib/ctaContrast';
+import { DARK_COLORS, LIGHT_COLORS } from '../../constants/theme';
+
+const DARK_BG = '#12121F';
+const LIGHT_BG = '#F5E6F0';
+const DARK_SURFACE = '#1E1E32'; // theme.ts dark surface — harder accentText target in dark mode
+
+for (const category of CATEGORIES) {
+  for (const isDark of [true, false]) {
+    const theme = isDark ? 'dark' : 'light';
+    const pageBg = isDark ? DARK_BG : LIGHT_BG;
+    const pal = paletteForCategory(category.color, isDark);
+
+    describe(`${category.id} (${theme})`, () => {
+      test('pageBg matches theme', () => {
+        assert.equal(pal.pageBg, pageBg);
+      });
+
+      test('accentText vs pageBg >= 4.5:1', () => {
+        const ratio = contrastRatio(pal.accentText, pageBg);
+        assert.ok(
+          ratio >= 4.5,
+          `${category.id} ${theme}: accentText ${pal.accentText} on ${pageBg} = ${ratio.toFixed(2)}:1 (need 4.5)`,
+        );
+      });
+
+      if (isDark) {
+        test('accentText vs dark surface >= 4.5:1 (send-back/outline buttons)', () => {
+          const ratio = contrastRatio(pal.accentText, DARK_SURFACE);
+          assert.ok(
+            ratio >= 4.5,
+            `${category.id} dark: accentText ${pal.accentText} on surface ${DARK_SURFACE} = ${ratio.toFixed(2)}:1 (need 4.5)`,
+          );
+        });
+      }
+
+      test('chipText vs composited chipBg >= 4.5:1', () => {
+        const chipBg = compositeColors(category.color, CHIP_ALPHA, pageBg);
+        const ratio = contrastRatio(pal.chipText, chipBg);
+        assert.ok(
+          ratio >= 4.5,
+          `${category.id} ${theme}: chipText ${pal.chipText} on chipBg ${chipBg} (${category.color}@12.5% over ${pageBg}) = ${ratio.toFixed(2)}:1 (need 4.5)`,
+        );
+      });
+
+      test('ctaFill vs pageBg >= 3.0:1', () => {
+        const ratio = contrastRatio(pal.ctaFill, pageBg);
+        assert.ok(
+          ratio >= 3.0,
+          `${category.id} ${theme}: ctaFill ${pal.ctaFill} on ${pageBg} = ${ratio.toFixed(2)}:1 (need 3.0)`,
+        );
+      });
+
+      test('onCta vs ctaFill >= 4.5:1', () => {
+        const ratio = contrastRatio(pal.onCta, pal.ctaFill);
+        assert.ok(
+          ratio >= 4.5,
+          `${category.id} ${theme}: onCta ${pal.onCta} on ${pal.ctaFill} = ${ratio.toFixed(2)}:1 (need 4.5)`,
+        );
+      });
+
+      test('border vs pageBg >= 3.0:1', () => {
+        const ratio = contrastRatio(pal.border, pageBg);
+        assert.ok(
+          ratio >= 3.0,
+          `${category.id} ${theme}: border ${pal.border} on ${pageBg} = ${ratio.toFixed(2)}:1 (need 3.0)`,
+        );
+      });
+
+      if (isDark) {
+        test('border vs dark surface >= 3.0:1 (option cards, result banner, match card)', () => {
+          const ratio = contrastRatio(pal.border, DARK_SURFACE);
+          assert.ok(
+            ratio >= 3.0,
+            `${category.id} dark: border ${pal.border} on surface ${DARK_SURFACE} = ${ratio.toFixed(2)}:1 (need 3.0)`,
+          );
+        });
+      }
+
+      test('surfaceChipText vs composited chip bg on card surface >= 4.5:1', () => {
+        const surface = isDark ? '#1E1E32' : '#FFFFFF';
+        const chipBg = compositeColors(category.color, CHIP_ALPHA, surface);
+        const ratio = contrastRatio(pal.surfaceChipText, chipBg);
+        assert.ok(
+          ratio >= 4.5,
+          `${category.id} ${theme}: surfaceChipText ${pal.surfaceChipText} on chipBg ${chipBg} = ${ratio.toFixed(2)}:1 (need 4.5)`,
+        );
+      });
+
+      test('surfaceHeroText vs composited hero bg on card surface >= 4.5:1', () => {
+        const surface = isDark ? '#1E1E32' : '#FFFFFF';
+        const heroBg = compositeColors(category.color, HERO_ALPHA, surface);
+        const ratio = contrastRatio(pal.surfaceHeroText, heroBg);
+        assert.ok(
+          ratio >= 4.5,
+          `${category.id} ${theme}: surfaceHeroText ${pal.surfaceHeroText} on heroBg ${heroBg} = ${ratio.toFixed(2)}:1 (need 4.5)`,
+        );
+      });
+    });
+  }
+}
+
+// Option palette: fixed option A/B roles, both themes.
+const LIGHT_SURFACE = '#FFFFFF';
+const DARK_SURFACE_CONST = '#1E1E32';
+
+for (const isDark of [true, false]) {
+  const theme = isDark ? 'dark' : 'light';
+  const surface = isDark ? DARK_SURFACE_CONST : LIGHT_SURFACE;
+  const pal = optionPaletteForTheme(isDark);
+
+  describe(`option palette (${theme})`, () => {
+    test('textA vs card surface >= 4.5:1', () => {
+      const ratio = contrastRatio(pal.textA, surface);
+      assert.ok(ratio >= 4.5, `${theme}: textA ${pal.textA} on ${surface} = ${ratio.toFixed(2)}:1 (need 4.5)`);
+    });
+
+    test('textB vs card surface >= 4.5:1', () => {
+      const ratio = contrastRatio(pal.textB, surface);
+      assert.ok(ratio >= 4.5, `${theme}: textB ${pal.textB} on ${surface} = ${ratio.toFixed(2)}:1 (need 4.5)`);
+    });
+
+    test('badgeLabelA vs composited badge bg (solidFillA) >= 4.5:1', () => {
+      const badgeBg = compositeColors(pal.solidFillA, CHIP_ALPHA, surface);
+      const ratio = contrastRatio(pal.badgeLabelA, badgeBg);
+      assert.ok(ratio >= 4.5, `${theme}: badgeLabelA ${pal.badgeLabelA} on ${badgeBg} (solidFillA@12.5% over ${surface}) = ${ratio.toFixed(2)}:1 (need 4.5)`);
+    });
+
+    test('badgeLabelB vs composited badge bg (solidFillB) >= 4.5:1', () => {
+      const badgeBg = compositeColors(pal.solidFillB, CHIP_ALPHA, surface);
+      const ratio = contrastRatio(pal.badgeLabelB, badgeBg);
+      assert.ok(ratio >= 4.5, `${theme}: badgeLabelB ${pal.badgeLabelB} on ${badgeBg} (solidFillB@12.5% over ${surface}) = ${ratio.toFixed(2)}:1 (need 4.5)`);
+    });
+
+    test('borderA vs card surface >= 3.0:1', () => {
+      const ratio = contrastRatio(pal.borderA, surface);
+      assert.ok(ratio >= 3.0, `${theme}: borderA ${pal.borderA} on ${surface} = ${ratio.toFixed(2)}:1 (need 3.0)`);
+    });
+
+    test('borderB vs card surface >= 3.0:1', () => {
+      const ratio = contrastRatio(pal.borderB, surface);
+      assert.ok(ratio >= 3.0, `${theme}: borderB ${pal.borderB} on ${surface} = ${ratio.toFixed(2)}:1 (need 3.0)`);
+    });
+
+    test('onFillA vs solidFillA >= 4.5:1', () => {
+      const ratio = contrastRatio(pal.onFillA, pal.solidFillA);
+      assert.ok(ratio >= 4.5, `${theme}: onFillA ${pal.onFillA} on ${pal.solidFillA} = ${ratio.toFixed(2)}:1 (need 4.5)`);
+    });
+
+    test('onFillB vs solidFillB >= 4.5:1', () => {
+      const ratio = contrastRatio(pal.onFillB, pal.solidFillB);
+      assert.ok(ratio >= 4.5, `${theme}: onFillB ${pal.onFillB} on ${pal.solidFillB} = ${ratio.toFixed(2)}:1 (need 4.5)`);
+    });
+
+    test('selectedTextA vs composited selected bg A >= 4.5:1', () => {
+      const selBg = compositeColors(pal.solidFillA, SELECTED_ALPHA, surface);
+      const ratio = contrastRatio(pal.selectedTextA, selBg);
+      assert.ok(ratio >= 4.5, `${theme}: selectedTextA ${pal.selectedTextA} on ${selBg} = ${ratio.toFixed(2)}:1 (need 4.5)`);
+    });
+
+    test('selectedTextB vs composited selected bg B >= 4.5:1', () => {
+      const selBg = compositeColors(pal.solidFillB, SELECTED_ALPHA, surface);
+      const ratio = contrastRatio(pal.selectedTextB, selBg);
+      assert.ok(ratio >= 4.5, `${theme}: selectedTextB ${pal.selectedTextB} on ${selBg} = ${ratio.toFixed(2)}:1 (need 4.5)`);
+    });
+  });
+}
+
+// Theme typography: textSecondary must meet 4.5:1 on the page background.
+// This is used for "QUESTION X OF Y", nav links, disclosure text, etc.
+describe('theme textSecondary contrast', () => {
+  test('dark textSecondary vs dark bg >= 4.5:1', () => {
+    const ratio = contrastRatio(DARK_COLORS.textSecondary, DARK_BG);
+    assert.ok(
+      ratio >= 4.5,
+      `dark textSecondary ${DARK_COLORS.textSecondary} on ${DARK_BG} = ${ratio.toFixed(2)}:1 (need 4.5)`,
+    );
+  });
+
+  test('light textSecondary vs light bg >= 4.5:1', () => {
+    const ratio = contrastRatio(LIGHT_COLORS.textSecondary, LIGHT_BG);
+    assert.ok(
+      ratio >= 4.5,
+      `light textSecondary ${LIGHT_COLORS.textSecondary} on ${LIGHT_BG} = ${ratio.toFixed(2)}:1 (need 4.5)`,
+    );
+  });
+});

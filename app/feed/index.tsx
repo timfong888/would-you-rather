@@ -16,7 +16,8 @@ import {
   type CategoryId,
   isQuestionLocked,
 } from '@/constants/questions';
-import { useThemedStyles } from '@/contexts/ThemeContext';
+import { useThemedStyles, useTheme } from '@/contexts/ThemeContext';
+import { optionPaletteForTheme, paletteForCategory, CHIP_ALPHA_HEX, HERO_ALPHA_HEX, type CategoryPalette } from '@/lib/ctaContrast';
 import { useUnlocked } from '@/contexts/UnlockedContext';
 import PageHead from '@/components/PageHead';
 import { SEO, SITE_URL } from '@/constants/config';
@@ -71,26 +72,26 @@ const CATEGORY_FILTERS: { id: FilterId; label: string; emoji: string }[] = [
 function CategoryChip({
   item,
   active,
-  color,
+  palette,
   onPress,
 }: {
   item: (typeof CATEGORY_FILTERS)[number];
   active: boolean;
-  color: string;
+  palette: CategoryPalette;
   onPress: () => void;
 }) {
-  const { styles, colors } = useThemedStyles(makeChipStyles);
+  const { styles } = useThemedStyles(makeChipStyles);
   return (
     <Pressable
       onPress={onPress}
       style={({ pressed }) => [
         styles.chip,
-        active && { backgroundColor: color, borderColor: color },
+        active && { backgroundColor: palette.ctaFill, borderColor: palette.ctaFill },
         pressed && { opacity: 0.75 },
       ]}
     >
       <Text style={styles.chipEmoji}>{item.emoji}</Text>
-      <Text style={[styles.chipLabel, active && { color: colors.textOnColor }]}>
+      <Text style={[styles.chipLabel, active && { color: palette.onCta }]}>
         {item.label}
       </Text>
     </Pressable>
@@ -155,7 +156,7 @@ function makeTabStyles(colors: ThemeColors) {
       ...Platform.select({ web: { cursor: 'pointer' } }),
     },
     tabLabel: {
-      color: colors.textMuted,
+      color: colors.textSecondary,
       fontSize: FONTS.sizes.sm,
       fontWeight: FONTS.weights.extrabold,
       letterSpacing: 1.5,
@@ -183,20 +184,23 @@ function QuestionCard({
   onPlay: () => void;
 }) {
   const { styles, colors } = useThemedStyles(makeCardStyles);
+  const { isDark } = useTheme();
+  const optPal = optionPaletteForTheme(isDark);
   const { question, display, isHot } = item;
   const topPct = display.kind === 'percent' ? Math.max(display.a, display.b) : 0;
   const topOption: 'A' | 'B' = display.kind === 'percent' && display.b > display.a ? 'B' : 'A';
   const isMajority = topPct >= 70;
   const cat = getCategoryById(question.category);
   const catColor = cat?.color ?? colors.magenta;
+  const palette = paletteForCategory(catColor, isDark);
 
   return (
-    <View style={[styles.card, { borderColor: `${catColor}30` }]}>
+    <View style={[styles.card, { borderColor: palette.border }]}>
       {/* Card header: category + badges */}
       <View style={styles.cardHeader}>
-        <View style={[styles.catBadge, { backgroundColor: `${catColor}18` }]}>
+        <View style={[styles.catBadge, { backgroundColor: `${catColor}${CHIP_ALPHA_HEX}` }]}>
           <Text style={styles.catEmoji}>{cat?.emoji}</Text>
-          <Text style={[styles.catLabel, { color: catColor }]}>
+          <Text style={[styles.catLabel, { color: palette.surfaceChipText }]}>
             {cat?.label.toUpperCase()}
           </Text>
         </View>
@@ -222,9 +226,9 @@ function QuestionCard({
 
       {/* Options preview */}
       <View style={styles.options}>
-        <View style={[styles.optionRow, { borderLeftColor: colors.optionA }]}>
-          <View style={[styles.optionBadge, { backgroundColor: `${colors.optionA}20` }]}>
-            <Text style={[styles.optionLetter, { color: colors.optionA }]}>A</Text>
+        <View style={[styles.optionRow, { borderLeftColor: optPal.borderA }]}>
+          <View style={[styles.optionBadge, { backgroundColor: `${optPal.solidFillA}20` }]}>
+            <Text style={[styles.optionLetter, { color: optPal.badgeLabelA }]}>A</Text>
           </View>
           <Text style={styles.optionText} numberOfLines={2}>
             {question.optionA}
@@ -233,15 +237,15 @@ function QuestionCard({
 
         <View style={styles.orRow}>
           <View style={styles.orLine} />
-          <View style={[styles.orBubble, { borderColor: `${catColor}50`, backgroundColor: `${catColor}10` }]}>
-            <Text style={[styles.orText, { color: catColor }]}>OR</Text>
+          <View style={[styles.orBubble, { borderColor: palette.border, backgroundColor: `${catColor}${HERO_ALPHA_HEX}` }]}>
+            <Text style={[styles.orText, { color: palette.surfaceHeroText }]}>OR</Text>
           </View>
           <View style={styles.orLine} />
         </View>
 
-        <View style={[styles.optionRow, { borderLeftColor: colors.optionB }]}>
-          <View style={[styles.optionBadge, { backgroundColor: `${colors.optionB}20` }]}>
-            <Text style={[styles.optionLetter, { color: colors.optionB }]}>B</Text>
+        <View style={[styles.optionRow, { borderLeftColor: optPal.borderB }]}>
+          <View style={[styles.optionBadge, { backgroundColor: `${optPal.solidFillB}20` }]}>
+            <Text style={[styles.optionLetter, { color: optPal.badgeLabelB }]}>B</Text>
           </View>
           <Text style={styles.optionText} numberOfLines={2}>
             {question.optionB}
@@ -256,22 +260,22 @@ function QuestionCard({
             <View
               style={[
                 styles.consensusFillA,
-                { backgroundColor: colors.optionA, width: `${display.a}%` as any },
+                { backgroundColor: optPal.solidFillA, width: `${display.a}%` as any },
               ]}
             />
             <View
               style={[
                 styles.consensusFillB,
-                { backgroundColor: colors.optionB, width: `${display.b}%` as any },
+                { backgroundColor: optPal.solidFillB, width: `${display.b}%` as any },
               ]}
             />
           </View>
           <View style={styles.consensusLabels}>
-            <Text style={[styles.consensusPct, { color: colors.optionA }]}>{display.a}%</Text>
+            <Text style={[styles.consensusPct, { color: optPal.textA }]}>{display.a}%</Text>
             <Text style={styles.voteCount}>
               {formatVotes(display.total)} votes
             </Text>
-            <Text style={[styles.consensusPct, { color: colors.optionB }]}>{display.b}%</Text>
+            <Text style={[styles.consensusPct, { color: optPal.textB }]}>{display.b}%</Text>
           </View>
         </View>
       ) : (
@@ -285,11 +289,11 @@ function QuestionCard({
         onPress={onPlay}
         style={({ pressed }) => [
           styles.playButton,
-          { backgroundColor: catColor },
+          { backgroundColor: palette.ctaFill },
           pressed && { opacity: 0.8, transform: [{ scale: 0.97 }] },
         ]}
       >
-        <Text style={styles.playButtonText}>CAST YOUR VOTE →</Text>
+        <Text style={[styles.playButtonText, { color: palette.onCta }]}>CAST YOUR VOTE →</Text>
       </Pressable>
     </View>
   );
@@ -365,7 +369,7 @@ function makeCardStyles(colors: ThemeColors) {
       letterSpacing: 0.5,
     },
     prompt: {
-      color: colors.textMuted,
+      color: colors.textSecondary,
       fontSize: FONTS.sizes.xs,
       fontWeight: FONTS.weights.bold,
       letterSpacing: 2,
@@ -455,7 +459,7 @@ function makeCardStyles(colors: ThemeColors) {
       fontWeight: FONTS.weights.extrabold,
     },
     voteCount: {
-      color: colors.textMuted,
+      color: colors.textSecondary,
       fontSize: FONTS.sizes.xs,
       fontWeight: FONTS.weights.semibold,
     },
@@ -469,7 +473,6 @@ function makeCardStyles(colors: ThemeColors) {
       }),
     },
     playButtonText: {
-      color: '#FFFFFF',
       fontSize: FONTS.sizes.sm,
       fontWeight: FONTS.weights.extrabold,
       letterSpacing: 2,
@@ -484,6 +487,7 @@ function makeCardStyles(colors: ThemeColors) {
 export default function FeedScreen() {
   const router = useRouter();
   const { styles, colors } = useThemedStyles(makeStyles);
+  const { isDark } = useTheme();
   const { openTranches } = useUnlocked();
   const [activeTab, setActiveTab] = useState<FeedTab>('for-you');
   const [activeFilter, setActiveFilter] = useState<FilterId>('all');
@@ -528,10 +532,9 @@ export default function FeedScreen() {
     router.push(`/game/${q.id}?cat=${q.category}&idx=${idx}`);
   };
 
-  const getFilterColor = (id: FilterId) => {
-    if (id === 'all') return colors.magenta;
-    const cat = getCategoryById(id as CategoryId);
-    return cat?.color ?? colors.magenta;
+  const getFilterPalette = (id: FilterId): CategoryPalette => {
+    const c = id === 'all' ? colors.magenta : (getCategoryById(id as CategoryId)?.color ?? colors.magenta);
+    return paletteForCategory(c, isDark);
   };
 
   return (
@@ -595,7 +598,7 @@ export default function FeedScreen() {
               key={f.id}
               item={f}
               active={activeFilter === f.id}
-              color={getFilterColor(f.id)}
+              palette={getFilterPalette(f.id)}
               onPress={() => setActiveFilter(f.id)}
             />
           ))}
@@ -657,7 +660,7 @@ function makeStyles(colors: ThemeColors) {
       letterSpacing: -0.5,
     },
     headerSub: {
-      color: colors.textMuted,
+      color: colors.textSecondary,
       fontSize: FONTS.sizes.sm,
       fontWeight: FONTS.weights.medium,
     },
@@ -704,7 +707,7 @@ function makeStyles(colors: ThemeColors) {
       paddingBottom: SPACING.xs,
     },
     resultsCount: {
-      color: colors.textMuted,
+      color: colors.textSecondary,
       fontSize: FONTS.sizes.xs,
       fontWeight: FONTS.weights.bold,
       letterSpacing: 1,

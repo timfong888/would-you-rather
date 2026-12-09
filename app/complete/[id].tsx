@@ -28,7 +28,8 @@ import { useUnlocked, WEB_FREE_UNLOCK } from '@/contexts/UnlockedContext';
 
 // Inline env test so the minifier drops the marker string when the flag is off (see app/unlock/[id].tsx).
 const WEB_FREE_UI = Platform.OS === 'web' && process.env.EXPO_PUBLIC_WEB_FREE_UNLOCK === '1' && WEB_FREE_UNLOCK;
-import { useThemedStyles } from '@/contexts/ThemeContext';
+import { useThemedStyles, useTheme } from '@/contexts/ThemeContext';
+import { paletteForCategory, HERO_ALPHA_HEX } from '@/lib/ctaContrast';
 import VoteBar from '@/components/VoteBar';
 import { useAnalytics } from '@/contexts/AnalyticsContext';
 import { track, buildShareUrl } from '@/lib/analytics';
@@ -45,6 +46,7 @@ export default function CompleteScreen() {
   const router = useRouter();
   const { openTranches, priceForCategory } = useUnlocked();
   const { styles, colors } = useThemedStyles(makeStyles);
+  const { isDark } = useTheme();
   const anim = useRef(new Animated.Value(0)).current;
   const [copyFeedback, setCopyFeedback] = useState<string | null>(null);
   const { incomingLinkId, incomingGeneration, visitorId } = useAnalytics();
@@ -150,6 +152,7 @@ export default function CompleteScreen() {
   }
 
   const catColor = category.color;
+  const palette = paletteForCategory(catColor, isDark);
   const access = openTranches(category);
   // "Completed" is the open run from question 1 (the free set plus consecutive owned tranches);
   // what's left is the upsell: the next tranche to open.
@@ -160,6 +163,7 @@ export default function CompleteScreen() {
   const sellable = nextTranche !== undefined && !!category && isNextTrancheBuyable(category, nextTranche, WEB_FREE_UI);
 
   const nextCategory = pickNextCategory(CATEGORIES, id ?? '');
+  const nextCatPalette = nextCategory ? paletteForCategory(nextCategory.color, isDark) : palette;
 
   const myChoice = safeVoted;
   const myPct = result.kind === 'percent' ? (myChoice === 'A' ? result.a : result.b) : null;
@@ -177,9 +181,9 @@ export default function CompleteScreen() {
       <Animated.View style={{ opacity: anim, transform: [{ translateY: anim.interpolate({ inputRange: [0, 1], outputRange: [20, 0] }) }] }}>
 
         {/* Completion Header */}
-        <View style={[styles.completionHeader, { borderColor: `${catColor}30`, backgroundColor: `${catColor}10` }]}>
+        <View style={[styles.completionHeader, { borderColor: palette.border, backgroundColor: `${catColor}${HERO_ALPHA_HEX}` }]}>
           <Text style={styles.completionEmoji}>🏁</Text>
-          <Text style={[styles.completionTitle, { color: catColor }]} accessibilityRole="header">
+          <Text style={[styles.completionTitle, { color: palette.heroText }]} accessibilityRole="header">
             {remaining > 0 ? `You've finished the free part of ${category.label}` : `You've finished ${category.label}`}
           </Text>
           <Text style={styles.completionSubtitle}>
@@ -189,7 +193,7 @@ export default function CompleteScreen() {
 
         {/* YOUR CHOICE vs GLOBAL VOTE */}
         {lastQuestion && (
-          <View style={styles.resultsCard}>
+          <View style={[styles.resultsCard, { borderColor: palette.border }]}>
             <Text style={styles.resultsCardLabel}>WOULD YOU RATHER...</Text>
 
             <VoteBar
@@ -201,9 +205,9 @@ export default function CompleteScreen() {
             />
 
             <View style={styles.orRow}>
-              <View style={styles.dividerLine} />
+              <View style={[styles.dividerLine, { backgroundColor: palette.border }]} />
               <Text style={styles.orText}>OR</Text>
-              <View style={styles.dividerLine} />
+              <View style={[styles.dividerLine, { backgroundColor: palette.border }]} />
             </View>
 
             <VoteBar
@@ -235,7 +239,7 @@ export default function CompleteScreen() {
         )}
 
         {/* Share Row */}
-        <View style={styles.shareCard}>
+        <View style={[styles.shareCard, { borderColor: palette.border }]}>
           <Pressable
             onPress={handleShareChallenge}
             style={({ pressed }) => [styles.sharePrimaryBtn, pressed && { opacity: 0.8 }]}
@@ -298,20 +302,20 @@ export default function CompleteScreen() {
                 router.push(`/game/${first.id}?cat=${nextCategory.id}&idx=0`);
               }}
               accessibilityRole="button"
-              style={({ pressed }) => [styles.nextCta, { backgroundColor: nextCategory.color }, pressed && { opacity: 0.85 }]}
+              style={({ pressed }) => [styles.nextCta, { backgroundColor: nextCatPalette.ctaFill }, pressed && { opacity: 0.85 }]}
             >
-              <Text style={styles.nextCtaText}>{`NEXT: ${nextCategory.emoji} ${nextCategory.label.toUpperCase()} →`}</Text>
+              <Text style={[styles.nextCtaText, { color: nextCatPalette.onCta }]}>{`NEXT: ${nextCategory.emoji} ${nextCategory.label.toUpperCase()} →`}</Text>
             </Pressable>
           )}
           <Pressable
             onPress={() => router.push(browseHrefFor(category.id))}
             style={({ pressed }) => [
               styles.exploreCta,
-              { borderColor: catColor },
+              { borderColor: palette.border },
               pressed && { opacity: 0.8 },
             ]}
           >
-            <Text style={[styles.exploreCtaText, { color: catColor }]}>ALL CATEGORIES →</Text>
+            <Text style={[styles.exploreCtaText, { color: palette.accentText }]}>ALL CATEGORIES →</Text>
           </Pressable>
 
           <Pressable
@@ -397,7 +401,7 @@ function makeStyles(colors: ThemeColors) {
       textAlign: 'center',
     },
     completionSubtitle: {
-      color: colors.textMuted,
+      color: colors.textSecondary,
       fontSize: FONTS.sizes.sm,
       letterSpacing: 2,
       fontWeight: FONTS.weights.bold,
@@ -408,7 +412,6 @@ function makeStyles(colors: ThemeColors) {
       padding: SPACING.lg,
       gap: SPACING.md,
       borderWidth: 1,
-      borderColor: colors.border,
     },
     resultsCardLabel: {
       color: colors.textSecondary,
@@ -427,13 +430,13 @@ function makeStyles(colors: ThemeColors) {
       backgroundColor: colors.border,
     },
     orText: {
-      color: colors.textMuted,
+      color: colors.textSecondary,
       fontSize: FONTS.sizes.xs,
       fontWeight: FONTS.weights.bold,
       letterSpacing: 2,
     },
     totalVotesText: {
-      color: colors.textMuted,
+      color: colors.textSecondary,
       fontSize: FONTS.sizes.sm,
       textAlign: 'center',
     },
@@ -459,7 +462,6 @@ function makeStyles(colors: ThemeColors) {
       borderRadius: RADIUS.lg,
       padding: SPACING.md,
       borderWidth: 1,
-      borderColor: colors.border,
       gap: SPACING.sm,
     },
     sharePrimaryBtn: {
@@ -587,7 +589,7 @@ function makeStyles(colors: ThemeColors) {
       ...Platform.select({ web: { cursor: 'pointer' } }),
     },
     homeLinkText: {
-      color: colors.textMuted,
+      color: colors.textSecondary,
       fontSize: FONTS.sizes.sm,
     },
   });

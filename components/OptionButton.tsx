@@ -7,7 +7,8 @@ import {
   Platform,
 } from 'react-native';
 import { FONTS, SPACING, RADIUS, type ThemeColors } from '@/constants/theme';
-import { useThemedStyles } from '@/contexts/ThemeContext';
+import { useThemedStyles, useTheme } from '@/contexts/ThemeContext';
+import { optionPaletteForTheme } from '@/lib/ctaContrast';
 
 interface OptionButtonProps {
   label: 'A' | 'B';
@@ -17,6 +18,8 @@ interface OptionButtonProps {
   disabled?: boolean;
   /** Real share of voters who chose this option (0-100). Omit to show no result. */
   percentage?: number;
+  /** Override the unselected border colour (use palette.border for ≥3:1 contrast). */
+  borderColorOverride?: string;
 }
 
 export default function OptionButton({
@@ -26,11 +29,19 @@ export default function OptionButton({
   onPress,
   disabled,
   percentage,
+  borderColorOverride,
 }: OptionButtonProps) {
   const { styles, colors } = useThemedStyles(makeStyles);
+  const { isDark } = useTheme();
+  const optPal = optionPaletteForTheme(isDark);
 
   const isA = label === 'A';
-  const baseColor = isA ? colors.optionA : colors.optionB;
+  const fillColor = isA ? optPal.solidFillA : optPal.solidFillB;
+  const textColor = isA ? optPal.textA : optPal.textB;
+  const selectedText = isA ? optPal.selectedTextA : optPal.selectedTextB;
+  const badgeLabel = isA ? optPal.badgeLabelA : optPal.badgeLabelB;
+  const borderColor = isA ? optPal.borderA : optPal.borderB;
+  const onFill = isA ? optPal.onFillA : optPal.onFillB;
 
   return (
     <Pressable
@@ -39,19 +50,19 @@ export default function OptionButton({
       style={({ pressed }) => [
         styles.container,
         {
-          borderColor: selected ? baseColor : colors.border,
-          backgroundColor: selected ? `${baseColor}15` : colors.surface,
+          borderColor: selected ? borderColor : (borderColorOverride ?? colors.border),
+          backgroundColor: selected ? `${fillColor}15` : colors.surface,
           transform: [{ scale: pressed && !disabled ? 0.98 : 1 }],
         },
       ]}
     >
       <View style={styles.topRow}>
-        <View style={[styles.labelBadge, { backgroundColor: selected ? baseColor : `${baseColor}20`, borderWidth: selected ? 0 : 1.5, borderColor: baseColor }]}>
-          <Text style={[styles.labelText, { color: selected ? colors.textOnColor : baseColor }]}>
+        <View style={[styles.labelBadge, { backgroundColor: selected ? fillColor : `${fillColor}20`, borderWidth: selected ? 0 : 1.5, borderColor: borderColor }]}>
+          <Text style={[styles.labelText, { color: selected ? onFill : badgeLabel }]}>
             {label}
           </Text>
         </View>
-        <Text style={[styles.optionText, selected && { color: baseColor }]}>
+        <Text style={[styles.optionText, selected && { color: selectedText }]}>
           {text}
         </Text>
       </View>
@@ -62,11 +73,11 @@ export default function OptionButton({
             <View
               style={[
                 styles.consensusBarFill,
-                { backgroundColor: `${baseColor}60`, width: `${percentage}%` as any },
+                { backgroundColor: `${fillColor}60`, width: `${percentage}%` as any },
               ]}
             />
           </View>
-          <Text style={[styles.consensusPct, { color: selected ? baseColor : colors.textMuted }]}>
+          <Text style={[styles.consensusPct, { color: selected ? selectedText : colors.textSecondary }]}>
             {percentage}%
           </Text>
           <Text style={styles.consensusLabel}>VOTER CONSENSUS</Text>
@@ -74,7 +85,7 @@ export default function OptionButton({
       )}
 
       {selected && (
-        <View style={[styles.selectedBar, { backgroundColor: baseColor }]} />
+        <View style={[styles.selectedBar, { backgroundColor: fillColor }]} />
       )}
     </Pressable>
   );
@@ -143,7 +154,7 @@ function makeStyles(colors: ThemeColors) {
       textAlign: 'right',
     },
     consensusLabel: {
-      color: colors.textMuted,
+      color: colors.textSecondary,
       fontSize: 9,
       fontWeight: FONTS.weights.semibold,
       letterSpacing: 0.8,
