@@ -4,11 +4,13 @@
  * picked (the pick travels in the link, see lib/matchShare.ts).
  *
  * Two variants (#521):
- *   SHARE_PROMPT_PICK – after the sender answered; the same words as the og:title.
+ *   SHARE_PROMPT_PICK – after the sender answered; same words as og:title (SHARE_TITLE in sharePage.js,
+ *                       which is the canonical definition — imported here to keep one source).
  *   SHARE_PROMPT_ASK  – before the sender answered (a "you go first" share).
  * Kids routes use a fixed kid-safe line regardless.
  */
-export const SHARE_PROMPT_PICK = 'I picked. Tap to find out if we match.';
+import { SHARE_TITLE } from './sharePage';
+export const SHARE_PROMPT_PICK = SHARE_TITLE;
 export const SHARE_PROMPT_ASK = 'A or B? Tap to answer.';
 
 /** Keeps Kids & Family share text kid-safe and unchanged. */

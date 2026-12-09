@@ -30,8 +30,10 @@ test('sharePrompt: adult with pick → PICK text; adult without pick → ASK tex
   assert.equal(sharePrompt(true, false), 'Which would you pick?');
 });
 
-test('og:title (SHARE_TITLE) equals the post-answer text', () => {
+test('og:title (SHARE_TITLE) equals the post-answer text — single source', () => {
+  // SHARE_TITLE is the canonical definition in sharePage.js; SHARE_PROMPT_PICK imports it back.
   assert.equal(SHARE_TITLE, SHARE_PROMPT_PICK);
+  assert.equal(SHARE_TITLE, 'I picked. Tap to find out if we match.');
   for (const q of [...QUESTIONS, ...KIDS_QUESTIONS].slice(0, 50)) {
     assert.equal(sharePageMeta(q, CANONICAL_ORIGIN).title, SHARE_PROMPT_PICK, q.id);
   }
@@ -41,6 +43,28 @@ test('game screen uses sharePrompt() for the share text, not a hardcoded string'
   const src = readFileSync(join(root, 'app/game/[id].tsx'), 'utf8');
   assert.match(src, /sharePrompt\(/, 'game screen does not call sharePrompt()');
   assert.ok(!src.includes("'Which would you pick?'"), 'game screen hardcodes old share text');
+});
+
+test('results/handleShareMyTake uses sharePrompt(..., true); results/handleShare uses SHARE_PROMPT (pre-answer)', () => {
+  const src = readFileSync(join(root, 'app/results/[id].tsx'), 'utf8');
+  // Post-answer "my take" handler must route to sharePrompt with hasPick=true
+  assert.match(src, /sharePrompt\(isKidsCategoryId\(/, 'results/handleShareMyTake does not call sharePrompt(isKidsCategoryId(...), true)');
+  assert.match(src, /sharePrompt\([^,]+,\s*true\)/, 'results/handleShareMyTake does not pass true to sharePrompt');
+  // Pre-answer challenge handler must not use the pick text directly
+  assert.ok(!src.includes(SHARE_PROMPT_PICK), 'results/handleShare hardcodes pick text');
+});
+
+test('complete/handleShareMyTake uses sharePrompt(..., true); complete/handleShareChallenge uses SHARE_PROMPT (pre-answer)', () => {
+  const src = readFileSync(join(root, 'app/complete/[id].tsx'), 'utf8');
+  assert.match(src, /sharePrompt\(isKidsCategoryId\(/, 'complete/handleShareMyTake does not call sharePrompt(isKidsCategoryId(...), true)');
+  assert.match(src, /sharePrompt\([^,]+,\s*true\)/, 'complete/handleShareMyTake does not pass true to sharePrompt');
+  assert.ok(!src.includes(SHARE_PROMPT_PICK), 'complete/handleShareChallenge hardcodes pick text');
+});
+
+test('SeoLandingPage uses SHARE_PROMPT (pre-answer text) — it has no sender pick', () => {
+  const src = readFileSync(join(root, 'components/SeoLandingPage.tsx'), 'utf8');
+  assert.match(src, /SHARE_PROMPT/, 'SeoLandingPage does not use SHARE_PROMPT');
+  assert.ok(!src.includes(SHARE_PROMPT_PICK), 'SeoLandingPage hardcodes pick text without a pick context');
 });
 
 test('every other share surface does not embed the question text in the share body', () => {

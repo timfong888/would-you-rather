@@ -234,7 +234,7 @@ export default function GameScreen() {
     if (reduceMotion) { revealAnim.setValue(1); return; }
     Animated.timing(revealAnim, { toValue: 1, duration: 350, useNativeDriver: true }).start();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [outcome, asked]);
+  }, [outcome, asked, reduceMotion]);
 
   if (!question) {
     return (
