@@ -19,13 +19,23 @@ for (const [k, v] of Object.entries({ ASC_KEY_ID, ASC_ISSUER_ID, ASC_PRIVATE_KEY
   if (!v) die(`Missing ${k} (set it as a GitHub Actions secret).`, 2);
 }
 
+/** Normalize a PEM key: handles \\n escape sequences and keys stored without line breaks. */
+function normalizePem(pem) {
+  const replaced = pem.replace(/\\n/g, '\n');
+  if (replaced.includes('\n')) return replaced;
+  const m = replaced.match(/^(-----[^-]+-----)(.*?)(-----[^-]+-----)$/s);
+  if (!m) return replaced;
+  const body = m[2].replace(/\s/g, '').match(/.{1,64}/g)?.join('\n') ?? m[2];
+  return `${m[1]}\n${body}\n${m[3]}`;
+}
+
 const b64u = (b) => Buffer.from(b).toString('base64url');
 function jwt() {
   const header = { alg: 'ES256', kid: ASC_KEY_ID, typ: 'JWT' };
   const now = Math.floor(Date.now() / 1000);
   const payload = { iss: ASC_ISSUER_ID, iat: now, exp: now + 15 * 60, aud: 'appstoreconnect-v1' };
   const input = `${b64u(JSON.stringify(header))}.${b64u(JSON.stringify(payload))}`;
-  const key = createPrivateKey(ASC_PRIVATE_KEY.replace(/\\n/g, '\n'));
+  const key = createPrivateKey(normalizePem(ASC_PRIVATE_KEY));
   const sig = sign('sha256', Buffer.from(input), { key, dsaEncoding: 'ieee-p1363' });
   return `${input}.${b64u(sig)}`;
 }
