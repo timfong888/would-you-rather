@@ -528,7 +528,7 @@ export default function UnlockScreen() {
                 onChangeText={(t) => { setCode(t); if (codeState === 'invalid') setCodeState('idle'); }}
                 onSubmitEditing={handleRedeemCode}
                 placeholder="Access code"
-                placeholderTextColor={colors.textMuted}
+                placeholderTextColor={colors.textSecondary}
                 secureTextEntry
                 autoCapitalize="none"
                 autoCorrect={false}
@@ -630,7 +630,7 @@ export default function UnlockScreen() {
             {teaserQuestions.map((q, i) => (
               <View key={q.id} style={styles.teaserItem}>
                 <Text style={styles.teaserNum}>{trancheStart + i + 1}.</Text>
-                <Ionicons name="lock-closed-outline" size={13} color={colors.textMuted} />
+                <Ionicons name="lock-closed-outline" size={13} color={colors.textSecondary} />
                 <Text style={styles.teaserText} numberOfLines={1}>
                   {'••••••••••••••••••••'}
                 </Text>
@@ -842,7 +842,7 @@ function makeStyles(colors: ThemeColors) {
       borderColor: colors.border,
     },
     benefitsTitle: {
-      color: colors.textMuted,
+      color: colors.textSecondary,
       fontSize: FONTS.sizes.xs,
       fontWeight: FONTS.weights.extrabold,
       letterSpacing: 2,
@@ -873,7 +873,7 @@ function makeStyles(colors: ThemeColors) {
       fontWeight: FONTS.weights.extrabold,
     },
     priceNote: {
-      color: colors.textMuted,
+      color: colors.textSecondary,
       fontSize: FONTS.sizes.xs,
       letterSpacing: 1.5,
       textAlign: 'center',
@@ -898,7 +898,7 @@ function makeStyles(colors: ThemeColors) {
       transform: [{ scale: 0.98 }],
     },
     restoreMsg: {
-      color: colors.textMuted,
+      color: colors.textSecondary,
       fontSize: FONTS.sizes.sm,
       textAlign: 'center',
       fontStyle: 'italic',
@@ -908,7 +908,7 @@ function makeStyles(colors: ThemeColors) {
       ...Platform.select({ web: { cursor: 'pointer' } }),
     },
     restoreBtnText: {
-      color: colors.textMuted,
+      color: colors.textSecondary,
       fontSize: FONTS.sizes.sm,
       textDecorationLine: 'underline',
     },
@@ -922,7 +922,7 @@ function makeStyles(colors: ThemeColors) {
       borderColor: colors.border,
     },
     socialCardTitle: {
-      color: colors.textMuted,
+      color: colors.textSecondary,
       fontSize: FONTS.sizes.xs,
       fontWeight: FONTS.weights.extrabold,
       letterSpacing: 2,
@@ -933,7 +933,7 @@ function makeStyles(colors: ThemeColors) {
       lineHeight: 20,
     },
     socialCardFooter: {
-      color: colors.textMuted,
+      color: colors.textSecondary,
       fontSize: FONTS.sizes.sm,
       lineHeight: 20,
       marginTop: SPACING.xs,
@@ -977,7 +977,7 @@ function makeStyles(colors: ThemeColors) {
       borderColor: colors.border,
     },
     researchCardTitle: {
-      color: colors.textMuted,
+      color: colors.textSecondary,
       fontSize: FONTS.sizes.xs,
       fontWeight: FONTS.weights.extrabold,
       letterSpacing: 2,
@@ -992,7 +992,7 @@ function makeStyles(colors: ThemeColors) {
       gap: SPACING.sm,
     },
     teaserLabel: {
-      color: colors.textMuted,
+      color: colors.textSecondary,
       fontSize: FONTS.sizes.xs,
       fontWeight: FONTS.weights.extrabold,
       letterSpacing: 2,
@@ -1016,12 +1016,12 @@ function makeStyles(colors: ThemeColors) {
       opacity: 0.5,
     },
     teaserNum: {
-      color: colors.textMuted,
+      color: colors.textSecondary,
       fontSize: FONTS.sizes.sm,
       minWidth: 20,
     },
     teaserText: {
-      color: colors.textMuted,
+      color: colors.textSecondary,
       fontSize: FONTS.sizes.sm,
       letterSpacing: 4,
       flex: 1,
@@ -1040,7 +1040,7 @@ function makeStyles(colors: ThemeColors) {
       ...Platform.select({ web: { cursor: 'pointer' } }),
     },
     codeLinkText: {
-      color: colors.textMuted,
+      color: colors.textSecondary,
       fontSize: FONTS.sizes.sm,
       textDecorationLine: 'underline',
     },
@@ -1073,7 +1073,7 @@ function makeStyles(colors: ThemeColors) {
       ...Platform.select({ web: { cursor: 'pointer' } }),
     },
     codeSecondaryBtnText: {
-      color: colors.textMuted,
+      color: colors.textSecondary,
       fontSize: FONTS.sizes.sm,
     },
     codeApplyBtn: {

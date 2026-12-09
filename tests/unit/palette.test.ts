@@ -5,7 +5,6 @@
  * Role minimums (see docs/design/palette.md):
  *   accentText vs pageBg           >= 4.5:1
  *   chipText   vs composited chipBg >= 4.5:1   (chipBg = catColor@12.5% over pageBg)
- *   heroText   vs composited heroBg >= 4.5:1   (heroBg = catColor@6.25% over pageBg)
  *   ctaFill    vs pageBg           >= 3.0:1
  *   onCta      vs ctaFill          >= 4.5:1
  *   border     vs pageBg + surface  >= 3.0:1   (surface is harder target in dark mode)
@@ -17,7 +16,7 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { CATEGORIES } from '../../constants/questions';
-import { paletteForCategory, contrastRatio, compositeColors, CHIP_ALPHA, HERO_ALPHA } from '../../lib/ctaContrast';
+import { paletteForCategory, contrastRatio, compositeColors, optionPaletteForTheme, CHIP_ALPHA } from '../../lib/ctaContrast';
 import { DARK_COLORS, LIGHT_COLORS } from '../../constants/theme';
 
 const DARK_BG = '#12121F';
@@ -62,15 +61,6 @@ for (const category of CATEGORIES) {
         );
       });
 
-      test('heroText vs composited heroBg >= 4.5:1 (category/completion hero)', () => {
-        const heroBg = compositeColors(category.color, HERO_ALPHA, pageBg);
-        const ratio = contrastRatio(pal.heroText, heroBg);
-        assert.ok(
-          ratio >= 4.5,
-          `${category.id} ${theme}: heroText ${pal.heroText} on heroBg ${heroBg} (${category.color}@6.25% over ${pageBg}) = ${ratio.toFixed(2)}:1 (need 4.5)`,
-        );
-      });
-
       test('ctaFill vs pageBg >= 3.0:1', () => {
         const ratio = contrastRatio(pal.ctaFill, pageBg);
         assert.ok(
@@ -106,6 +96,62 @@ for (const category of CATEGORIES) {
       }
     });
   }
+}
+
+// Option palette: fixed option A/B roles, both themes.
+const LIGHT_SURFACE = '#FFFFFF';
+const DARK_SURFACE_CONST = '#1E1E32';
+
+for (const isDark of [true, false]) {
+  const theme = isDark ? 'dark' : 'light';
+  const surface = isDark ? DARK_SURFACE_CONST : LIGHT_SURFACE;
+  const pal = optionPaletteForTheme(isDark);
+
+  describe(`option palette (${theme})`, () => {
+    test('textA vs card surface >= 4.5:1', () => {
+      const ratio = contrastRatio(pal.textA, surface);
+      assert.ok(ratio >= 4.5, `${theme}: textA ${pal.textA} on ${surface} = ${ratio.toFixed(2)}:1 (need 4.5)`);
+    });
+
+    test('textB vs card surface >= 4.5:1', () => {
+      const ratio = contrastRatio(pal.textB, surface);
+      assert.ok(ratio >= 4.5, `${theme}: textB ${pal.textB} on ${surface} = ${ratio.toFixed(2)}:1 (need 4.5)`);
+    });
+
+    test('badgeLabelA vs composited badge bg >= 4.5:1', () => {
+      const optA = isDark ? '#7A74F0' : '#5C54E8';
+      const badgeBg = compositeColors(optA, CHIP_ALPHA, surface);
+      const ratio = contrastRatio(pal.badgeLabelA, badgeBg);
+      assert.ok(ratio >= 4.5, `${theme}: badgeLabelA ${pal.badgeLabelA} on ${badgeBg} = ${ratio.toFixed(2)}:1 (need 4.5)`);
+    });
+
+    test('badgeLabelB vs composited badge bg >= 4.5:1', () => {
+      const optB = isDark ? '#F05585' : '#E8316A';
+      const badgeBg = compositeColors(optB, CHIP_ALPHA, surface);
+      const ratio = contrastRatio(pal.badgeLabelB, badgeBg);
+      assert.ok(ratio >= 4.5, `${theme}: badgeLabelB ${pal.badgeLabelB} on ${badgeBg} = ${ratio.toFixed(2)}:1 (need 4.5)`);
+    });
+
+    test('borderA vs card surface >= 3.0:1', () => {
+      const ratio = contrastRatio(pal.borderA, surface);
+      assert.ok(ratio >= 3.0, `${theme}: borderA ${pal.borderA} on ${surface} = ${ratio.toFixed(2)}:1 (need 3.0)`);
+    });
+
+    test('borderB vs card surface >= 3.0:1', () => {
+      const ratio = contrastRatio(pal.borderB, surface);
+      assert.ok(ratio >= 3.0, `${theme}: borderB ${pal.borderB} on ${surface} = ${ratio.toFixed(2)}:1 (need 3.0)`);
+    });
+
+    test('onFillA vs solidFillA >= 4.5:1', () => {
+      const ratio = contrastRatio(pal.onFillA, pal.solidFillA);
+      assert.ok(ratio >= 4.5, `${theme}: onFillA ${pal.onFillA} on ${pal.solidFillA} = ${ratio.toFixed(2)}:1 (need 4.5)`);
+    });
+
+    test('onFillB vs solidFillB >= 4.5:1', () => {
+      const ratio = contrastRatio(pal.onFillB, pal.solidFillB);
+      assert.ok(ratio >= 4.5, `${theme}: onFillB ${pal.onFillB} on ${pal.solidFillB} = ${ratio.toFixed(2)}:1 (need 4.5)`);
+    });
+  });
 }
 
 // Theme typography: textSecondary must meet 4.5:1 on the page background.

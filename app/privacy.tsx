@@ -155,7 +155,7 @@ function makeStyles(colors: ThemeColors) {
       marginBottom: SPACING.xs,
     },
     updated: {
-      color: colors.textMuted,
+      color: colors.textSecondary,
       fontSize: FONTS.sizes.sm,
       marginBottom: SPACING.xl,
     },

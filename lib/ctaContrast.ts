@@ -82,6 +82,14 @@ const LIGHT_BG = '#F5E6F0';
 /** Surface (card) backgrounds from constants/theme.ts — lighter than pageBg in dark mode,
  *  so the harder target for accentText and border calibration. */
 const DARK_SURFACE = '#1E1E32';
+/** Light theme card surface (always white). */
+const LIGHT_SURFACE = '#FFFFFF';
+
+/** Option A/B brand colours from constants/theme.ts (one per theme). */
+const LIGHT_OPTION_A = '#5C54E8';
+const LIGHT_OPTION_B = '#E8316A';
+const DARK_OPTION_A = '#7A74F0';
+const DARK_OPTION_B = '#F05585';
 
 /** Hex opacity suffix for the category-colour chip background (0x20 = 12.5% alpha).
  *  Exported so app/game/[id].tsx and tests share one source of truth. */
@@ -228,4 +236,67 @@ export function accessibleTextOn(bg: string): string {
   if (contrastRatio(bg, WHITE) >= 4.5) return WHITE;
   if (contrastRatio(bg, DARK_TEXT) >= 4.5) return DARK_TEXT;
   return '#000000';
+}
+
+/**
+ * Semantic roles for the fixed option-A (purple) and option-B (pink) colours.
+ * Unlike CategoryPalette, these are theme-scoped (not per-category).
+ */
+export interface OptionPalette {
+  /** ≥4.5:1 on card surface (#FFF / #1E1E32). Use for vote percentages, choice text, pill text. */
+  textA: string;
+  textB: string;
+  /** ≥4.5:1 on composited badge bg (optionColor@12.5% over surface). Use for unselected badge letter. */
+  badgeLabelA: string;
+  badgeLabelB: string;
+  /** ≥3:1 on card surface. Use for outlines, left-accent bars, pill borders. */
+  borderA: string;
+  borderB: string;
+  /** Solid fill colour for selected/active badges. White text ≥4.5:1 on it. */
+  solidFillA: string;
+  solidFillB: string;
+  /** White or near-dark at ≥4.5:1 on solidFill. Use for text on solid badges. */
+  onFillA: string;
+  onFillB: string;
+}
+
+/**
+ * Computes WCAG-compliant option palette roles for the current theme.
+ * All roles are calibrated against the card surface (harder of the two backgrounds).
+ */
+export function optionPaletteForTheme(isDark: boolean): OptionPalette {
+  const surface = isDark ? DARK_SURFACE : LIGHT_SURFACE;
+  const optA = isDark ? DARK_OPTION_A : LIGHT_OPTION_A;
+  const optB = isDark ? DARK_OPTION_B : LIGHT_OPTION_B;
+  // On a light surface we need to darken; on a dark surface we need to lighten.
+  const goLighter = isDark;
+
+  // text: ≥4.5:1 on card surface
+  const textA = contrastRatio(optA, surface) >= 4.5 ? optA : shiftToMeetRatio(optA, surface, 4.5, goLighter);
+  const textB = contrastRatio(optB, surface) >= 4.5 ? optB : shiftToMeetRatio(optB, surface, 4.5, goLighter);
+
+  // badgeLabel: ≥4.5:1 on composited badge bg (optColor@CHIP_ALPHA over surface)
+  const badgeBgA = compositeColors(optA, CHIP_ALPHA, surface);
+  const badgeBgAIsLight = relativeLuminance(badgeBgA) > 0.5;
+  const badgeLabelA = contrastRatio(optA, badgeBgA) >= 4.5 ? optA : shiftToMeetRatio(optA, badgeBgA, 4.5, !badgeBgAIsLight);
+
+  const badgeBgB = compositeColors(optB, CHIP_ALPHA, surface);
+  const badgeBgBIsLight = relativeLuminance(badgeBgB) > 0.5;
+  const badgeLabelB = contrastRatio(optB, badgeBgB) >= 4.5 ? optB : shiftToMeetRatio(optB, badgeBgB, 4.5, !badgeBgBIsLight);
+
+  // border: ≥3:1 on card surface
+  const borderA = contrastRatio(optA, surface) >= 3.0 ? optA : shiftToMeetRatio(optA, surface, 3.0, goLighter);
+  const borderB = contrastRatio(optB, surface) >= 3.0 ? optB : shiftToMeetRatio(optB, surface, 3.0, goLighter);
+
+  // solidFill: darken until white text ≥4.5:1 on it
+  let solidFillA = optA;
+  if (contrastRatio(WHITE, solidFillA) < 4.5) solidFillA = shiftToMeetRatio(solidFillA, WHITE, 4.5, false);
+  let solidFillB = optB;
+  if (contrastRatio(WHITE, solidFillB) < 4.5) solidFillB = shiftToMeetRatio(solidFillB, WHITE, 4.5, false);
+
+  // onFill: white if it passes, else dark text
+  const onFillA = contrastRatio(WHITE, solidFillA) >= 4.5 ? WHITE : DARK_TEXT;
+  const onFillB = contrastRatio(WHITE, solidFillB) >= 4.5 ? WHITE : DARK_TEXT;
+
+  return { textA, textB, badgeLabelA, badgeLabelB, borderA, borderB, solidFillA, solidFillB, onFillA, onFillB };
 }

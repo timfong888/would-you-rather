@@ -17,7 +17,7 @@ import VoteBar from '@/components/VoteBar';
 import { useTally } from '@/lib/useTally';
 import { INVITE_TITLE, INVITE_TEXT } from '@/lib/results';
 import { useThemedStyles, useTheme } from '@/contexts/ThemeContext';
-import { paletteForCategory } from '@/lib/ctaContrast';
+import { paletteForCategory, optionPaletteForTheme } from '@/lib/ctaContrast';
 import { useUnlocked } from '@/contexts/UnlockedContext';
 import { useAnalytics } from '@/contexts/AnalyticsContext';
 import { track, buildShareUrl } from '@/lib/analytics';
@@ -61,6 +61,7 @@ export default function ResultsScreen() {
 
   const catColor = category?.color ?? colors.primary;
   const palette = paletteForCategory(catColor, isDark);
+  const optPal = optionPaletteForTheme(isDark);
 
   // Real percentages only (server, at or above the vote threshold); otherwise the invite.
   const hasCrowd = result.kind === 'percent';
@@ -312,12 +313,12 @@ export default function ResultsScreen() {
         {safeVoted && (
           <View style={[
             styles.yourChoice,
-            { borderColor: safeVoted === 'A' ? colors.optionA : colors.optionB },
+            { borderColor: safeVoted === 'A' ? optPal.borderA : optPal.borderB },
           ]}>
             <Text style={styles.yourChoiceLabel}>YOUR CHOICE</Text>
             <Text style={[
               styles.yourChoiceOption,
-              { color: safeVoted === 'A' ? colors.optionA : colors.optionB },
+              { color: safeVoted === 'A' ? optPal.textA : optPal.textB },
             ]}>
               Option {safeVoted} — {safeVoted === 'A' ? question.optionA : question.optionB}
             </Text>

@@ -7,8 +7,8 @@ import {
   Platform,
 } from 'react-native';
 import { FONTS, SPACING, RADIUS, type ThemeColors } from '@/constants/theme';
-import { useThemedStyles } from '@/contexts/ThemeContext';
-import { accessibleTextOn } from '@/lib/ctaContrast';
+import { useThemedStyles, useTheme } from '@/contexts/ThemeContext';
+import { optionPaletteForTheme } from '@/lib/ctaContrast';
 
 interface OptionButtonProps {
   label: 'A' | 'B';
@@ -32,11 +32,15 @@ export default function OptionButton({
   borderColorOverride,
 }: OptionButtonProps) {
   const { styles, colors } = useThemedStyles(makeStyles);
+  const { isDark } = useTheme();
+  const optPal = optionPaletteForTheme(isDark);
 
   const isA = label === 'A';
-  const baseColor = isA ? colors.optionA : colors.optionB;
-  // Pick accessible badge text: white fails AA on lighter option colours in the light theme.
-  const badgeLabelColor = accessibleTextOn(baseColor);
+  const fillColor = isA ? optPal.solidFillA : optPal.solidFillB;
+  const textColor = isA ? optPal.textA : optPal.textB;
+  const badgeLabel = isA ? optPal.badgeLabelA : optPal.badgeLabelB;
+  const borderColor = isA ? optPal.borderA : optPal.borderB;
+  const onFill = isA ? optPal.onFillA : optPal.onFillB;
 
   return (
     <Pressable
@@ -45,19 +49,19 @@ export default function OptionButton({
       style={({ pressed }) => [
         styles.container,
         {
-          borderColor: selected ? baseColor : (borderColorOverride ?? colors.border),
-          backgroundColor: selected ? `${baseColor}15` : colors.surface,
+          borderColor: selected ? borderColor : (borderColorOverride ?? colors.border),
+          backgroundColor: selected ? `${fillColor}15` : colors.surface,
           transform: [{ scale: pressed && !disabled ? 0.98 : 1 }],
         },
       ]}
     >
       <View style={styles.topRow}>
-        <View style={[styles.labelBadge, { backgroundColor: selected ? baseColor : `${baseColor}20`, borderWidth: selected ? 0 : 1.5, borderColor: baseColor }]}>
-          <Text style={[styles.labelText, { color: selected ? badgeLabelColor : baseColor }]}>
+        <View style={[styles.labelBadge, { backgroundColor: selected ? fillColor : `${fillColor}20`, borderWidth: selected ? 0 : 1.5, borderColor: borderColor }]}>
+          <Text style={[styles.labelText, { color: selected ? onFill : badgeLabel }]}>
             {label}
           </Text>
         </View>
-        <Text style={[styles.optionText]}>
+        <Text style={[styles.optionText, selected && { color: textColor }]}>
           {text}
         </Text>
       </View>
@@ -68,11 +72,11 @@ export default function OptionButton({
             <View
               style={[
                 styles.consensusBarFill,
-                { backgroundColor: `${baseColor}60`, width: `${percentage}%` as any },
+                { backgroundColor: `${fillColor}60`, width: `${percentage}%` as any },
               ]}
             />
           </View>
-          <Text style={[styles.consensusPct, { color: colors.textSecondary }]}>
+          <Text style={[styles.consensusPct, { color: selected ? textColor : colors.textSecondary }]}>
             {percentage}%
           </Text>
           <Text style={styles.consensusLabel}>VOTER CONSENSUS</Text>
@@ -80,7 +84,7 @@ export default function OptionButton({
       )}
 
       {selected && (
-        <View style={[styles.selectedBar, { backgroundColor: baseColor }]} />
+        <View style={[styles.selectedBar, { backgroundColor: fillColor }]} />
       )}
     </Pressable>
   );
