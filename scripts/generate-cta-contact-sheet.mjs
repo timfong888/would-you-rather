@@ -1,7 +1,11 @@
 /**
- * Generates a CTA contrast contact sheet HTML file showing all 18 categories
- * in dark + light theme with their computed ctaBg / ctaText tokens.
- * Run: node scripts/generate-cta-contact-sheet.mjs > /tmp/cta-contact-sheet.html
+ * Generates a full palette contact sheet HTML showing all 18 categories
+ * in dark + light theme with the complete paletteForCategory role set and
+ * a rendered question screen (category chip, options, heart divider, CTAs,
+ * recipient actions: play-another + send-back, result banner, match card).
+ * Run: node scripts/generate-cta-contact-sheet.mjs
+ * Output: /tmp/cta-contact-sheet.html  (also /tmp/cta-contact-sheet-*.png when
+ *   called from scripts/render-contact-sheet.mjs via Playwright)
  */
 import { writeFileSync } from 'node:fs';
 
@@ -76,6 +80,17 @@ function ctaTokensForTheme(categoryColor, isDark) {
   return { ctaBg, ctaText };
 }
 
+function paletteForCategory(categoryColor, isDark) {
+  const pageBg = isDark ? '#12121F' : '#F5E6F0';
+  const bgIsLight = relativeLuminance(pageBg) > 0.5;
+  const { ctaBg: ctaFill, ctaText: onCta } = ctaTokensForTheme(categoryColor, isDark);
+  let accentText = categoryColor;
+  if (contrastRatio(accentText, pageBg) < 4.5) accentText = shiftToMeetRatio(accentText, pageBg, 4.5, !bgIsLight);
+  let border = categoryColor;
+  if (contrastRatio(border, pageBg) < 3.0) border = shiftToMeetRatio(border, pageBg, 3.0, !bgIsLight);
+  return { pageBg, accentText, ctaFill, onCta, border };
+}
+
 const CATEGORIES = [
   { id: 'high-life',       label: 'The High Life',   emoji: '👑', color: '#C9A84C' },
   { id: 'moral-compass',   label: 'Moral Compass',   emoji: '🧭', color: '#2D6A4F' },
@@ -97,43 +112,101 @@ const CATEGORIES = [
   { id: 'holiday-table',   label: 'Holiday Table',   emoji: '🎄', color: '#B5333E' },
 ];
 
-function card(cat, isDark) {
-  const pageBg = isDark ? '#12121F' : '#F5E6F0';
+/** Full question screen card: chip, progress, options, heart, CTAs, recipient actions, result banner, match card */
+function questionCard(cat, isDark) {
+  const pal = paletteForCategory(cat.color, isDark);
   const pageText = isDark ? '#F0F0FF' : '#1A1A2E';
   const pageTextSec = isDark ? '#B0B0CC' : '#5A5A7A';
-  const { ctaBg, ctaText } = ctaTokensForTheme(cat.color, isDark);
-  const fillRatio = contrastRatio(ctaBg, pageBg).toFixed(1);
-  const textRatio = contrastRatio(ctaBg, ctaText).toFixed(1);
-  const chipBg = cat.color + '20';
+  const surface = isDark ? '#1E1E32' : '#FFFFFF';
+  const optionA = isDark ? '#7A74F0' : '#5C54E8';   // brand purple
+  const optionB = isDark ? '#F05585' : '#E8316A';   // brand pink
+
+  const ratios = [
+    `accentText ${contrastRatio(pal.accentText, pal.pageBg).toFixed(1)}:1`,
+    `ctaFill ${contrastRatio(pal.ctaFill, pal.pageBg).toFixed(1)}:1`,
+    `onCta ${contrastRatio(pal.onCta, pal.ctaFill).toFixed(1)}:1`,
+    `border ${contrastRatio(pal.border, pal.pageBg).toFixed(1)}:1`,
+  ].join(' · ');
+
   return `
-  <div style="background:${pageBg};border-radius:12px;padding:12px;min-width:200px;">
-    <div style="display:flex;align-items:center;gap:6px;margin-bottom:8px;">
-      <div style="background:${chipBg};border-radius:999px;padding:3px 8px;display:flex;align-items:center;gap:4px;">
-        <span style="font-size:13px;">${cat.emoji}</span>
-        <span style="color:${ctaBg};font-size:10px;font-weight:800;letter-spacing:1px;">${cat.label.toUpperCase()}</span>
+  <div style="background:${pal.pageBg};border-radius:12px;padding:12px;width:220px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;box-sizing:border-box;">
+    <!-- nav + chip + progress -->
+    <div style="color:${pageTextSec};font-size:9px;margin-bottom:6px;">← All Categories</div>
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px;">
+      <div style="background:${cat.color}20;border-radius:999px;padding:3px 8px;display:flex;align-items:center;gap:4px;">
+        <span style="font-size:11px;">${cat.emoji}</span>
+        <span style="color:${pal.accentText};font-size:9px;font-weight:800;letter-spacing:1px;">${cat.label.toUpperCase()}</span>
+      </div>
+      <span style="color:${pageTextSec};font-size:9px;font-weight:700;letter-spacing:1px;">Q 8 OF 35</span>
+    </div>
+    <!-- progress bar -->
+    <div style="height:3px;background:${isDark?'#2A2A45':'#EDD5E8'};border-radius:999px;margin-bottom:8px;">
+      <div style="height:100%;width:23%;background:${pal.border};border-radius:999px;"></div>
+    </div>
+    <!-- wyr label -->
+    <div style="color:${pageTextSec};font-size:10px;font-style:italic;text-align:center;margin-bottom:8px;">WOULD YOU RATHER...</div>
+    <!-- option A -->
+    <div style="border:2px solid ${pal.border};border-radius:8px;padding:6px 8px;background:${surface};margin-bottom:4px;display:flex;align-items:center;gap:6px;">
+      <div style="width:22px;height:22px;border-radius:999px;border:1.5px solid ${optionA};display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+        <span style="color:${optionA};font-size:10px;font-weight:800;">A</span>
+      </div>
+      <span style="color:${pageText};font-size:10px;">Live in a penthouse…</span>
+    </div>
+    <!-- heart divider -->
+    <div style="display:flex;align-items:center;gap:6px;margin:4px 0;">
+      <div style="flex:1;height:1px;background:${pal.border};opacity:0.5;"></div>
+      <div style="width:28px;height:28px;border-radius:999px;border:1.5px solid ${pal.border};background:${cat.color}15;display:flex;align-items:center;justify-content:center;">
+        <span style="color:${pal.border};font-size:12px;">♥</span>
+      </div>
+      <div style="flex:1;height:1px;background:${pal.border};opacity:0.5;"></div>
+    </div>
+    <!-- option B (selected) -->
+    <div style="border:2px solid ${optionB};border-radius:8px;padding:6px 8px;background:${optionB}15;margin-bottom:8px;display:flex;align-items:center;gap:6px;position:relative;overflow:hidden;">
+      <div style="position:absolute;left:0;top:0;bottom:0;width:3px;background:${optionB};border-radius:8px 0 0 8px;"></div>
+      <div style="width:22px;height:22px;border-radius:999px;background:${optionB};display:flex;align-items:center;justify-content:center;flex-shrink:0;margin-left:4px;">
+        <span style="color:#fff;font-size:10px;font-weight:800;">B</span>
+      </div>
+      <span style="color:${optionB};font-size:10px;">Travel forever…</span>
+    </div>
+    <!-- result banner -->
+    <div style="background:${surface};border:1px solid ${pal.border};border-radius:8px;padding:8px;display:flex;align-items:center;gap:8px;margin-bottom:6px;">
+      <span style="font-size:18px;">🎯</span>
+      <div>
+        <div style="color:${pageText};font-size:10px;font-weight:800;">With the majority!</div>
+        <div style="color:${pageTextSec};font-size:9px;">62% of 1,204 players chose Option B</div>
       </div>
     </div>
-    <div style="color:${pageTextSec};font-size:11px;margin-bottom:8px;">WOULD YOU RATHER...</div>
-    <div style="display:flex;flex-direction:column;gap:6px;margin-bottom:8px;">
-      <div style="border:1.5px solid ${cat.color}40;border-radius:8px;padding:6px 10px;color:${pageText};font-size:11px;">Option A</div>
-      <div style="border:1.5px solid ${cat.color}40;border-radius:8px;padding:6px 10px;color:${pageText};font-size:11px;">Option B</div>
+    <!-- match card -->
+    <div style="background:${surface};border:1.5px solid ${pal.border};border-radius:8px;padding:8px;margin-bottom:6px;">
+      <div style="color:${pageText};font-size:10px;font-weight:700;margin-bottom:3px;">🎉 You both matched!</div>
+      <div style="color:${pageTextSec};font-size:9px;">Same vibe, different reasons</div>
     </div>
-    <div style="background:${ctaBg};border-radius:999px;padding:10px 14px;text-align:center;margin-bottom:4px;">
-      <span style="color:${ctaText};font-size:12px;font-weight:600;">🔗  Send this question to a friend</span>
+    <!-- recipient actions: play another + send back -->
+    <div style="display:flex;flex-direction:column;gap:4px;margin-bottom:6px;">
+      <div style="background:${pal.ctaFill};border-radius:999px;padding:7px 10px;text-align:center;">
+        <span style="color:${pal.onCta};font-size:10px;font-weight:800;letter-spacing:1px;">PLAY ANOTHER</span>
+      </div>
+      <div style="border:1.5px solid ${pal.border};border-radius:999px;padding:6px 10px;text-align:center;background:${surface};">
+        <span style="color:${pal.accentText};font-size:10px;font-weight:700;">Send one back</span>
+      </div>
     </div>
-    <div style="border:1.5px solid ${cat.color};border-radius:999px;padding:7px 14px;text-align:center;background:transparent;">
-      <span style="color:${cat.color};font-size:11px;font-weight:800;letter-spacing:1px;">NEXT QUESTION →</span>
+    <!-- share CTA + next -->
+    <div style="background:${pal.ctaFill};border-radius:999px;padding:7px 10px;text-align:center;margin-bottom:4px;">
+      <span style="color:${pal.onCta};font-size:10px;font-weight:700;">🔗  Send this question to a friend</span>
     </div>
-    <div style="color:${pageTextSec};font-size:9px;margin-top:6px;text-align:center;">
-      fill ${fillRatio}:1 · text ${textRatio}:1 · ${isDark ? 'dark' : 'light'}
+    <div style="border:1.5px solid ${pal.border};border-radius:999px;padding:5px 10px;text-align:center;">
+      <span style="color:${pal.accentText};font-size:10px;font-weight:800;letter-spacing:1px;">NEXT QUESTION →</span>
     </div>
+    <!-- ratios -->
+    <div style="color:${pageTextSec};font-size:8px;margin-top:6px;text-align:center;">${ratios}</div>
+    <div style="color:${pageTextSec};font-size:8px;text-align:center;">${isDark ? '◼ dark' : '◻ light'}</div>
   </div>`;
 }
 
 const rows = CATEGORIES.map(cat => `
   <div style="display:contents;">
-    ${card(cat, true)}
-    ${card(cat, false)}
+    ${questionCard(cat, true)}
+    ${questionCard(cat, false)}
   </div>
 `).join('');
 
@@ -141,25 +214,28 @@ const html = `<!DOCTYPE html>
 <html>
 <head>
 <meta charset="utf-8">
-<title>CTA Contrast Contact Sheet</title>
+<title>Would You Rather — Palette Contact Sheet</title>
 <style>
-  body { margin: 0; padding: 20px; background: #0a0a14; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; }
-  h1 { color: #fff; font-size: 18px; margin-bottom: 6px; }
+  body { margin: 0; padding: 24px; background: #0a0a14; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; }
+  h1 { color: #fff; font-size: 18px; margin-bottom: 4px; }
   p { color: #888; font-size: 12px; margin-bottom: 20px; }
-  .grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; max-width: 500px; }
-  .header { color: #888; font-size: 11px; text-align:center; padding: 4px; }
+  .grid { display: grid; grid-template-columns: repeat(2, 230px); gap: 16px; }
+  .header { color: #888; font-size: 11px; text-align: center; padding: 4px; }
+  .cat-label { color: #aaa; font-size: 10px; padding: 4px 0 2px; }
 </style>
 </head>
 <body>
-<h1>Would You Rather — CTA Contrast Contact Sheet</h1>
-<p>18 categories · dark (left) + light (right) · WCAG AA: text ≥4.5:1, fill ≥3:1</p>
-<div style="display:grid;grid-template-columns:1fr 1fr;gap:4px;max-width:500px;margin-bottom:4px;">
+<h1>Would You Rather — Palette Contact Sheet (issue #519)</h1>
+<p>18 categories × dark + light · Full question screen · WCAG AA: accentText ≥4.5:1, ctaFill ≥3:1, onCta ≥4.5:1, border ≥3:1</p>
+<div style="display:grid;grid-template-columns:230px 230px;gap:4px;margin-bottom:4px;">
   <div class="header">◼ Dark theme</div>
   <div class="header">◻ Light theme</div>
 </div>
-<div class="grid">
-${rows}
-</div>
+${CATEGORIES.map(cat => `
+<div>
+  <div class="cat-label">${cat.emoji} ${cat.label} (${cat.color})</div>
+  <div class="grid">${questionCard(cat, true)}${questionCard(cat, false)}</div>
+</div>`).join('\n')}
 </body>
 </html>`;
 

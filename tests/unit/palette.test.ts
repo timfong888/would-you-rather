@@ -1,0 +1,88 @@
+/**
+ * Every category palette role must meet its WCAG minimum in dark AND light theme.
+ * This test fails on main (before this branch) because paletteForCategory does not exist there.
+ *
+ * Role minimums (see docs/design/palette.md):
+ *   accentText vs pageBg  >= 4.5:1
+ *   ctaFill    vs pageBg  >= 3.0:1
+ *   onCta      vs ctaFill >= 4.5:1
+ *   border     vs pageBg  >= 3.0:1
+ *
+ * Additional: recipient-actions screen elements (play-another, send-back, match-card,
+ * result-banner, heart-divider) all use the same palette roles, so covering the roles
+ * covers those elements too.
+ */
+import { test, describe } from 'node:test';
+import assert from 'node:assert/strict';
+import { CATEGORIES } from '../../constants/questions';
+import { paletteForCategory, contrastRatio } from '../../lib/ctaContrast';
+import { DARK_COLORS, LIGHT_COLORS } from '../../constants/theme';
+
+const DARK_BG = '#12121F';
+const LIGHT_BG = '#F5E6F0';
+
+for (const category of CATEGORIES) {
+  for (const isDark of [true, false]) {
+    const theme = isDark ? 'dark' : 'light';
+    const pageBg = isDark ? DARK_BG : LIGHT_BG;
+    const pal = paletteForCategory(category.color, isDark);
+
+    describe(`${category.id} (${theme})`, () => {
+      test('pageBg matches theme', () => {
+        assert.equal(pal.pageBg, pageBg);
+      });
+
+      test('accentText vs pageBg >= 4.5:1', () => {
+        const ratio = contrastRatio(pal.accentText, pageBg);
+        assert.ok(
+          ratio >= 4.5,
+          `${category.id} ${theme}: accentText ${pal.accentText} on ${pageBg} = ${ratio.toFixed(2)}:1 (need 4.5)`,
+        );
+      });
+
+      test('ctaFill vs pageBg >= 3.0:1', () => {
+        const ratio = contrastRatio(pal.ctaFill, pageBg);
+        assert.ok(
+          ratio >= 3.0,
+          `${category.id} ${theme}: ctaFill ${pal.ctaFill} on ${pageBg} = ${ratio.toFixed(2)}:1 (need 3.0)`,
+        );
+      });
+
+      test('onCta vs ctaFill >= 4.5:1', () => {
+        const ratio = contrastRatio(pal.onCta, pal.ctaFill);
+        assert.ok(
+          ratio >= 4.5,
+          `${category.id} ${theme}: onCta ${pal.onCta} on ${pal.ctaFill} = ${ratio.toFixed(2)}:1 (need 4.5)`,
+        );
+      });
+
+      test('border vs pageBg >= 3.0:1', () => {
+        const ratio = contrastRatio(pal.border, pageBg);
+        assert.ok(
+          ratio >= 3.0,
+          `${category.id} ${theme}: border ${pal.border} on ${pageBg} = ${ratio.toFixed(2)}:1 (need 3.0)`,
+        );
+      });
+    });
+  }
+}
+
+// Theme typography: textSecondary must meet 4.5:1 on the page background.
+// This is used for "QUESTION X OF Y", nav links, disclosure text, etc.
+describe('theme textSecondary contrast', () => {
+  test('dark textSecondary vs dark bg >= 4.5:1', () => {
+    const ratio = contrastRatio(DARK_COLORS.textSecondary, DARK_BG);
+    assert.ok(
+      ratio >= 4.5,
+      `dark textSecondary ${DARK_COLORS.textSecondary} on ${DARK_BG} = ${ratio.toFixed(2)}:1 (need 4.5)`,
+    );
+  });
+
+  test('light textSecondary vs light bg >= 4.5:1', () => {
+    const ratio = contrastRatio(LIGHT_COLORS.textSecondary, LIGHT_BG);
+    assert.ok(
+      ratio >= 4.5,
+      `light textSecondary ${LIGHT_COLORS.textSecondary} on ${LIGHT_BG} = ${ratio.toFixed(2)}:1 (need 4.5)`,
+    );
+  });
+});

@@ -85,6 +85,22 @@ export interface CtaTokens {
 }
 
 /**
+ * Full semantic palette for a game screen, derived from one category colour.
+ * See docs/design/palette.md for role definitions and minimum ratios.
+ */
+export interface CategoryPalette {
+  pageBg: string;
+  /** Category colour adjusted to ≥4.5:1 vs pageBg. Use for chip labels, outline-button text, nav links. */
+  accentText: string;
+  /** Category colour adjusted to ≥3:1 vs pageBg with text ≥4.5:1 on it. Use for filled CTAs. */
+  ctaFill: string;
+  /** White or near-black at ≥4.5:1 on ctaFill. Use for text on filled CTAs. */
+  onCta: string;
+  /** Category colour adjusted to ≥3:1 vs pageBg. Use for outlines, dividers, card borders, progress fill. */
+  border: string;
+}
+
+/**
  * Returns a filled-button colour and its text colour that both meet WCAG AA
  * for the given theme:
  * - fill edge vs page background: ≥3:1
@@ -117,4 +133,30 @@ export function ctaTokensForTheme(categoryColor: string, isDark: boolean): CtaTo
   }
 
   return { ctaBg, ctaText };
+}
+
+/**
+ * Full semantic palette for all game-screen roles, derived from one category colour.
+ * Every returned value is guaranteed to meet its WCAG minimum (see docs/design/palette.md).
+ */
+export function paletteForCategory(categoryColor: string, isDark: boolean): CategoryPalette {
+  const pageBg = isDark ? DARK_BG : LIGHT_BG;
+  const bgIsLight = relativeLuminance(pageBg) > 0.5;
+
+  // ctaFill + onCta: reuse existing logic (3:1 fill, 4.5:1 text)
+  const { ctaBg: ctaFill, ctaText: onCta } = ctaTokensForTheme(categoryColor, isDark);
+
+  // accentText: category colour at ≥4.5:1 vs page (lighter on dark page, darker on light)
+  let accentText = categoryColor;
+  if (contrastRatio(accentText, pageBg) < 4.5) {
+    accentText = shiftToMeetRatio(accentText, pageBg, 4.5, !bgIsLight);
+  }
+
+  // border: category colour at ≥3:1 vs page (outline elements, dividers, progress fill)
+  let border = categoryColor;
+  if (contrastRatio(border, pageBg) < 3.0) {
+    border = shiftToMeetRatio(border, pageBg, 3.0, !bgIsLight);
+  }
+
+  return { pageBg, accentText, ctaFill, onCta, border };
 }
