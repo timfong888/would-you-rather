@@ -5,6 +5,7 @@
  * Role minimums (see docs/design/palette.md):
  *   accentText vs pageBg           >= 4.5:1
  *   chipText   vs composited chipBg >= 4.5:1   (chipBg = catColor@12.5% over pageBg)
+ *   heroText   vs composited heroBg >= 4.5:1   (heroBg = catColor@6.25% over pageBg)
  *   ctaFill    vs pageBg           >= 3.0:1
  *   onCta      vs ctaFill          >= 4.5:1
  *   border     vs pageBg + surface  >= 3.0:1   (surface is harder target in dark mode)
@@ -16,7 +17,7 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { CATEGORIES } from '../../constants/questions';
-import { paletteForCategory, contrastRatio, compositeColors, CHIP_ALPHA } from '../../lib/ctaContrast';
+import { paletteForCategory, contrastRatio, compositeColors, CHIP_ALPHA, HERO_ALPHA } from '../../lib/ctaContrast';
 import { DARK_COLORS, LIGHT_COLORS } from '../../constants/theme';
 
 const DARK_BG = '#12121F';
@@ -58,6 +59,15 @@ for (const category of CATEGORIES) {
         assert.ok(
           ratio >= 4.5,
           `${category.id} ${theme}: chipText ${pal.chipText} on chipBg ${chipBg} (${category.color}@12.5% over ${pageBg}) = ${ratio.toFixed(2)}:1 (need 4.5)`,
+        );
+      });
+
+      test('heroText vs composited heroBg >= 4.5:1 (category/completion hero)', () => {
+        const heroBg = compositeColors(category.color, HERO_ALPHA, pageBg);
+        const ratio = contrastRatio(pal.heroText, heroBg);
+        assert.ok(
+          ratio >= 4.5,
+          `${category.id} ${theme}: heroText ${pal.heroText} on heroBg ${heroBg} (${category.color}@6.25% over ${pageBg}) = ${ratio.toFixed(2)}:1 (need 4.5)`,
         );
       });
 

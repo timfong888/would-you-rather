@@ -183,7 +183,7 @@ export default function CompleteScreen() {
         {/* Completion Header */}
         <View style={[styles.completionHeader, { borderColor: palette.border, backgroundColor: `${catColor}10` }]}>
           <Text style={styles.completionEmoji}>🏁</Text>
-          <Text style={[styles.completionTitle, { color: palette.accentText }]} accessibilityRole="header">
+          <Text style={[styles.completionTitle, { color: palette.heroText }]} accessibilityRole="header">
             {remaining > 0 ? `You've finished the free part of ${category.label}` : `You've finished ${category.label}`}
           </Text>
           <Text style={styles.completionSubtitle}>
