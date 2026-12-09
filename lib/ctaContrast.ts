@@ -275,7 +275,7 @@ export interface OptionPalette {
   /** ≥4.5:1 on composited selected bg (solidFill@SELECTED_ALPHA over surface). For selected option text. */
   selectedTextA: string;
   selectedTextB: string;
-  /** ≥4.5:1 on composited badge bg (optionColor@12.5% over surface). Use for unselected badge letter. */
+  /** ≥4.5:1 on composited badge bg (solidFill@12.5% over surface). Use for unselected badge letter. */
   badgeLabelA: string;
   badgeLabelB: string;
   /** ≥3:1 on card surface. Use for outlines, left-accent bars, pill borders. */
@@ -304,24 +304,26 @@ export function optionPaletteForTheme(isDark: boolean): OptionPalette {
   const textA = contrastRatio(optA, surface) >= 4.5 ? optA : shiftToMeetRatio(optA, surface, 4.5, goLighter);
   const textB = contrastRatio(optB, surface) >= 4.5 ? optB : shiftToMeetRatio(optB, surface, 4.5, goLighter);
 
-  // badgeLabel: ≥4.5:1 on composited badge bg (optColor@CHIP_ALPHA over surface)
-  const badgeBgA = compositeColors(optA, CHIP_ALPHA, surface);
-  const badgeBgAIsLight = relativeLuminance(badgeBgA) > 0.5;
-  const badgeLabelA = contrastRatio(optA, badgeBgA) >= 4.5 ? optA : shiftToMeetRatio(optA, badgeBgA, 4.5, !badgeBgAIsLight);
-
-  const badgeBgB = compositeColors(optB, CHIP_ALPHA, surface);
-  const badgeBgBIsLight = relativeLuminance(badgeBgB) > 0.5;
-  const badgeLabelB = contrastRatio(optB, badgeBgB) >= 4.5 ? optB : shiftToMeetRatio(optB, badgeBgB, 4.5, !badgeBgBIsLight);
-
   // border: ≥3:1 on card surface
   const borderA = contrastRatio(optA, surface) >= 3.0 ? optA : shiftToMeetRatio(optA, surface, 3.0, goLighter);
   const borderB = contrastRatio(optB, surface) >= 3.0 ? optB : shiftToMeetRatio(optB, surface, 3.0, goLighter);
 
-  // solidFill: darken until white text ≥4.5:1 on it
+  // solidFill: darken until white text ≥4.5:1 on it (computed before badgeLabel because the
+  // unselected badge uses solidFill@CHIP_ALPHA, not raw optColor@CHIP_ALPHA)
   let solidFillA = optA;
   if (contrastRatio(WHITE, solidFillA) < 4.5) solidFillA = shiftToMeetRatio(solidFillA, WHITE, 4.5, false);
   let solidFillB = optB;
   if (contrastRatio(WHITE, solidFillB) < 4.5) solidFillB = shiftToMeetRatio(solidFillB, WHITE, 4.5, false);
+
+  // badgeLabel: ≥4.5:1 on composited badge bg (solidFill@CHIP_ALPHA over surface)
+  // OptionButton renders `${solidFill}20` as the unselected badge bg, so we must composite solidFill here.
+  const badgeBgA = compositeColors(solidFillA, CHIP_ALPHA, surface);
+  const badgeBgAIsLight = relativeLuminance(badgeBgA) > 0.5;
+  const badgeLabelA = contrastRatio(optA, badgeBgA) >= 4.5 ? optA : shiftToMeetRatio(optA, badgeBgA, 4.5, !badgeBgAIsLight);
+
+  const badgeBgB = compositeColors(solidFillB, CHIP_ALPHA, surface);
+  const badgeBgBIsLight = relativeLuminance(badgeBgB) > 0.5;
+  const badgeLabelB = contrastRatio(optB, badgeBgB) >= 4.5 ? optB : shiftToMeetRatio(optB, badgeBgB, 4.5, !badgeBgBIsLight);
 
   // selectedText: ≥4.5:1 on composited selected bg (solidFill at SELECTED_ALPHA over surface)
   const selBgA = compositeColors(solidFillA, SELECTED_ALPHA, surface);

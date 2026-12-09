@@ -141,7 +141,8 @@ test('the "asked" heading and tell_asked text exist for adult and kids', () => {
 
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { uiText } from '../../lib/matchShare';
+import { uiText, verdictFor } from '../../lib/matchShare';
+import { sharePrompt, SHARE_PROMPT_PICK, SHARE_PROMPT_ASK } from '../../lib/shareInvite';
 
 test('ui labels exist for adult and kids and are non-empty', () => {
   for (const kids of [false, true]) {
@@ -149,6 +150,22 @@ test('ui labels exist for adult and kids and are non-empty', () => {
       assert.ok(uiText(kids, k).trim().length > 0, `${kids}:${k}`);
     }
   }
+});
+
+test('sharePrompt text choice: adult pick→PICK, adult ask→ASK, kids always kid-safe', () => {
+  assert.equal(sharePrompt(false, true), SHARE_PROMPT_PICK, 'adult with pick');
+  assert.equal(sharePrompt(false, false), SHARE_PROMPT_ASK, 'adult without pick');
+  assert.equal(sharePrompt(true, true), 'Which would you pick?', 'kids with pick');
+  assert.equal(sharePrompt(true, false), 'Which would you pick?', 'kids without pick');
+  // kids text must never mention a pick or invite comparison
+  assert.ok(!/picked|match/i.test(sharePrompt(true, true)), 'kids text must stay kid-safe');
+});
+
+test('reveal verdict: "Same pick." for matched, "Split decision." for different (adult and kids)', () => {
+  assert.equal(verdictFor(false, 'matched'), 'Same pick.');
+  assert.equal(verdictFor(false, 'different'), 'Split decision.');
+  assert.equal(verdictFor(true, 'matched'), 'Same pick!');
+  assert.equal(verdictFor(true, 'different'), 'Split decision!');
 });
 
 test('no share/match wording is hardcoded in the game screen: it all comes from constants/matchLines.json', () => {

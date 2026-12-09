@@ -57,6 +57,11 @@ export function headingFor(kids: boolean, outcome: MatchOutcome | 'asked'): stri
   return copy[lineSetFor(kids)].heading[outcome];
 }
 
+/** Short one-line verdict for the reveal card: "Same pick." / "Split decision." */
+export function verdictFor(kids: boolean, outcome: MatchOutcome): string {
+  return (copy[lineSetFor(kids)] as any).verdict[outcome];
+}
+
 let lastIndex: Record<string, number> = {};
 
 /** A random line from the pool, never the same one twice in a row (kept in memory only). */

@@ -34,7 +34,7 @@ import VoteBar from '@/components/VoteBar';
 import { useAnalytics } from '@/contexts/AnalyticsContext';
 import { track, buildShareUrl } from '@/lib/analytics';
 import { nativeShareOptions } from '@/lib/shareQuestion';
-import { SHARE_PROMPT } from '@/lib/shareInvite';
+import { SHARE_PROMPT, sharePrompt } from '@/lib/shareInvite';
 import { useTally } from '@/lib/useTally';
 import { INVITE_TITLE, INVITE_TEXT } from '@/lib/results';
 import { pickNextCategory } from '@/lib/nextCategory';
@@ -107,7 +107,7 @@ export default function CompleteScreen() {
   const handleShareMyTake = useCallback(async () => {
     if (!lastQuestion || !safeVoted) return;
     const title = 'My Would You Rather Take';
-    const text = SHARE_PROMPT;
+    const text = sharePrompt(isKidsCategoryId(id ?? ''), true);
     // The pick travels as the `f` code and is shown only inside the app after the recipient answers (#188).
     const { url: shareUrl, linkId } = buildShareUrl(lastQuestion.id, incomingGeneration, isKidsCategoryId(id ?? ''), safeVoted);
 

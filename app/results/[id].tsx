@@ -22,7 +22,7 @@ import { useUnlocked } from '@/contexts/UnlockedContext';
 import { useAnalytics } from '@/contexts/AnalyticsContext';
 import { track, buildShareUrl } from '@/lib/analytics';
 import { nativeShareOptions } from '@/lib/shareQuestion';
-import { SHARE_PROMPT } from '@/lib/shareInvite';
+import { SHARE_PROMPT, sharePrompt } from '@/lib/shareInvite';
 import { SITE_URL } from '@/constants/config';
 
 export default function ResultsScreen() {
@@ -114,7 +114,7 @@ export default function ResultsScreen() {
     if (!safeVoted) return;
     const { url: myTakeUrl, linkId } = buildShareUrl(id ?? '', incomingGeneration, isKidsCategoryId(question?.category ?? cat ?? ''), safeVoted);
     const title = 'My Would You Rather Take';
-    const text = SHARE_PROMPT;
+    const text = sharePrompt(isKidsCategoryId(question?.category ?? cat ?? ''), true);
 
     track('share_clicked', {
       question_id: id,

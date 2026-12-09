@@ -138,18 +138,16 @@ for (const isDark of [true, false]) {
       assert.ok(ratio >= 4.5, `${theme}: textB ${pal.textB} on ${surface} = ${ratio.toFixed(2)}:1 (need 4.5)`);
     });
 
-    test('badgeLabelA vs composited badge bg >= 4.5:1', () => {
-      const optA = isDark ? '#7A74F0' : '#5C54E8';
-      const badgeBg = compositeColors(optA, CHIP_ALPHA, surface);
+    test('badgeLabelA vs composited badge bg (solidFillA) >= 4.5:1', () => {
+      const badgeBg = compositeColors(pal.solidFillA, CHIP_ALPHA, surface);
       const ratio = contrastRatio(pal.badgeLabelA, badgeBg);
-      assert.ok(ratio >= 4.5, `${theme}: badgeLabelA ${pal.badgeLabelA} on ${badgeBg} = ${ratio.toFixed(2)}:1 (need 4.5)`);
+      assert.ok(ratio >= 4.5, `${theme}: badgeLabelA ${pal.badgeLabelA} on ${badgeBg} (solidFillA@12.5% over ${surface}) = ${ratio.toFixed(2)}:1 (need 4.5)`);
     });
 
-    test('badgeLabelB vs composited badge bg >= 4.5:1', () => {
-      const optB = isDark ? '#F05585' : '#E8316A';
-      const badgeBg = compositeColors(optB, CHIP_ALPHA, surface);
+    test('badgeLabelB vs composited badge bg (solidFillB) >= 4.5:1', () => {
+      const badgeBg = compositeColors(pal.solidFillB, CHIP_ALPHA, surface);
       const ratio = contrastRatio(pal.badgeLabelB, badgeBg);
-      assert.ok(ratio >= 4.5, `${theme}: badgeLabelB ${pal.badgeLabelB} on ${badgeBg} = ${ratio.toFixed(2)}:1 (need 4.5)`);
+      assert.ok(ratio >= 4.5, `${theme}: badgeLabelB ${pal.badgeLabelB} on ${badgeBg} (solidFillB@12.5% over ${surface}) = ${ratio.toFixed(2)}:1 (need 4.5)`);
     });
 
     test('borderA vs card surface >= 3.0:1', () => {
