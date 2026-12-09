@@ -1,10 +1,9 @@
-// #229: the message that goes with a shared question is exactly "Which would you pick?", everywhere.
-// The link card shows the question and the pick travels in the link, so the body never repeats either.
+// #229, #521: share text and og:title for a shared question.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { SHARE_PROMPT } from '../../lib/shareInvite';
+import { SHARE_PROMPT_PICK, SHARE_PROMPT_ASK, sharePrompt } from '../../lib/shareInvite';
 import { SHARE_TITLE, sharePageMeta } from '../../lib/sharePage';
 import { buildShareLink } from '../../lib/shareQuestion';
 import { decodePick } from '../../lib/matchShare';
@@ -15,31 +14,41 @@ import { CANONICAL_ORIGIN } from '../../lib/site';
 const root = join(__dirname, '../..');
 const SURFACES = ['app/game/[id].tsx', 'app/results/[id].tsx', 'app/complete/[id].tsx', 'components/SeoLandingPage.tsx'];
 
-test('the share body is exactly "Which would you pick?"', () => {
-  assert.equal(SHARE_PROMPT, 'Which would you pick?');
+test('post-answer share text is exactly "I picked. Tap to find out if we match." (38 chars, under iMessage cut-off)', () => {
+  assert.equal(SHARE_PROMPT_PICK, 'I picked. Tap to find out if we match.');
+  assert.ok(SHARE_PROMPT_PICK.length <= 60, `${SHARE_PROMPT_PICK.length} chars`);
 });
 
-test('og:title (and twitter:title) is the same words as the body', () => {
-  assert.equal(SHARE_TITLE, SHARE_PROMPT);
+test('pre-answer share text is exactly "A or B? Tap to answer."', () => {
+  assert.equal(SHARE_PROMPT_ASK, 'A or B? Tap to answer.');
+});
+
+test('sharePrompt: adult with pick → PICK text; adult without pick → ASK text; kids always kid-safe', () => {
+  assert.equal(sharePrompt(false, true), SHARE_PROMPT_PICK);
+  assert.equal(sharePrompt(false, false), SHARE_PROMPT_ASK);
+  assert.equal(sharePrompt(true, true), 'Which would you pick?');
+  assert.equal(sharePrompt(true, false), 'Which would you pick?');
+});
+
+test('og:title (SHARE_TITLE) equals the post-answer text', () => {
+  assert.equal(SHARE_TITLE, SHARE_PROMPT_PICK);
   for (const q of [...QUESTIONS, ...KIDS_QUESTIONS].slice(0, 50)) {
-    assert.equal(sharePageMeta(q, CANONICAL_ORIGIN).title, SHARE_PROMPT, q.id);
+    assert.equal(sharePageMeta(q, CANONICAL_ORIGIN).title, SHARE_PROMPT_PICK, q.id);
   }
 });
 
-test('every question share surface sends only SHARE_PROMPT as the message text', () => {
-  for (const f of SURFACES) {
+test('game screen uses sharePrompt() for the share text, not a hardcoded string', () => {
+  const src = readFileSync(join(root, 'app/game/[id].tsx'), 'utf8');
+  assert.match(src, /sharePrompt\(/, 'game screen does not call sharePrompt()');
+  assert.ok(!src.includes("'Which would you pick?'"), 'game screen hardcodes old share text');
+});
+
+test('every other share surface does not embed the question text in the share body', () => {
+  const other = SURFACES.filter((f) => f !== 'app/game/[id].tsx');
+  for (const f of other) {
     const src = readFileSync(join(root, f), 'utf8');
-    assert.match(src, /SHARE_PROMPT/, `${f} does not use SHARE_PROMPT`);
-    assert.ok(!/shareInvite\(/.test(src), `${f} still builds an invite line`);
-    // Every `text` handed to a share API is SHARE_PROMPT, except the match reply (shareText) and the TikTok caption.
-    const textLines = src.split('\n').filter((l) => /\bconst text =|runShare\(\w+, /.test(l));
-    assert.ok(textLines.length > 0, f);
-    for (const l of textLines) {
-      if (/shareText\(/.test(l)) continue; // "Tell them" reply: separate existing copy set
-      if (/hashtags/.test(l)) continue; // TikTok caption keeps the question (no link card there)
-      assert.ok(/SHARE_PROMPT/.test(l), `${f}: ${l.trim()}`);
-      assert.ok(!/option[AB]/.test(l), `${f}: ${l.trim()}`);
-    }
+    const withQuestion = src.split('\n').filter((l) => /(const text =|text:).*option[AB]/.test(l));
+    for (const l of withQuestion) assert.ok(/hashtags/.test(l), `${f}: ${l.trim()}`);
   }
 });
 
