@@ -220,13 +220,6 @@ function questionCard(cat, isDark) {
   </div>`;
 }
 
-const rows = CATEGORIES.map(cat => `
-  <div style="display:contents;">
-    ${questionCard(cat, true)}
-    ${questionCard(cat, false)}
-  </div>
-`).join('');
-
 const html = `<!DOCTYPE html>
 <html>
 <head>
