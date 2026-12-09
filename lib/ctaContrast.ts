@@ -90,14 +90,29 @@ export interface CtaTokens {
  */
 export interface CategoryPalette {
   pageBg: string;
-  /** Category colour adjusted to ≥4.5:1 vs pageBg. Use for chip labels, outline-button text, nav links. */
+  /** Category colour adjusted to ≥4.5:1 vs pageBg. Use for outline-button text, nav links. */
   accentText: string;
+  /** Category colour adjusted to ≥4.5:1 vs composited chip bg (catColor@12.5% over pageBg). Use for chip labels. */
+  chipText: string;
   /** Category colour adjusted to ≥3:1 vs pageBg with text ≥4.5:1 on it. Use for filled CTAs. */
   ctaFill: string;
   /** White or near-black at ≥4.5:1 on ctaFill. Use for text on filled CTAs. */
   onCta: string;
   /** Category colour adjusted to ≥3:1 vs pageBg. Use for outlines, dividers, card borders, progress fill. */
   border: string;
+}
+
+/**
+ * Alpha-composite a foreground colour at the given opacity over a background colour.
+ * Returns the resulting opaque hex colour.
+ */
+export function compositeColors(fg: string, alpha: number, bg: string): string {
+  const [fr, fg_, fb] = hexToRgb(fg);
+  const [br, bg_, bb] = hexToRgb(bg);
+  const r = Math.round(br * (1 - alpha) + fr * alpha);
+  const g = Math.round(bg_ * (1 - alpha) + fg_ * alpha);
+  const b = Math.round(bb * (1 - alpha) + fb * alpha);
+  return '#' + [r, g, b].map((c) => Math.min(255, Math.max(0, c)).toString(16).padStart(2, '0')).join('');
 }
 
 /**
@@ -158,5 +173,15 @@ export function paletteForCategory(categoryColor: string, isDark: boolean): Cate
     border = shiftToMeetRatio(border, pageBg, 3.0, !bgIsLight);
   }
 
-  return { pageBg, accentText, ctaFill, onCta, border };
+  // chipText: category colour at ≥4.5:1 vs composited chip background
+  // The chip uses backgroundColor: `${catColor}20` = catColor @ hex 20 = 32/255 ≈ 0.1255 alpha over pageBg
+  const CHIP_ALPHA = 0x20 / 255; // 0.12549…
+  const chipBg = compositeColors(categoryColor, CHIP_ALPHA, pageBg);
+  const chipBgIsLight = relativeLuminance(chipBg) > 0.5;
+  let chipText = categoryColor;
+  if (contrastRatio(chipText, chipBg) < 4.5) {
+    chipText = shiftToMeetRatio(chipText, chipBg, 4.5, !chipBgIsLight);
+  }
+
+  return { pageBg, accentText, chipText, ctaFill, onCta, border };
 }

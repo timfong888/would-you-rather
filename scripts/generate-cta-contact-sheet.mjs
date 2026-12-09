@@ -80,6 +80,12 @@ function ctaTokensForTheme(categoryColor, isDark) {
   return { ctaBg, ctaText };
 }
 
+function compositeColors(fg, alpha, bg) {
+  const [fr,fg_,fb] = hexToRgb(fg), [br,bg_,bb] = hexToRgb(bg);
+  const r = Math.round(br*(1-alpha)+fr*alpha), g = Math.round(bg_*(1-alpha)+fg_*alpha), b = Math.round(bb*(1-alpha)+fb*alpha);
+  return '#'+[r,g,b].map(c=>Math.min(255,Math.max(0,c)).toString(16).padStart(2,'0')).join('');
+}
+
 function paletteForCategory(categoryColor, isDark) {
   const pageBg = isDark ? '#12121F' : '#F5E6F0';
   const bgIsLight = relativeLuminance(pageBg) > 0.5;
@@ -88,7 +94,12 @@ function paletteForCategory(categoryColor, isDark) {
   if (contrastRatio(accentText, pageBg) < 4.5) accentText = shiftToMeetRatio(accentText, pageBg, 4.5, !bgIsLight);
   let border = categoryColor;
   if (contrastRatio(border, pageBg) < 3.0) border = shiftToMeetRatio(border, pageBg, 3.0, !bgIsLight);
-  return { pageBg, accentText, ctaFill, onCta, border };
+  const CHIP_ALPHA = 0x20/255;
+  const chipBg = compositeColors(categoryColor, CHIP_ALPHA, pageBg);
+  const chipBgIsLight = relativeLuminance(chipBg) > 0.5;
+  let chipText = categoryColor;
+  if (contrastRatio(chipText, chipBg) < 4.5) chipText = shiftToMeetRatio(chipText, chipBg, 4.5, !chipBgIsLight);
+  return { pageBg, accentText, chipText, ctaFill, onCta, border };
 }
 
 const CATEGORIES = [
@@ -121,8 +132,11 @@ function questionCard(cat, isDark) {
   const optionA = isDark ? '#7A74F0' : '#5C54E8';   // brand purple
   const optionB = isDark ? '#F05585' : '#E8316A';   // brand pink
 
+  const CHIP_ALPHA_DISPLAY = 0x20/255;
+  const chipBgForDisplay = compositeColors(cat.color, CHIP_ALPHA_DISPLAY, pal.pageBg);
   const ratios = [
     `accentText ${contrastRatio(pal.accentText, pal.pageBg).toFixed(1)}:1`,
+    `chipText ${contrastRatio(pal.chipText, chipBgForDisplay).toFixed(1)}:1`,
     `ctaFill ${contrastRatio(pal.ctaFill, pal.pageBg).toFixed(1)}:1`,
     `onCta ${contrastRatio(pal.onCta, pal.ctaFill).toFixed(1)}:1`,
     `border ${contrastRatio(pal.border, pal.pageBg).toFixed(1)}:1`,
@@ -135,7 +149,7 @@ function questionCard(cat, isDark) {
     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px;">
       <div style="background:${cat.color}20;border-radius:999px;padding:3px 8px;display:flex;align-items:center;gap:4px;">
         <span style="font-size:11px;">${cat.emoji}</span>
-        <span style="color:${pal.accentText};font-size:9px;font-weight:800;letter-spacing:1px;">${cat.label.toUpperCase()}</span>
+        <span style="color:${pal.chipText};font-size:9px;font-weight:800;letter-spacing:1px;">${cat.label.toUpperCase()}</span>
       </div>
       <span style="color:${pageTextSec};font-size:9px;font-weight:700;letter-spacing:1px;">Q 8 OF 35</span>
     </div>

@@ -462,7 +462,7 @@ export default function GameScreen() {
         <View style={styles.progressHeader}>
           <View style={[styles.categoryBadge, { backgroundColor: `${catColor}20` }]}>
             <Text style={styles.categoryEmoji}>{category.emoji}</Text>
-            <Text style={[styles.categoryLabel, { color: palette.accentText }]}>
+            <Text style={[styles.categoryLabel, { color: palette.chipText }]}>
               {category.label.toUpperCase()}
             </Text>
           </View>
