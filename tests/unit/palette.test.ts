@@ -16,7 +16,7 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { CATEGORIES } from '../../constants/questions';
-import { paletteForCategory, contrastRatio, compositeColors, optionPaletteForTheme, CHIP_ALPHA } from '../../lib/ctaContrast';
+import { paletteForCategory, contrastRatio, compositeColors, optionPaletteForTheme, CHIP_ALPHA, HERO_ALPHA, SELECTED_ALPHA } from '../../lib/ctaContrast';
 import { DARK_COLORS, LIGHT_COLORS } from '../../constants/theme';
 
 const DARK_BG = '#12121F';
@@ -94,6 +94,26 @@ for (const category of CATEGORIES) {
           );
         });
       }
+
+      test('surfaceChipText vs composited chip bg on card surface >= 4.5:1', () => {
+        const surface = isDark ? '#1E1E32' : '#FFFFFF';
+        const chipBg = compositeColors(category.color, CHIP_ALPHA, surface);
+        const ratio = contrastRatio(pal.surfaceChipText, chipBg);
+        assert.ok(
+          ratio >= 4.5,
+          `${category.id} ${theme}: surfaceChipText ${pal.surfaceChipText} on chipBg ${chipBg} = ${ratio.toFixed(2)}:1 (need 4.5)`,
+        );
+      });
+
+      test('surfaceHeroText vs composited hero bg on card surface >= 4.5:1', () => {
+        const surface = isDark ? '#1E1E32' : '#FFFFFF';
+        const heroBg = compositeColors(category.color, HERO_ALPHA, surface);
+        const ratio = contrastRatio(pal.surfaceHeroText, heroBg);
+        assert.ok(
+          ratio >= 4.5,
+          `${category.id} ${theme}: surfaceHeroText ${pal.surfaceHeroText} on heroBg ${heroBg} = ${ratio.toFixed(2)}:1 (need 4.5)`,
+        );
+      });
     });
   }
 }
@@ -150,6 +170,18 @@ for (const isDark of [true, false]) {
     test('onFillB vs solidFillB >= 4.5:1', () => {
       const ratio = contrastRatio(pal.onFillB, pal.solidFillB);
       assert.ok(ratio >= 4.5, `${theme}: onFillB ${pal.onFillB} on ${pal.solidFillB} = ${ratio.toFixed(2)}:1 (need 4.5)`);
+    });
+
+    test('selectedTextA vs composited selected bg A >= 4.5:1', () => {
+      const selBg = compositeColors(pal.solidFillA, SELECTED_ALPHA, surface);
+      const ratio = contrastRatio(pal.selectedTextA, selBg);
+      assert.ok(ratio >= 4.5, `${theme}: selectedTextA ${pal.selectedTextA} on ${selBg} = ${ratio.toFixed(2)}:1 (need 4.5)`);
+    });
+
+    test('selectedTextB vs composited selected bg B >= 4.5:1', () => {
+      const selBg = compositeColors(pal.solidFillB, SELECTED_ALPHA, surface);
+      const ratio = contrastRatio(pal.selectedTextB, selBg);
+      assert.ok(ratio >= 4.5, `${theme}: selectedTextB ${pal.selectedTextB} on ${selBg} = ${ratio.toFixed(2)}:1 (need 4.5)`);
     });
   });
 }

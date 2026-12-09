@@ -103,6 +103,11 @@ export const HERO_ALPHA_HEX = '10';
 /** Hero alpha as a decimal fraction. */
 export const HERO_ALPHA = 0x10 / 255; // 0.06275…
 
+/** Hex opacity suffix for the selected option button background (0x15 ≈ 8.2% alpha). */
+export const SELECTED_ALPHA_HEX = '15';
+/** Selected alpha as a decimal fraction. */
+export const SELECTED_ALPHA = 0x15 / 255; // 0.08235…
+
 export interface CtaTokens {
   ctaBg: string;
   ctaText: string;
@@ -126,6 +131,10 @@ export interface CategoryPalette {
   onCta: string;
   /** Category colour adjusted to ≥3:1 vs harder of pageBg and surface. Use for outlines, dividers, card borders, progress fill. */
   border: string;
+  /** Category colour at ≥4.5:1 vs composited chip bg over card surface. For badges inside cards (feed, QuestionCard). */
+  surfaceChipText: string;
+  /** Category colour at ≥4.5:1 vs composited hero bg over card surface. For tinted bubbles inside cards. */
+  surfaceHeroText: string;
 }
 
 /**
@@ -223,7 +232,24 @@ export function paletteForCategory(categoryColor: string, isDark: boolean): Cate
     heroText = shiftToMeetRatio(heroText, heroBg, 4.5, !heroBgIsLight);
   }
 
-  return { pageBg, accentText, chipText, heroText, ctaFill, onCta, border };
+  // surfaceChipText: same as chipText but composited over card surface instead of pageBg
+  const surface = isDark ? DARK_SURFACE : LIGHT_SURFACE;
+  const surfaceChipBg = compositeColors(categoryColor, CHIP_ALPHA, surface);
+  const surfaceChipBgIsLight = relativeLuminance(surfaceChipBg) > 0.5;
+  let surfaceChipText = categoryColor;
+  if (contrastRatio(surfaceChipText, surfaceChipBg) < 4.5) {
+    surfaceChipText = shiftToMeetRatio(surfaceChipText, surfaceChipBg, 4.5, !surfaceChipBgIsLight);
+  }
+
+  // surfaceHeroText: same as heroText but composited over card surface
+  const surfaceHeroBg = compositeColors(categoryColor, HERO_ALPHA, surface);
+  const surfaceHeroBgIsLight = relativeLuminance(surfaceHeroBg) > 0.5;
+  let surfaceHeroText = categoryColor;
+  if (contrastRatio(surfaceHeroText, surfaceHeroBg) < 4.5) {
+    surfaceHeroText = shiftToMeetRatio(surfaceHeroText, surfaceHeroBg, 4.5, !surfaceHeroBgIsLight);
+  }
+
+  return { pageBg, accentText, chipText, heroText, ctaFill, onCta, border, surfaceChipText, surfaceHeroText };
 }
 
 /**
@@ -246,6 +272,9 @@ export interface OptionPalette {
   /** ≥4.5:1 on card surface (#FFF / #1E1E32). Use for vote percentages, choice text, pill text. */
   textA: string;
   textB: string;
+  /** ≥4.5:1 on composited selected bg (solidFill@SELECTED_ALPHA over surface). For selected option text. */
+  selectedTextA: string;
+  selectedTextB: string;
   /** ≥4.5:1 on composited badge bg (optionColor@12.5% over surface). Use for unselected badge letter. */
   badgeLabelA: string;
   badgeLabelB: string;
@@ -294,9 +323,18 @@ export function optionPaletteForTheme(isDark: boolean): OptionPalette {
   let solidFillB = optB;
   if (contrastRatio(WHITE, solidFillB) < 4.5) solidFillB = shiftToMeetRatio(solidFillB, WHITE, 4.5, false);
 
+  // selectedText: ≥4.5:1 on composited selected bg (solidFill at SELECTED_ALPHA over surface)
+  const selBgA = compositeColors(solidFillA, SELECTED_ALPHA, surface);
+  const selBgAIsLight = relativeLuminance(selBgA) > 0.5;
+  const selectedTextA = contrastRatio(optA, selBgA) >= 4.5 ? optA : shiftToMeetRatio(optA, selBgA, 4.5, !selBgAIsLight);
+
+  const selBgB = compositeColors(solidFillB, SELECTED_ALPHA, surface);
+  const selBgBIsLight = relativeLuminance(selBgB) > 0.5;
+  const selectedTextB = contrastRatio(optB, selBgB) >= 4.5 ? optB : shiftToMeetRatio(optB, selBgB, 4.5, !selBgBIsLight);
+
   // onFill: white if it passes, else dark text
   const onFillA = contrastRatio(WHITE, solidFillA) >= 4.5 ? WHITE : DARK_TEXT;
   const onFillB = contrastRatio(WHITE, solidFillB) >= 4.5 ? WHITE : DARK_TEXT;
 
-  return { textA, textB, badgeLabelA, badgeLabelB, borderA, borderB, solidFillA, solidFillB, onFillA, onFillB };
+  return { textA, textB, selectedTextA, selectedTextB, badgeLabelA, badgeLabelB, borderA, borderB, solidFillA, solidFillB, onFillA, onFillB };
 }
