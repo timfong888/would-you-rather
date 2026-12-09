@@ -16,7 +16,8 @@ import {
   type CategoryId,
   isQuestionLocked,
 } from '@/constants/questions';
-import { useThemedStyles } from '@/contexts/ThemeContext';
+import { useThemedStyles, useTheme } from '@/contexts/ThemeContext';
+import { optionPaletteForTheme } from '@/lib/ctaContrast';
 import { useUnlocked } from '@/contexts/UnlockedContext';
 import PageHead from '@/components/PageHead';
 import { SEO, SITE_URL } from '@/constants/config';
@@ -155,7 +156,7 @@ function makeTabStyles(colors: ThemeColors) {
       ...Platform.select({ web: { cursor: 'pointer' } }),
     },
     tabLabel: {
-      color: colors.textMuted,
+      color: colors.textSecondary,
       fontSize: FONTS.sizes.sm,
       fontWeight: FONTS.weights.extrabold,
       letterSpacing: 1.5,
@@ -183,6 +184,8 @@ function QuestionCard({
   onPlay: () => void;
 }) {
   const { styles, colors } = useThemedStyles(makeCardStyles);
+  const { isDark } = useTheme();
+  const optPal = optionPaletteForTheme(isDark);
   const { question, display, isHot } = item;
   const topPct = display.kind === 'percent' ? Math.max(display.a, display.b) : 0;
   const topOption: 'A' | 'B' = display.kind === 'percent' && display.b > display.a ? 'B' : 'A';
@@ -222,9 +225,9 @@ function QuestionCard({
 
       {/* Options preview */}
       <View style={styles.options}>
-        <View style={[styles.optionRow, { borderLeftColor: colors.optionA }]}>
-          <View style={[styles.optionBadge, { backgroundColor: `${colors.optionA}20` }]}>
-            <Text style={[styles.optionLetter, { color: colors.optionA }]}>A</Text>
+        <View style={[styles.optionRow, { borderLeftColor: optPal.borderA }]}>
+          <View style={[styles.optionBadge, { backgroundColor: `${optPal.solidFillA}20` }]}>
+            <Text style={[styles.optionLetter, { color: optPal.badgeLabelA }]}>A</Text>
           </View>
           <Text style={styles.optionText} numberOfLines={2}>
             {question.optionA}
@@ -239,9 +242,9 @@ function QuestionCard({
           <View style={styles.orLine} />
         </View>
 
-        <View style={[styles.optionRow, { borderLeftColor: colors.optionB }]}>
-          <View style={[styles.optionBadge, { backgroundColor: `${colors.optionB}20` }]}>
-            <Text style={[styles.optionLetter, { color: colors.optionB }]}>B</Text>
+        <View style={[styles.optionRow, { borderLeftColor: optPal.borderB }]}>
+          <View style={[styles.optionBadge, { backgroundColor: `${optPal.solidFillB}20` }]}>
+            <Text style={[styles.optionLetter, { color: optPal.badgeLabelB }]}>B</Text>
           </View>
           <Text style={styles.optionText} numberOfLines={2}>
             {question.optionB}
@@ -256,22 +259,22 @@ function QuestionCard({
             <View
               style={[
                 styles.consensusFillA,
-                { backgroundColor: colors.optionA, width: `${display.a}%` as any },
+                { backgroundColor: optPal.solidFillA, width: `${display.a}%` as any },
               ]}
             />
             <View
               style={[
                 styles.consensusFillB,
-                { backgroundColor: colors.optionB, width: `${display.b}%` as any },
+                { backgroundColor: optPal.solidFillB, width: `${display.b}%` as any },
               ]}
             />
           </View>
           <View style={styles.consensusLabels}>
-            <Text style={[styles.consensusPct, { color: colors.optionA }]}>{display.a}%</Text>
+            <Text style={[styles.consensusPct, { color: optPal.textA }]}>{display.a}%</Text>
             <Text style={styles.voteCount}>
               {formatVotes(display.total)} votes
             </Text>
-            <Text style={[styles.consensusPct, { color: colors.optionB }]}>{display.b}%</Text>
+            <Text style={[styles.consensusPct, { color: optPal.textB }]}>{display.b}%</Text>
           </View>
         </View>
       ) : (
@@ -365,7 +368,7 @@ function makeCardStyles(colors: ThemeColors) {
       letterSpacing: 0.5,
     },
     prompt: {
-      color: colors.textMuted,
+      color: colors.textSecondary,
       fontSize: FONTS.sizes.xs,
       fontWeight: FONTS.weights.bold,
       letterSpacing: 2,
@@ -455,7 +458,7 @@ function makeCardStyles(colors: ThemeColors) {
       fontWeight: FONTS.weights.extrabold,
     },
     voteCount: {
-      color: colors.textMuted,
+      color: colors.textSecondary,
       fontSize: FONTS.sizes.xs,
       fontWeight: FONTS.weights.semibold,
     },
@@ -657,7 +660,7 @@ function makeStyles(colors: ThemeColors) {
       letterSpacing: -0.5,
     },
     headerSub: {
-      color: colors.textMuted,
+      color: colors.textSecondary,
       fontSize: FONTS.sizes.sm,
       fontWeight: FONTS.weights.medium,
     },
@@ -704,7 +707,7 @@ function makeStyles(colors: ThemeColors) {
       paddingBottom: SPACING.xs,
     },
     resultsCount: {
-      color: colors.textMuted,
+      color: colors.textSecondary,
       fontSize: FONTS.sizes.xs,
       fontWeight: FONTS.weights.bold,
       letterSpacing: 1,

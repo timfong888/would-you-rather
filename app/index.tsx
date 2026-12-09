@@ -232,7 +232,7 @@ function makeStyles(colors: ThemeColors, viewportWidth: number) {
     },
     version: {
       fontSize: FONTS.sizes.xs,
-      color: colors.textMuted,
+      color: colors.textSecondary,
       textAlign: 'center',
       letterSpacing: 1,
       marginTop: SPACING.lg,
@@ -266,7 +266,7 @@ function makeStyles(colors: ThemeColors, viewportWidth: number) {
       gap: SPACING.xs,
     },
     quickPlayLabel: {
-      color: colors.textMuted,
+      color: colors.textSecondary,
       fontSize: FONTS.sizes.xs,
       fontWeight: FONTS.weights.bold,
       letterSpacing: 2,
@@ -307,7 +307,7 @@ function makeStyles(colors: ThemeColors, viewportWidth: number) {
       fontWeight: FONTS.weights.semibold,
     },
     audiencePillHint: {
-      color: colors.textMuted,
+      color: colors.textSecondary,
       fontSize: 10,
     },
     heroActions: {
@@ -384,7 +384,7 @@ function makeStyles(colors: ThemeColors, viewportWidth: number) {
       fontWeight: FONTS.weights.extrabold,
     },
     statLabel: {
-      color: colors.textMuted,
+      color: colors.textSecondary,
       fontSize: FONTS.sizes.xs,
       letterSpacing: 0.5,
     },
@@ -400,7 +400,7 @@ function makeStyles(colors: ThemeColors, viewportWidth: number) {
       fontSize: FONTS.sizes.xs,
       fontWeight: FONTS.weights.extrabold,
       letterSpacing: 2,
-      color: colors.textMuted,
+      color: colors.textSecondary,
       marginBottom: SPACING.sm,
     },
     exploreLink: {
@@ -445,7 +445,7 @@ function makeStyles(colors: ThemeColors, viewportWidth: number) {
       letterSpacing: 1,
     },
     featuredCount: {
-      color: colors.textMuted,
+      color: colors.textSecondary,
       fontSize: 10,
     },
     featuredPremiumBadge: {
@@ -502,7 +502,7 @@ function makeStyles(colors: ThemeColors, viewportWidth: number) {
       letterSpacing: 1,
     },
     categoryRowCount: {
-      color: colors.textMuted,
+      color: colors.textSecondary,
       fontSize: FONTS.sizes.xs,
       letterSpacing: 0.5,
     },
@@ -547,7 +547,7 @@ function makeStyles(colors: ThemeColors, viewportWidth: number) {
       color: colors.premium,
     },
     rowChevron: {
-      color: colors.textMuted,
+      color: colors.textSecondary,
       fontSize: FONTS.sizes.xl,
     },
     bottomPadding: {

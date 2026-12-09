@@ -19,7 +19,8 @@ import { SHARE_PROMPT } from '@/lib/shareInvite';
 import { questionPageUrl } from '@/lib/seoLinks';
 import PageHead from '@/components/PageHead';
 import JsonLd from '@/components/JsonLd';
-import { useThemedStyles } from '@/contexts/ThemeContext';
+import { useThemedStyles, useTheme } from '@/contexts/ThemeContext';
+import { optionPaletteForTheme } from '@/lib/ctaContrast';
 import SafeScrollView from '@/components/SafeScrollView';
 import NativeBackBar from '@/components/NativeBackBar';
 import BrandMark from '@/components/BrandMark';
@@ -57,6 +58,8 @@ interface SeoLandingPageProps {
 export default function SeoLandingPage({ slug }: SeoLandingPageProps) {
   const router = useRouter();
   const { styles } = useThemedStyles(makeStyles);
+  const { isDark } = useTheme();
+  const optPal = optionPaletteForTheme(isDark);
   const [sharedId, setSharedId] = useState<string | null>(null);
 
   const page = getSeoPage(slug);
@@ -183,9 +186,9 @@ export default function SeoLandingPage({ slug }: SeoLandingPageProps) {
                 {/* One heading per question: "Would you rather A — or — B" */}
                 <Text style={styles.options} {...h3}>
                   <Text style={styles.cardQuestion}>Would you rather…{'\n'}</Text>
-                  <Text style={styles.optionA}>{q.optionA}</Text>
+                  <Text style={[styles.optionA, { color: optPal.textA }]}>{q.optionA}</Text>
                   <Text style={styles.orDivider}>{'\n'}— OR —{'\n'}</Text>
-                  <Text style={styles.optionB}>{q.optionB}</Text>
+                  <Text style={[styles.optionB, { color: optPal.textB }]}>{q.optionB}</Text>
                 </Text>
                 <View style={styles.cardActions}>
                   {/* Web: a question with a read-only page links to it. The app (and any question without a page) keeps the playable screen (S3). */}
@@ -337,7 +340,7 @@ function makeStyles(colors: ThemeColors) {
     },
     heroNote: {
       fontSize: FONTS.sizes.xs,
-      color: colors.textMuted,
+      color: colors.textSecondary,
       marginTop: SPACING.sm,
     },
     answerBox: {
@@ -362,7 +365,7 @@ function makeStyles(colors: ThemeColors) {
     },
     updated: {
       fontSize: FONTS.sizes.xs,
-      color: colors.textMuted,
+      color: colors.textSecondary,
       marginTop: SPACING.sm,
     },
     about: {
@@ -371,7 +374,7 @@ function makeStyles(colors: ThemeColors) {
     },
     aboutText: {
       fontSize: FONTS.sizes.xs,
-      color: colors.textMuted,
+      color: colors.textSecondary,
       textAlign: 'center',
       lineHeight: 18,
       maxWidth: 480,
@@ -474,7 +477,7 @@ function makeStyles(colors: ThemeColors) {
       fontSize: FONTS.sizes.xs,
       fontWeight: FONTS.weights.extrabold,
       letterSpacing: 2,
-      color: colors.textMuted,
+      color: colors.textSecondary,
       marginBottom: SPACING.md,
     },
     card: {
@@ -495,11 +498,11 @@ function makeStyles(colors: ThemeColors) {
       fontSize: FONTS.sizes.xs,
       fontWeight: FONTS.weights.bold,
       letterSpacing: 1,
-      color: colors.textMuted,
+      color: colors.textSecondary,
     },
     cardNumber: {
       fontSize: FONTS.sizes.xs,
-      color: colors.textMuted,
+      color: colors.textSecondary,
     },
     cardQuestion: {
       fontSize: FONTS.sizes.sm,
@@ -513,24 +516,22 @@ function makeStyles(colors: ThemeColors) {
     optionA: {
       fontSize: FONTS.sizes.md,
       fontWeight: FONTS.weights.bold,
-      color: colors.optionA,
       marginBottom: SPACING.xs,
     },
     orDivider: {
       fontSize: FONTS.sizes.xs,
       fontWeight: FONTS.weights.extrabold,
       letterSpacing: 2,
-      color: colors.textMuted,
+      color: colors.textSecondary,
       marginVertical: SPACING.xs,
     },
     optionB: {
       fontSize: FONTS.sizes.md,
       fontWeight: FONTS.weights.bold,
-      color: colors.optionB,
     },
     cardVoteHint: {
       fontSize: FONTS.sizes.xs,
-      color: colors.textMuted,
+      color: colors.textSecondary,
       marginBottom: SPACING.xs,
     },
     cardCta: {
@@ -563,7 +564,7 @@ function makeStyles(colors: ThemeColors) {
       fontSize: FONTS.sizes.xs,
       fontWeight: FONTS.weights.extrabold,
       letterSpacing: 2,
-      color: colors.textMuted,
+      color: colors.textSecondary,
       marginBottom: SPACING.sm,
     },
     relatedLink: {

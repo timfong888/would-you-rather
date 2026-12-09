@@ -40,7 +40,7 @@ export function ParentalGate({ onPass, onCancel }: Props) {
         onSubmitEditing={submit}
         keyboardType="number-pad"
         placeholder="Answer"
-        placeholderTextColor={colors.textMuted}
+        placeholderTextColor={colors.textSecondary}
         returnKeyType="go"
         maxLength={3}
         style={styles.input}
