@@ -163,6 +163,7 @@ export default function CompleteScreen() {
   const sellable = nextTranche !== undefined && !!category && isNextTrancheBuyable(category, nextTranche, WEB_FREE_UI);
 
   const nextCategory = pickNextCategory(CATEGORIES, id ?? '');
+  const nextCatPalette = nextCategory ? paletteForCategory(nextCategory.color, isDark) : palette;
 
   const myChoice = safeVoted;
   const myPct = result.kind === 'percent' ? (myChoice === 'A' ? result.a : result.b) : null;
@@ -180,7 +181,7 @@ export default function CompleteScreen() {
       <Animated.View style={{ opacity: anim, transform: [{ translateY: anim.interpolate({ inputRange: [0, 1], outputRange: [20, 0] }) }] }}>
 
         {/* Completion Header */}
-        <View style={[styles.completionHeader, { borderColor: `${catColor}30`, backgroundColor: `${catColor}10` }]}>
+        <View style={[styles.completionHeader, { borderColor: palette.border, backgroundColor: `${catColor}10` }]}>
           <Text style={styles.completionEmoji}>🏁</Text>
           <Text style={[styles.completionTitle, { color: palette.accentText }]} accessibilityRole="header">
             {remaining > 0 ? `You've finished the free part of ${category.label}` : `You've finished ${category.label}`}
@@ -192,7 +193,7 @@ export default function CompleteScreen() {
 
         {/* YOUR CHOICE vs GLOBAL VOTE */}
         {lastQuestion && (
-          <View style={styles.resultsCard}>
+          <View style={[styles.resultsCard, { borderColor: palette.border }]}>
             <Text style={styles.resultsCardLabel}>WOULD YOU RATHER...</Text>
 
             <VoteBar
@@ -204,9 +205,9 @@ export default function CompleteScreen() {
             />
 
             <View style={styles.orRow}>
-              <View style={styles.dividerLine} />
+              <View style={[styles.dividerLine, { backgroundColor: palette.border }]} />
               <Text style={styles.orText}>OR</Text>
-              <View style={styles.dividerLine} />
+              <View style={[styles.dividerLine, { backgroundColor: palette.border }]} />
             </View>
 
             <VoteBar
@@ -238,7 +239,7 @@ export default function CompleteScreen() {
         )}
 
         {/* Share Row */}
-        <View style={styles.shareCard}>
+        <View style={[styles.shareCard, { borderColor: palette.border }]}>
           <Pressable
             onPress={handleShareChallenge}
             style={({ pressed }) => [styles.sharePrimaryBtn, pressed && { opacity: 0.8 }]}
@@ -301,9 +302,9 @@ export default function CompleteScreen() {
                 router.push(`/game/${first.id}?cat=${nextCategory.id}&idx=0`);
               }}
               accessibilityRole="button"
-              style={({ pressed }) => [styles.nextCta, { backgroundColor: nextCategory.color }, pressed && { opacity: 0.85 }]}
+              style={({ pressed }) => [styles.nextCta, { backgroundColor: nextCatPalette.ctaFill }, pressed && { opacity: 0.85 }]}
             >
-              <Text style={styles.nextCtaText}>{`NEXT: ${nextCategory.emoji} ${nextCategory.label.toUpperCase()} →`}</Text>
+              <Text style={[styles.nextCtaText, { color: nextCatPalette.onCta }]}>{`NEXT: ${nextCategory.emoji} ${nextCategory.label.toUpperCase()} →`}</Text>
             </Pressable>
           )}
           <Pressable
@@ -411,7 +412,6 @@ function makeStyles(colors: ThemeColors) {
       padding: SPACING.lg,
       gap: SPACING.md,
       borderWidth: 1,
-      borderColor: colors.border,
     },
     resultsCardLabel: {
       color: colors.textSecondary,
@@ -462,7 +462,6 @@ function makeStyles(colors: ThemeColors) {
       borderRadius: RADIUS.lg,
       padding: SPACING.md,
       borderWidth: 1,
-      borderColor: colors.border,
       gap: SPACING.sm,
     },
     sharePrimaryBtn: {
