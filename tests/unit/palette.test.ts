@@ -7,7 +7,7 @@
  *   chipText   vs composited chipBg >= 4.5:1   (chipBg = catColor@12.5% over pageBg)
  *   ctaFill    vs pageBg           >= 3.0:1
  *   onCta      vs ctaFill          >= 4.5:1
- *   border     vs pageBg           >= 3.0:1
+ *   border     vs pageBg + surface  >= 3.0:1   (surface is harder target in dark mode)
  *
  * Additional: recipient-actions screen elements (play-another, send-back, match-card,
  * result-banner, heart-divider) all use the same palette roles, so covering the roles
@@ -16,10 +16,8 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { CATEGORIES } from '../../constants/questions';
-import { paletteForCategory, contrastRatio, compositeColors } from '../../lib/ctaContrast';
+import { paletteForCategory, contrastRatio, compositeColors, CHIP_ALPHA } from '../../lib/ctaContrast';
 import { DARK_COLORS, LIGHT_COLORS } from '../../constants/theme';
-
-const CHIP_ALPHA = 0x20 / 255; // matches app/game/[id].tsx: backgroundColor: `${catColor}20`
 
 const DARK_BG = '#12121F';
 const LIGHT_BG = '#F5E6F0';
@@ -86,6 +84,16 @@ for (const category of CATEGORIES) {
           `${category.id} ${theme}: border ${pal.border} on ${pageBg} = ${ratio.toFixed(2)}:1 (need 3.0)`,
         );
       });
+
+      if (isDark) {
+        test('border vs dark surface >= 3.0:1 (option cards, result banner, match card)', () => {
+          const ratio = contrastRatio(pal.border, DARK_SURFACE);
+          assert.ok(
+            ratio >= 3.0,
+            `${category.id} dark: border ${pal.border} on surface ${DARK_SURFACE} = ${ratio.toFixed(2)}:1 (need 3.0)`,
+          );
+        });
+      }
     });
   }
 }
