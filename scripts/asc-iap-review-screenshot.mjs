@@ -14,6 +14,8 @@
 // Never submits anything for review.
 import { createHash } from 'node:crypto';
 import { readFileSync, existsSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { api, getAll, PRODUCTS_FILE } from './asc-iap-create.mjs';
 
 export const SHOT_DIR = new URL('../store/ios/iap-review/', import.meta.url);
@@ -98,14 +100,20 @@ async function main() {
   const appId = args[args.indexOf('--app') + 1];
   const apply = args.includes('--apply');
   const replace = args.includes('--replace');
+  const dirIdx = args.indexOf('--dir');
+  const productsIdx = args.indexOf('--products');
   if (!/^\d{1,20}$/.test(appId ?? '')) { console.error('--app <numeric ASC app id> is required.'); process.exit(2); }
   for (const k of ['ASC_KEY_ID', 'ASC_ISSUER_ID', 'ASC_PRIVATE_KEY']) {
     if (!process.env[k]) { console.error(`Missing ${k} (GitHub Actions secret).`); process.exit(2); }
   }
 
-  const spec = JSON.parse(readFileSync(PRODUCTS_FILE, 'utf8'));
+  // --products overrides the default iap-products.json path; --dir overrides the screenshot directory.
+  const resolvedProductsFile = productsIdx >= 0 ? pathToFileURL(resolve(args[productsIdx + 1])) : PRODUCTS_FILE;
+  const resolvedShotDir = dirIdx >= 0 ? pathToFileURL(resolve(args[dirIdx + 1]) + '/') : SHOT_DIR;
+
+  const spec = JSON.parse(readFileSync(resolvedProductsFile, 'utf8'));
   const files = new Map(spec.products.map((p) => {
-    const f = new URL(`${p.productId}.png`, SHOT_DIR);
+    const f = new URL(`${p.productId}.png`, resolvedShotDir);
     return [p.productId, existsSync(f) ? readFileSync(f) : null];
   }));
   // Products marked reviewShot "device" get their shot from a device after F5b (#252): listed, not uploaded.
