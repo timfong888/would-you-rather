@@ -45,6 +45,30 @@
       "env": {
         "EXPO_PUBLIC_DEPLOY_ENV": "production"
       }
+    },
+    "android-apk": {
+      "distribution": "internal",
+      "environment": "preview",
+      "autoIncrement": true,
+      "node": "20.19.4",
+      "android": {
+        "buildType": "apk"
+      },
+      "env": {
+        "EXPO_PUBLIC_DEPLOY_ENV": "preview"
+      }
+    },
+    "android-aab": {
+      "distribution": "store",
+      "environment": "production",
+      "autoIncrement": true,
+      "node": "20.19.4",
+      "android": {
+        "buildType": "app-bundle"
+      },
+      "env": {
+        "EXPO_PUBLIC_DEPLOY_ENV": "production"
+      }
     }
   },
   "submit": {
