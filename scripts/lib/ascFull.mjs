@@ -209,8 +209,9 @@ export async function syncFullMetadata({ api, appId, listing, apply }) {
       const sched = schedRes.data;
       if (!sched) {
         // No schedule yet — create a free one with USA as base territory
-        const ptRes = await api('GET', `/v1/apps/${appId}/appPricePoints?filter[territory]=USA&filter[customerPrice]=0.00&limit=1`);
-        const pt = ptRes.data?.[0];
+        // filter[customerPrice] is not a valid API filter; fetch by territory and find free one client-side.
+        const ptRes = await api('GET', `/v1/apps/${appId}/appPricePoints?filter[territory]=USA&limit=10`);
+        const pt = (ptRes.data ?? []).find((p) => Number(p.attributes?.customerPrice) === 0);
         if (!pt) throw new Error('Could not find free price point for USA — verify territory code or price point API');
         // manualPrices must reference appPrices (AppPriceInlineCreate), not appPricePoints directly.
         await api('POST', '/v1/appPriceSchedules', {
@@ -232,8 +233,9 @@ export async function syncFullMetadata({ api, appId, listing, apply }) {
         log.push({ target: 'appPriceSchedule', action: 'created', priceTier: 0, territory: 'USA' });
       } else {
         // Schedule already exists — still ensure the price is free by patching manualPrices.
-        const ptRes2 = await api('GET', `/v1/apps/${appId}/appPricePoints?filter[territory]=USA&filter[customerPrice]=0.00&limit=1`);
-        const pt2 = ptRes2.data?.[0];
+        // filter[customerPrice] is not a valid API filter; fetch by territory and find free one client-side.
+        const ptRes2 = await api('GET', `/v1/apps/${appId}/appPricePoints?filter[territory]=USA&limit=10`);
+        const pt2 = (ptRes2.data ?? []).find((p) => Number(p.attributes?.customerPrice) === 0);
         if (!pt2) throw new Error('Could not find free price point for USA — verify territory code or price point API');
         await api('PATCH', `/v1/appPriceSchedules/${sched.id}`, {
           data: {
@@ -310,7 +312,7 @@ export async function syncFullMetadata({ api, appId, listing, apply }) {
     const readyIds = iaps.filter((p) => p.attributes?.state === 'READY_TO_SUBMIT').map((p) => p.id);
     log.push({ target: 'inAppPurchases', action: apply ? 'attach' : 'would attach', count: readyIds.length, state: 'READY_TO_SUBMIT' });
     if (apply && readyIds.length > 0) {
-      await api('POST', `/v1/appStoreVersions/${ver.id}/relationships/inAppPurchasesV2`, { data: readyIds.map((id) => ({ type: 'inAppPurchases', id })) });
+      await api('POST', `/v1/appStoreVersions/${ver.id}/relationships/inAppPurchasesV2`, { data: readyIds.map((id) => ({ type: 'inAppPurchasesV2', id })) });
     }
   }
 
@@ -407,8 +409,8 @@ export async function verifyGoComment({ commentId, fetch, githubToken }) {
   // Must be by timfong888
   const login = comment.user?.login ?? '';
   if (login !== 'timfong888') throw new Error(`Comment ${id} was posted by ${login}, not timfong888`);
-  // Must contain exact text "SUBMIT v1.0"
-  if (!String(comment.body ?? '').includes('SUBMIT v1.0')) throw new Error(`Comment ${id} does not contain "SUBMIT v1.0"`);
+  // Must contain "SUBMIT v1.0" on its own line — prevents "don't SUBMIT v1.0 yet" from passing.
+  if (!/^\s*SUBMIT v1\.0\s*$/m.test(String(comment.body ?? ''))) throw new Error(`Comment ${id} does not contain "SUBMIT v1.0" on its own line`);
 
   return { ok: true, commentId: id, createdAt: comment.created_at };
 }

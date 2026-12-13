@@ -86,10 +86,15 @@ test('attachAllIap is true', () => {
   assert.equal(listing.attachAllIap, true);
 });
 
-test('reviewNotes are present and within 4000 chars', () => {
-  assert.ok(typeof listing.reviewNotes === 'string' && listing.reviewNotes.trim());
-  assert.ok([...listing.reviewNotes].length <= 4000);
-  assert.doesNotMatch(listing.reviewNotes, /contact name|phone number/i, 'review notes must not contain contact name or phone');
+test('top-level reviewNotes is null — managed by apple-review-info.yml via reviewContact', () => {
+  assert.equal(listing.reviewNotes, null, 'reviewNotes must be null to prevent two workflows writing the same ASC field');
+});
+
+test('reviewContact.reviewNotes are present and within 4000 chars', () => {
+  const rn = listing.reviewContact?.reviewNotes;
+  assert.ok(typeof rn === 'string' && rn.trim(), 'reviewContact.reviewNotes must be a non-empty string');
+  assert.ok([...rn].length <= 4000, `reviewContact.reviewNotes is ${[...rn].length} chars (limit 4000)`);
+  assert.doesNotMatch(rn, /contact name|phone number/i, 'review notes must not contain contact name or phone');
 });
 
 test('ageRatingDeclaration matches section 5.1 audit', () => {
@@ -152,7 +157,7 @@ function mockFetch(overrides: { jsonBody?: Record<string, unknown>; ok?: boolean
     json: async () => ({
       user: { login: 'timfong888' },
       issue_url: 'https://api.github.com/repos/timfong888/would-you-rather/issues/265',
-      body: 'Ready. SUBMIT v1.0',
+      body: 'Ready.\nSUBMIT v1.0',
       created_at: '2026-11-27T00:00:00Z',
       ...(jsonBody ?? {}),
     }),
@@ -411,7 +416,7 @@ test('price schedule exists: syncFullMetadata apply=true writes free price (not 
   const api = baseMockApi((method, path, body) => {
     calls.push({ method, path, body });
     if (method === 'GET' && path.includes('appPriceSchedule')) return { data: { id: 'sched1', type: 'appPriceSchedules' } };
-    if (method === 'GET' && path.includes('appPricePoints')) return { data: [{ id: 'pt0' }] };
+    if (method === 'GET' && path.includes('appPricePoints')) return { data: [{ id: 'pt0', attributes: { customerPrice: '0.00' } }] };
     return null;
   });
   await syncFullMetadata({ api, appId: '1', listing: minimalListing({ price: 0 }), apply: true });
@@ -453,4 +458,63 @@ test('createReviewSubmission throws when an existing submission is CANCELING', a
     () => createReviewSubmission({ api: mockApi, appId: '1' }),
     /CANCELING/,
   );
+});
+
+// --- Review findings: price-point, IAP type, go-check whole-line ---
+
+// P1: price-point fetch must NOT use filter[customerPrice] — not a valid ASC filter param.
+test('syncFullMetadata price-point fetch does not use filter[customerPrice]', async () => {
+  const priceCalls: string[] = [];
+  const api = baseMockApi((method, path) => {
+    if (method === 'GET' && path.includes('appPriceSchedule')) return { data: null };
+    if (method === 'GET' && path.includes('appPricePoints')) {
+      priceCalls.push(path);
+      // Return a price point with customerPrice 0 so the client-side find succeeds.
+      return { data: [{ id: 'pt0', attributes: { customerPrice: '0.00' } }] };
+    }
+    return null;
+  });
+  await syncFullMetadata({ api, appId: '1', listing: minimalListing({ price: 0 }), apply: true });
+  assert.ok(priceCalls.length > 0, 'must call appPricePoints endpoint');
+  for (const p of priceCalls) {
+    assert.doesNotMatch(p, /filter\[customerPrice\]/, 'must not use filter[customerPrice] — not a valid ASC filter');
+  }
+});
+
+// P1: IAP attachment relationship type must be inAppPurchasesV2, not inAppPurchases.
+test('syncFullMetadata IAP attachment POST uses type inAppPurchasesV2', async () => {
+  const calls: Array<{ method: string; path: string; body?: unknown }> = [];
+  const api = baseMockApi((method, path, body) => {
+    calls.push({ method, path, body });
+    if (method === 'GET' && path.includes('inAppPurchasesV2')) {
+      return { data: [{ id: 'iap1', attributes: { state: 'READY_TO_SUBMIT' } }] };
+    }
+    return null;
+  });
+  await syncFullMetadata({ api, appId: '1', listing: minimalListing({ attachAllIap: true }), apply: true });
+  const iapPost = calls.find((c) => c.method === 'POST' && c.path.includes('relationships/inAppPurchasesV2'));
+  assert.ok(iapPost, 'must POST to relationships/inAppPurchasesV2');
+  const items = (iapPost?.body as any)?.data ?? [];
+  assert.ok(items.length > 0, 'must include at least one IAP');
+  for (const item of items) {
+    assert.equal(item.type, 'inAppPurchasesV2', 'relationship type must be inAppPurchasesV2 to match Apple\'s schema');
+  }
+});
+
+// P3: verifyGoComment rejects when "SUBMIT v1.0" is not on its own line.
+test('verifyGoComment rejects body where "SUBMIT v1.0" is not on its own line', async () => {
+  await assert.rejects(
+    () => verifyGoComment({ commentId: '1', fetch: mockFetch({ jsonBody: { body: "don't SUBMIT v1.0 yet" } }), githubToken: 'tok' }),
+    /SUBMIT v1\.0/,
+    '"don\'t SUBMIT v1.0 yet" must not pass the go check',
+  );
+});
+
+test('verifyGoComment passes when "SUBMIT v1.0" is on its own line among other text', async () => {
+  const result = await verifyGoComment({
+    commentId: '1',
+    fetch: mockFetch({ jsonBody: { body: 'All checks passed.\nSUBMIT v1.0\nGo for launch.' } }),
+    githubToken: 'tok',
+  });
+  assert.equal(result.ok, true);
 });
