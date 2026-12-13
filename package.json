@@ -12,6 +12,7 @@
     "build:web": "node scripts/check-web-build.mjs && npm run verify:attribution && npm run generate:sitemap && EXPO_PUBLIC_DEPLOY_ENV=${VERCEL_ENV:-${EXPO_PUBLIC_DEPLOY_ENV:-development}} expo export --clear --platform web && node scripts/check-web-build.mjs --dist dist && node scripts/web-export-compat.mjs && node scripts/generate-sharing-pages.mjs && node scripts/generate-question-pages.mjs && node scripts/generate-guide-pages.mjs && node scripts/inject-smart-banner.mjs && npm run verify:seo -- --dist",
     "generate:sitemap": "tsx scripts/generate-sitemap.ts",
     "verify:data": "tsx scripts/verify-questions.ts",
+    "build:web:smoke": "node scripts/check-web-build.mjs && npm run verify:attribution && npm run generate:sitemap && EXPO_PUBLIC_DEPLOY_ENV=${VERCEL_ENV:-${EXPO_PUBLIC_DEPLOY_ENV:-development}} expo export --clear --platform web && node scripts/check-web-build.mjs --dist dist && node scripts/web-export-compat.mjs && node scripts/generate-sharing-pages.mjs && node scripts/generate-question-pages.mjs && node scripts/generate-guide-pages.mjs && node scripts/inject-smart-banner.mjs",
     "owner:hash": "node scripts/owner-code-hash.mjs",
     "verify:seo": "tsx scripts/verify-seo.ts",
     "test": "tsx --test tests/unit/*.test.ts && tsx --tsconfig tests/tsconfig.analytics.json --test tests/analytics/*.test.ts",
@@ -19,7 +20,8 @@
     "report:seo": "tsx scripts/report.ts seo",
     "db:migrate": "node scripts/migrate-db.mjs",
     "rc:sync": "tsx scripts/revenuecat/sync-catalog.ts",
-    "eas-build-pre-install": "node scripts/check-rc-keys.mjs"
+    "eas-build-pre-install": "node scripts/check-rc-keys.mjs",
+    "test:smoke": "playwright test"
   },
   "dependencies": {
     "@expo/metro-runtime": "~6.1.2",
@@ -54,6 +56,8 @@
     "sharp": "^0.35.3"
   },
   "devDependencies": {
+    "@playwright/test": "^1.49.0",
+    "serve": "14.2.8",
     "@babel/core": "^7.24.0",
     "@electric-sql/pglite": "^0.5.16",
     "@types/react": "~19.1.10",

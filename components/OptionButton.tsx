@@ -34,6 +34,7 @@ export default function OptionButton({
 
   return (
     <Pressable
+      testID={`option-${label}`}
       onPress={onPress}
       disabled={disabled}
       style={({ pressed }) => [

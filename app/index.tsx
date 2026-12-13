@@ -83,7 +83,7 @@ export default function HomeScreen() {
       <JsonLd data={homeJsonLd(SEO.defaultDescription, GROWNUP_CATEGORIES)} />
       {/* Top bar for headerless home screen */}
       <View style={styles.topBar}>
-        <BrandMark size={28} />
+        <View testID="brand-mark"><BrandMark size={28} /></View>
         <View style={styles.topBarRight}>
           <ThemeToggle />
           <Pressable
