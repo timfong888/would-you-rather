@@ -24,9 +24,11 @@ export const ALLOWED_EXTRA = [
   ['GET',   /^\/v1\/apps\/\d+\/appPriceSchedule$/],
   ['GET',   /^\/v1\/apps\/\d+\/appPricePoints$/],
   ['POST',  /^\/v1\/appPriceSchedules$/],
-  // availability (US-only territories) — read is v1, create is v2
+  ['PATCH', /^\/v1\/appPriceSchedules\/[\w-]+$/],
+  // availability (US-only territories) — read is v1, create/update is v2
   ['GET',   /^\/v1\/apps\/\d+\/appAvailabilityV2$/],
   ['POST',  /^\/v2\/appAvailabilities$/],
+  ['PATCH', /^\/v2\/appAvailabilities\/[\w-]+$/],
   ['GET',   /^\/v1\/territories$/],
   // IAP attachment to version
   ['GET',   /^\/v1\/apps\/\d+\/inAppPurchasesV2(\?.*)?$/],
@@ -229,7 +231,26 @@ export async function syncFullMetadata({ api, appId, listing, apply }) {
         });
         log.push({ target: 'appPriceSchedule', action: 'created', priceTier: 0, territory: 'USA' });
       } else {
-        log.push({ target: 'appPriceSchedule', action: 'exists', note: 'schedule present — verify price is free in ASC UI' });
+        // Schedule already exists — still ensure the price is free by patching manualPrices.
+        const ptRes2 = await api('GET', `/v1/apps/${appId}/appPricePoints?filter[territory]=USA&filter[customerPrice]=0.00&limit=1`);
+        const pt2 = ptRes2.data?.[0];
+        if (!pt2) throw new Error('Could not find free price point for USA — verify territory code or price point API');
+        await api('PATCH', `/v1/appPriceSchedules/${sched.id}`, {
+          data: {
+            type: 'appPriceSchedules',
+            id: sched.id,
+            relationships: {
+              manualPrices: { data: [{ type: 'appPrices', id: '$1' }] },
+            },
+          },
+          included: [{
+            type: 'appPrices',
+            id: '$1',
+            attributes: { startDate: null },
+            relationships: { appPricePoint: { data: { type: 'appPricePoints', id: pt2.id } } },
+          }],
+        });
+        log.push({ target: 'appPriceSchedule', action: 'updated', priceTier: 0, territory: 'USA' });
       }
     }
   }
@@ -260,7 +281,24 @@ export async function syncFullMetadata({ api, appId, listing, apply }) {
           included: taResources,
         });
       } else {
-        log.push({ target: 'appAvailability', action: 'exists', note: 'availability record exists — verify territories in ASC UI; API update skipped (would remove storefronts)' });
+        // Availability record exists — patch it to enforce the requested territory list.
+        const taResources2 = listing.territories.map((t, i) => ({
+          type: 'territoryAvailabilities', id: `$ta-${i}`,
+          attributes: { available: true },
+          relationships: { territory: { data: { type: 'territories', id: t } } },
+        }));
+        await api('PATCH', `/v2/appAvailabilities/${av.id}`, {
+          data: {
+            type: 'appAvailabilities',
+            id: av.id,
+            attributes: { availableInNewTerritories: false },
+            relationships: {
+              territoryAvailabilities: { data: taResources2.map((r) => ({ type: r.type, id: r.id })) },
+            },
+          },
+          included: taResources2,
+        });
+        log.push({ target: 'appAvailability', action: 'updated', territories: listing.territories });
       }
     }
   }
@@ -386,7 +424,7 @@ export async function createReviewSubmission({ api, appId }) {
 
   // Check for existing open submission
   const existingRes = await api('GET', `/v1/apps/${appId}/reviewSubmissions?filter[platform]=IOS&limit=5`);
-  const open = (existingRes.data ?? []).find((s) => !['COMPLETE', 'CANCELING'].includes(s.attributes?.state ?? ''));
+  const open = (existingRes.data ?? []).find((s) => s.attributes?.state !== 'COMPLETE');
   if (open) throw new Error(`A review submission already exists in state ${open.attributes?.state} (id: ${open.id}). Cancel it in ASC before creating a new one.`);
 
   const sub = await api('POST', '/v1/reviewSubmissions', { data: { type: 'reviewSubmissions', attributes: { platform: 'IOS' }, relationships: { app: { data: { type: 'apps', id: appId } } } } });

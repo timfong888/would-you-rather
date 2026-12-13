@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
 // @ts-ignore plain .mjs modules
-import { validateListingFull, dryRunReport, verifyGoComment, stillBlockedList, pngDimensions, checkedFull, uploadScreenshots, createReviewSubmission, SCREENSHOT_DISPLAY_TYPE, SCREENSHOT_WIDTH, SCREENSHOT_HEIGHT } from '../../scripts/lib/ascFull.mjs';
+import { validateListingFull, dryRunReport, verifyGoComment, stillBlockedList, pngDimensions, checkedFull, uploadScreenshots, createReviewSubmission, syncFullMetadata, SCREENSHOT_DISPLAY_TYPE, SCREENSHOT_WIDTH, SCREENSHOT_HEIGHT } from '../../scripts/lib/ascFull.mjs';
 // @ts-ignore
 import { validateListing } from '../../scripts/lib/ascMetadata.mjs';
 
@@ -368,4 +368,89 @@ test('stillBlockedList covers all human-only fields and keywords-without-submit 
   for (const item of ['entered by Tim, unverified by API', 'App Privacy', 'Paid Apps', 'App Compliance', 'ParentalGate']) {
     assert.match(list, new RegExp(item.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i'), `stillBlockedList missing "${item}"`);
   }
+});
+
+// --- CodeAnt PR-Risk regression tests (3 findings from 2026-12-13) ---
+
+// Minimal listing for syncFullMetadata tests: all required text fields, no keywords,
+// only the one field under test set, everything else null/false so other branches skip.
+function minimalListing(overrides: Record<string, unknown> = {}) {
+  return {
+    locale: 'en-US',
+    appInfo: { name: 'Test App', subtitle: 'Fun Game', privacyPolicyUrl: 'https://example.com/privacy', primaryCategory: null },
+    version: { description: 'D', promotionalText: 'P', supportUrl: 'https://example.com/support', marketingUrl: 'https://example.com', copyright: '© 2026', whatsNew: null },
+    reviewNotes: null,
+    ageRatingDeclaration: null,
+    releaseType: null,
+    territories: null,
+    price: null,
+    attachAllIap: false,
+    ...overrides,
+  };
+}
+
+// Mock api that satisfies syncListing (phase-1 reads return matching data so no writes fire)
+// and delegates price/availability/submission-specific paths to the caller.
+function baseMockApi(extra: (method: string, path: string, body?: unknown) => unknown | null) {
+  return async (method: string, path: string, body?: unknown) => {
+    const r = extra(method, path, body);
+    if (r !== null) return r;
+    if (method === 'GET' && path === '/v1/apps/1/appInfos') return { data: [{ id: 'i1', attributes: { appStoreState: 'PREPARE_FOR_SUBMISSION' } }] };
+    if (method === 'GET' && path.includes('/appInfoLocalizations')) return { data: [{ id: 'il1', attributes: { locale: 'en-US', name: 'Test App', subtitle: 'Fun Game', privacyPolicyUrl: 'https://example.com/privacy' } }] };
+    if (method === 'GET' && path.includes('appStoreVersions')) return { data: [{ id: 'v1', attributes: { appStoreState: 'PREPARE_FOR_SUBMISSION', versionString: '1.0', copyright: '© 2026', releaseType: 'MANUAL' } }] };
+    if (method === 'GET' && path.includes('appStoreVersionLocalizations')) return { data: [{ id: 'vl1', attributes: { locale: 'en-US', description: 'D', promotionalText: 'P', supportUrl: 'https://example.com/support', marketingUrl: 'https://example.com' } }] };
+    if (method === 'PATCH') return { data: {} };
+    if (method === 'POST') return { data: { id: 'created1' } };
+    return { data: null };
+  };
+}
+
+// CodeAnt finding 1: price schedule exists → apply must write, not just log.
+test('price schedule exists: syncFullMetadata apply=true writes free price (not just logs)', async () => {
+  const calls: Array<{ method: string; path: string; body?: unknown }> = [];
+  const api = baseMockApi((method, path, body) => {
+    calls.push({ method, path, body });
+    if (method === 'GET' && path.includes('appPriceSchedule')) return { data: { id: 'sched1', type: 'appPriceSchedules' } };
+    if (method === 'GET' && path.includes('appPricePoints')) return { data: [{ id: 'pt0' }] };
+    return null;
+  });
+  await syncFullMetadata({ api, appId: '1', listing: minimalListing({ price: 0 }), apply: true });
+  const priceWrites = calls.filter((c) =>
+    (c.method === 'POST' && c.path === '/v1/appPriceSchedules') ||
+    (c.method === 'PATCH' && c.path.startsWith('/v1/appPriceSchedules/')),
+  );
+  assert.ok(priceWrites.length > 0, 'must POST or PATCH appPriceSchedules when schedule exists and listing.price=0');
+});
+
+// CodeAnt finding 2: availability record exists → apply must write updated territories, not skip.
+test('availability exists: syncFullMetadata apply=true writes USA-only territories (not just skips)', async () => {
+  const calls: Array<{ method: string; path: string; body?: unknown }> = [];
+  const api = baseMockApi((method, path, body) => {
+    calls.push({ method, path, body });
+    if (method === 'GET' && path.includes('appAvailabilityV2')) return { data: { id: 'av1', type: 'appAvailabilities' } };
+    return null;
+  });
+  await syncFullMetadata({ api, appId: '1', listing: minimalListing({ territories: ['USA'] }), apply: true });
+  const avWrites = calls.filter((c) =>
+    (c.method === 'POST' && c.path === '/v2/appAvailabilities') ||
+    (c.method === 'PATCH' && c.path.startsWith('/v2/appAvailabilities/')),
+  );
+  assert.ok(avWrites.length > 0, 'must write availability even when a record already exists');
+});
+
+// CodeAnt finding 3: CANCELING submission must block a new submission (not be treated as closed).
+test('createReviewSubmission throws when an existing submission is CANCELING', async () => {
+  const mockApi = async (method: string, path: string) => {
+    if (method === 'GET' && path.includes('appStoreVersions')) {
+      return { data: [{ id: 'v1', attributes: { appStoreState: 'PREPARE_FOR_SUBMISSION', versionString: '1.0' } }] };
+    }
+    if (method === 'GET' && path.includes('reviewSubmissions')) {
+      return { data: [{ id: 'sub0', attributes: { state: 'CANCELING' } }] };
+    }
+    return { data: [] };
+  };
+  await assert.rejects(
+    () => createReviewSubmission({ api: mockApi, appId: '1' }),
+    /CANCELING/,
+  );
 });
