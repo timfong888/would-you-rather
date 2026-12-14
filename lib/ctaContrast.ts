@@ -118,3 +118,19 @@ export function ctaTokensForTheme(categoryColor: string, isDark: boolean): CtaTo
 
   return { ctaBg, ctaText };
 }
+
+/**
+ * Returns the category colour adjusted to meet WCAG AA (4.5:1) for use as
+ * text and border colour on the outlined "NEXT QUESTION →" button, where the
+ * page background shows through the transparent fill.
+ *
+ * Brand colours that already pass are returned unchanged.
+ * Others are darkened on a light page or lightened on a dark page.
+ */
+export function nextTextTokenForTheme(categoryColor: string, isDark: boolean): string {
+  const pageBg = isDark ? DARK_BG : LIGHT_BG;
+  if (contrastRatio(categoryColor, pageBg) >= 4.5) return categoryColor;
+  const bgIsLight = relativeLuminance(pageBg) > 0.5;
+  // Darken on a light page; lighten on a dark page
+  return shiftToMeetRatio(categoryColor, pageBg, 4.5, !bgIsLight);
+}

@@ -27,7 +27,7 @@ import { useUnlocked } from '@/contexts/UnlockedContext';
 import { questionGate } from '@/lib/access';
 import { replaceWhenReady } from '@/lib/navigateWhenReady';
 import { useThemedStyles, useTheme } from '@/contexts/ThemeContext';
-import { ctaTokensForTheme } from '@/lib/ctaContrast';
+import { ctaTokensForTheme, nextTextTokenForTheme } from '@/lib/ctaContrast';
 import { useAnalytics } from '@/contexts/AnalyticsContext';
 import { track, buildShareUrl, trackVoteForActivation } from '@/lib/analytics';
 import { shareLink, shareEvents, SHARE_FEEDBACK } from '@/lib/shareQuestion';
@@ -275,6 +275,7 @@ export default function GameScreen() {
 
   const catColor = category?.color ?? colors.magenta;
   const cta = ctaTokensForTheme(catColor, isDark);
+  const nextColor = nextTextTokenForTheme(catColor, isDark);
   const isLastInCategory = catId ? currentIdx >= totalInCategory - 1 : false;
   const nextIdx = currentIdx + 1;
   const nextQuestion = catId && nextIdx < categoryQuestions.length ? categoryQuestions[nextIdx] : null;
@@ -741,11 +742,11 @@ export default function GameScreen() {
               onPress={handleNext}
               style={({ pressed }) => [
                 styles.nextButtonSecondary,
-                { borderColor: catColor },
+                { borderColor: nextColor },
                 pressed && { opacity: 0.7 },
               ]}
             >
-              <Text style={[styles.nextButtonText, { color: catColor }]}>
+              <Text style={[styles.nextButtonText, { color: nextColor }]}>
                 {isLastInCategory || endsFreeSet ? 'SEE RESULTS →' : 'NEXT QUESTION →'}
               </Text>
             </Pressable>
