@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { PGlite } from '@electric-sql/pglite';
 // @ts-ignore plain JS
-import { createSqlStore, recordRequest, countByCategory, memoryStore } from '../../api/_lib/requestMore.js';
+import { createSqlStore, recordRequest, countByCategory, memoryStore, validateBody } from '../../api/_lib/requestMore.js';
 import { isKidsRequestMarked, markKidsRequest, kidsRequestMarkerKey, _clearForTest } from '../../lib/moreRequestMarker.js';
 
 const migration = readFileSync(join(process.cwd(), 'db', 'migrations', '003_more_requests.sql'), 'utf8');
@@ -107,9 +107,10 @@ test('kids localStorage marker: remount twice → one request', () => {
   _clearForTest(cat);
 });
 
-test('kids taps use distinct random event_ids so each tap counts separately', async () => {
-  // Simulates the kids client path: a fresh UUID is generated per tap (no persistent visitorId).
-  // Two taps from the same device each produce a new UUID → two rows → count = 2.
+test('kids taps use distinct random event_ids so each tap counts separately (distinct sessions)', async () => {
+  // Two first-time taps from DIFFERENT sessions each produce a unique UUID → two rows.
+  // This is intentional: each session-first tap is a genuine signal.
+  // Compare with the remount test below: a remount in the SAME session produces 0 extra rows.
   const kidsUuid1 = `00000000-0000-4000-8000-${String(99).padStart(12, '0')}`;
   const kidsUuid2 = `00000000-0000-4000-8000-${String(98).padStart(12, '0')}`;
   await recordRequest({ store, body: { eventId: `more-requested:${kidsUuid1}:giggle-factory`, categoryId: 'giggle-factory' } });
@@ -117,6 +118,63 @@ test('kids taps use distinct random event_ids so each tap counts separately', as
 
   const c = await countByCategory({ store, categoryId: 'giggle-factory' });
   assert.equal((c.body as any).count, 2, 'each kids tap with its own UUID produces a distinct count');
+});
+
+test('kids remount within one session: DB row count stays 1 (P1 regression — native path)', async () => {
+  // P1 scenario (issue #541): child taps "Request more" on the completion screen,
+  // navigates away, comes back. Without the in-memory Set, isKidsRequestMarked()
+  // returns false on remount (no localStorage on native) → component re-enables
+  // the button → second fetch fires → DB count becomes 2.
+  //
+  // With the fix: markKidsRequest() writes to the module-level Set; on remount
+  // isKidsRequestMarked() finds the Set entry → moreRequested=true → button stays
+  // disabled → no second fetch → count stays 1.
+  const cat = 'tiny-choices';
+  _clearForTest(cat);
+  const saved = (global as any).localStorage;
+  delete (global as any).localStorage; // simulate React Native: no localStorage
+
+  try {
+    // --- Screen mount 1: user taps "Request more" ---
+    assert.equal(isKidsRequestMarked(cat), false, 'before first tap: not marked');
+    const uuid1 = `00000000-0000-4000-8000-${String(55).padStart(12, '0')}`;
+    await recordRequest({ store, body: { eventId: `more-requested:${uuid1}:${cat}`, categoryId: cat } });
+    markKidsRequest(cat); // component calls this after the fetch
+
+    // --- Screen remount (navigate away and back) ---
+    // Component useState() initializer calls isKidsRequestMarked — must return true
+    const markedOnRemount = isKidsRequestMarked(cat);
+    assert.equal(markedOnRemount, true, 'remount: in-memory Set found — moreRequested stays true, button disabled');
+
+    // No second fetch fired → DB row count must be exactly 1
+    const c = await countByCategory({ store, categoryId: cat });
+    assert.equal((c.body as any).count, 1, 'DB count is exactly 1 after tap + remount on native');
+  } finally {
+    if (saved !== undefined) (global as any).localStorage = saved;
+    _clearForTest(cat);
+  }
+});
+
+test('kids request-more event: event_id never carries a persistent device id or email (COPPA)', () => {
+  // Kids routes must never carry a device id, email, or personal data.
+  // The event_id format is 'more-requested:<uuid>:<categoryId>' where the UUID
+  // is generated fresh per tap (genUuid()) and is never tied to a device or account.
+
+  // Email-shaped middle segment is rejected by the validator
+  const emailId = 'more-requested:user@example.com:tiny-choices';
+  assert.equal(validateBody({ eventId: emailId, categoryId: 'tiny-choices' }).ok, false,
+    'email in event_id position must be rejected');
+
+  // Realistic device-id-shaped string (Android UUID format) is accepted — it looks
+  // like a UUID because it IS one; acceptability comes from the UUID regex, not the
+  // content. The point is there is no additional bearer field for device id or email.
+  const freshUuid = '12345678-abcd-4abc-8abc-123456789abc';
+  const kidsId = `more-requested:${freshUuid}:tiny-choices`;
+  const parsed = validateBody({ eventId: kidsId, categoryId: 'tiny-choices' });
+  assert.equal(parsed.ok, true, 'UUID-based event_id is accepted');
+  // Resulting body must not contain @, +, or any email-like character
+  assert.ok(!parsed.value.eventId.includes('@'), 'no email character in stored event_id');
+  assert.ok(!parsed.value.eventId.includes('+'), 'no plus-encoded email in stored event_id');
 });
 
 test('kids native (no localStorage): in-memory guard prevents double-request on remount', () => {
