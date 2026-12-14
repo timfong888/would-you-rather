@@ -87,41 +87,43 @@ test('flagged question survives a simulated relaunch (read from pre-populated st
   assert.equal(await hasBoringFlagInStorage('hl-1', storage), false, 'other question still unflagged');
 });
 
-// ── P2 fix (a): kids per-question local dedup ─────────────────────────────────
+// ── COPPA: kids must never read or write any storage ─────────────────────────
 //
-// BEFORE FIX: lib/boring.ts returned false early for kids, so hasBoringFlagCore
-// was never consulted. A device could flag the same kids question after every
-// reload. hasBoringFlagCore and flagBoringCore now apply to all categories.
+// Standing rule (docs/kids-privacy.md): nothing about kids questions is stored
+// (same rule as votes). A local marker is not permitted even if it contains
+// only a question id — it persists across reloads and survives on native via
+// AsyncStorage, which violates the no-tracking rule.
 //
-// These tests fail without the fix: the old code path returned `false` from
-// hasBoringFlag for all kids questions regardless of storage content.
+// Consequence: kids boring flags have no cross-session dedup. That is the
+// accepted trade-off — consistent with how votes work for kids.
+//
+// These tests fail on the previous implementation that wrote wyr_boring_v1 for
+// kids and used it to gate the fetch call.
 
-test('kids (P2a): hasBoringFlagCore returns true when question is locally marked', async () => {
-  const storage = makeStore({ [BORING_KEY]: JSON.stringify({ 'kf-1': true }) });
-  // Before fix: lib/boring.ts had `if (isKidsQuestion) return false` before this check.
-  assert.equal(await hasBoringFlagCore('kf-1', storage), true, 'kids question flag must be detected in storage');
-  assert.equal(await hasBoringFlagCore('kf-2', storage), false, 'other kids question still unflagged');
+test('kids (COPPA): flagBoringCore must NOT write per-question marker to storage', async () => {
+  const storage = makeStore();
+  const fetchImpl: FetchLike = async () => new Response(JSON.stringify({ counted: true }), { status: 201 });
+  await flagBoringCore('kf-1', storage, null, true, '', fetchImpl);
+  assert.equal(await hasBoringFlagInStorage('kf-1', storage), false,
+    'kids flag must NOT be written to wyr_boring_v1 — COPPA');
+  assert.equal(await storage.getItem(BORING_KEY), null, 'wyr_boring_v1 must remain absent for kids');
 });
 
-test('kids (P2a): flagBoringCore skips fetch when question is locally marked', async () => {
+test('kids (COPPA): flagBoringCore sends request even when storage has a stale marker (no cross-session dedup)', async () => {
+  // Simulates: stale data left by an older build or migrated device.
   const storage = makeStore({ [BORING_KEY]: JSON.stringify({ 'kf-1': true }) });
   let fetchCalled = false;
   const fetchImpl: FetchLike = async () => { fetchCalled = true; return new Response('{}', { status: 201 }); };
-  const result = await flagBoringCore('kf-1', storage, null, true, '', fetchImpl);
-  assert.equal(result, false, 'already locally flagged — returns false (UI shows "noted" via hasBoringFlagCore)');
-  assert.equal(fetchCalled, false, 'network must NOT be called for a locally-flagged kids question');
+  await flagBoringCore('kf-1', storage, null, true, '', fetchImpl);
+  assert.equal(fetchCalled, true,
+    'kids flag must reach the server regardless of stale storage content — no cross-session dedup for kids');
 });
 
-test('kids (P2a): first flag writes the per-question marker (no device id in storage)', async () => {
+test('kids (COPPA): BORING_DEVICE_KEY must never be touched for kids', async () => {
   const storage = makeStore();
   const fetchImpl: FetchLike = async () => new Response(JSON.stringify({ counted: true }), { status: 201 });
-  await flagBoringCore('kf-2', storage, null, true, '', fetchImpl);
-  assert.equal(await hasBoringFlagInStorage('kf-2', storage), true, 'question marker must be written after first flag');
-  const raw = await storage.getItem(BORING_KEY);
-  const parsed = JSON.parse(raw!);
-  assert.deepEqual(Object.keys(parsed), ['kf-2'], 'only the question id is stored — no device id');
-  // BORING_DEVICE_KEY must NOT be touched for kids
-  assert.equal(await storage.getItem(BORING_DEVICE_KEY), null, 'device-key storage must not be touched for kids');
+  await flagBoringCore('kf-1', storage, null, true, '', fetchImpl);
+  assert.equal(await storage.getItem(BORING_DEVICE_KEY), null, 'wyr_boring_device_v1 must not be touched for kids');
 });
 
 // ── P2 fix (b): idempotent server 200 is treated as success ───────────────────

@@ -103,9 +103,9 @@ export async function flagBoringCore(
   apiBase: string,
   fetchImpl: FetchLike,
 ): Promise<boolean> {
-  // Per-question local dedup: applies to adults AND kids.
-  // For kids, the marker is just a question ID (no device id) — COPPA safe.
-  if (storage && await hasBoringFlagInStorage(questionId, storage)) return false;
+  // Per-question local dedup for adults only.
+  // Kids: no storage reads or writes — COPPA (docs/kids-privacy.md).
+  if (!isKids && storage && await hasBoringFlagInStorage(questionId, storage)) return false;
 
   const body: Record<string, string> = { questionId };
   if (!isKids && deviceId) body.visitorId = deviceId;
@@ -117,7 +117,8 @@ export async function flagBoringCore(
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify(body),
     });
-    if (res.ok && storage) await markBoringFlagged(questionId, storage);
+    // Kids: no storage write — COPPA (docs/kids-privacy.md).
+    if (res.ok && storage && !isKids) await markBoringFlagged(questionId, storage);
     // Return res.ok (true) for both 201 (new) and 200 (idempotent) — the flag stands either way.
     return res.ok;
   } catch {

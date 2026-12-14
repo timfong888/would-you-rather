@@ -43,20 +43,23 @@ async function getStorage(): Promise<KVStorage | null> {
 
 /**
  * Whether this device has already flagged the question as boring.
- * Checks local per-question storage for all categories, including kids.
- * (Kids: storage holds only question IDs, never a device identifier — COPPA safe.)
+ * Adults: checks local per-question storage.
+ * Kids: always false — no storage for kids (COPPA, docs/kids-privacy.md).
  */
 export async function hasBoringFlag(questionId: string): Promise<boolean> {
+  if (isKidsQuestion(questionId)) return false;
   return hasBoringFlagCore(questionId, await getStorage());
 }
 
 /**
  * Record a boring flag for this question on this device.
+ * Adults: stable device id + per-question local marker to dedup across sessions.
+ * Kids: no storage, no device id — COPPA (docs/kids-privacy.md). No cross-session dedup.
  * Returns true on success (new or idempotent); false on network error (retry possible).
  */
 export async function flagBoring(questionId: string): Promise<boolean> {
   const kids = isKidsQuestion(questionId);
-  const storage = await getStorage();
+  const storage = kids ? null : await getStorage();
   const deviceId = !kids && storage ? await getOrCreateBoringDeviceId(storage) : null;
   return flagBoringCore(questionId, storage, deviceId, kids, apiBase(), fetch);
 }
