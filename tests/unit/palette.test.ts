@@ -114,6 +114,16 @@ for (const category of CATEGORIES) {
           `${category.id} ${theme}: surfaceHeroText ${pal.surfaceHeroText} on heroBg ${heroBg} = ${ratio.toFixed(2)}:1 (need 4.5)`,
         );
       });
+
+      if (isDark) {
+        test('ctaFill vs dark card surface >= 3.0:1 (feed CTA on card)', () => {
+          const ratio = contrastRatio(pal.ctaFill, '#1E1E32');
+          assert.ok(
+            ratio >= 3.0,
+            `${category.id} dark: ctaFill ${pal.ctaFill} on surface #1E1E32 = ${ratio.toFixed(2)}:1 (need 3.0)`,
+          );
+        });
+      }
     });
   }
 }
@@ -181,6 +191,36 @@ for (const isDark of [true, false]) {
       const ratio = contrastRatio(pal.selectedTextB, selBg);
       assert.ok(ratio >= 4.5, `${theme}: selectedTextB ${pal.selectedTextB} on ${selBg} = ${ratio.toFixed(2)}:1 (need 4.5)`);
     });
+
+    // Light mode: also verify against pageBg composite (harder than surface).
+    // OptionButton renders over pageBg; feed option rows use colors.background = pageBg.
+    if (!isDark) {
+      const LIGHT_PAGE_BG = '#F5E6F0';
+
+      test('badgeLabelA vs badge bg over page bg >= 4.5:1 (feed option rows)', () => {
+        const badgeBg = compositeColors(pal.solidFillA, CHIP_ALPHA, LIGHT_PAGE_BG);
+        const ratio = contrastRatio(pal.badgeLabelA, badgeBg);
+        assert.ok(ratio >= 4.5, `light: badgeLabelA ${pal.badgeLabelA} on ${badgeBg} (solidFillA@12.5% over ${LIGHT_PAGE_BG}) = ${ratio.toFixed(2)}:1 (need 4.5)`);
+      });
+
+      test('badgeLabelB vs badge bg over page bg >= 4.5:1 (feed option rows)', () => {
+        const badgeBg = compositeColors(pal.solidFillB, CHIP_ALPHA, LIGHT_PAGE_BG);
+        const ratio = contrastRatio(pal.badgeLabelB, badgeBg);
+        assert.ok(ratio >= 4.5, `light: badgeLabelB ${pal.badgeLabelB} on ${badgeBg} (solidFillB@12.5% over ${LIGHT_PAGE_BG}) = ${ratio.toFixed(2)}:1 (need 4.5)`);
+      });
+
+      test('selectedTextA vs selected bg over page bg >= 4.5:1', () => {
+        const selBg = compositeColors(pal.solidFillA, SELECTED_ALPHA, LIGHT_PAGE_BG);
+        const ratio = contrastRatio(pal.selectedTextA, selBg);
+        assert.ok(ratio >= 4.5, `light: selectedTextA ${pal.selectedTextA} on ${selBg} (solidFillA@8.2% over ${LIGHT_PAGE_BG}) = ${ratio.toFixed(2)}:1 (need 4.5)`);
+      });
+
+      test('selectedTextB vs selected bg over page bg >= 4.5:1', () => {
+        const selBg = compositeColors(pal.solidFillB, SELECTED_ALPHA, LIGHT_PAGE_BG);
+        const ratio = contrastRatio(pal.selectedTextB, selBg);
+        assert.ok(ratio >= 4.5, `light: selectedTextB ${pal.selectedTextB} on ${selBg} (solidFillB@8.2% over ${LIGHT_PAGE_BG}) = ${ratio.toFixed(2)}:1 (need 4.5)`);
+      });
+    }
   });
 }
 

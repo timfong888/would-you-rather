@@ -160,11 +160,14 @@ export function ctaTokensForTheme(categoryColor: string, isDark: boolean): CtaTo
   const pageBg = isDark ? DARK_BG : LIGHT_BG;
   const bgIsLight = relativeLuminance(pageBg) > 0.5;
 
-  // 1. Ensure fill has 3:1 against page background
+  // 1. Ensure fill has 3:1 against the harder background.
+  //    In dark mode the card surface (#1E1E32) is slightly lighter than pageBg (#12121F),
+  //    making it the harder target for a lightened CTA fill. The feed CTA renders on the
+  //    card surface, so we must meet 3:1 there. In light mode pageBg is harder than surface.
+  const ctaTarget = isDark ? DARK_SURFACE : pageBg;
   let ctaBg = categoryColor;
-  if (contrastRatio(ctaBg, pageBg) < 3.0) {
-    // Lighten on dark page; darken on light page
-    ctaBg = shiftToMeetRatio(ctaBg, pageBg, 3.0, !bgIsLight);
+  if (contrastRatio(ctaBg, ctaTarget) < 3.0) {
+    ctaBg = shiftToMeetRatio(ctaBg, ctaTarget, 3.0, !bgIsLight);
   }
 
   // 2. Pick white vs near-black text; prefer white as it reads better on brand colours
@@ -300,6 +303,14 @@ export function optionPaletteForTheme(isDark: boolean): OptionPalette {
   // On a light surface we need to darken; on a dark surface we need to lighten.
   const goLighter = isDark;
 
+  // Composite base for badge and selected-text calibration.
+  // In light mode pageBg (#F5E6F0) is slightly less luminant than the white surface, making
+  // it the harder target for a dark label on a tinted chip. In dark mode the card surface
+  // (#1E1E32) is slightly lighter than pageBg, so it remains the harder target.
+  // Both the game-screen OptionButton (over pageBg) and the feed option row (over pageBg)
+  // need to meet 4.5:1 on the resulting composite colour.
+  const compositeBase = isDark ? surface : LIGHT_BG;
+
   // text: ≥4.5:1 on card surface
   const textA = contrastRatio(optA, surface) >= 4.5 ? optA : shiftToMeetRatio(optA, surface, 4.5, goLighter);
   const textB = contrastRatio(optB, surface) >= 4.5 ? optB : shiftToMeetRatio(optB, surface, 4.5, goLighter);
@@ -315,22 +326,22 @@ export function optionPaletteForTheme(isDark: boolean): OptionPalette {
   let solidFillB = optB;
   if (contrastRatio(WHITE, solidFillB) < 4.5) solidFillB = shiftToMeetRatio(solidFillB, WHITE, 4.5, false);
 
-  // badgeLabel: ≥4.5:1 on composited badge bg (solidFill@CHIP_ALPHA over surface)
-  // OptionButton renders `${solidFill}20` as the unselected badge bg, so we must composite solidFill here.
-  const badgeBgA = compositeColors(solidFillA, CHIP_ALPHA, surface);
+  // badgeLabel: ≥4.5:1 on composited badge bg (solidFill@CHIP_ALPHA over compositeBase).
+  // Both OptionButton (game screen, pageBg parent) and feed option rows (pageBg) need to pass.
+  const badgeBgA = compositeColors(solidFillA, CHIP_ALPHA, compositeBase);
   const badgeBgAIsLight = relativeLuminance(badgeBgA) > 0.5;
   const badgeLabelA = contrastRatio(optA, badgeBgA) >= 4.5 ? optA : shiftToMeetRatio(optA, badgeBgA, 4.5, !badgeBgAIsLight);
 
-  const badgeBgB = compositeColors(solidFillB, CHIP_ALPHA, surface);
+  const badgeBgB = compositeColors(solidFillB, CHIP_ALPHA, compositeBase);
   const badgeBgBIsLight = relativeLuminance(badgeBgB) > 0.5;
   const badgeLabelB = contrastRatio(optB, badgeBgB) >= 4.5 ? optB : shiftToMeetRatio(optB, badgeBgB, 4.5, !badgeBgBIsLight);
 
-  // selectedText: ≥4.5:1 on composited selected bg (solidFill at SELECTED_ALPHA over surface)
-  const selBgA = compositeColors(solidFillA, SELECTED_ALPHA, surface);
+  // selectedText: ≥4.5:1 on composited selected bg (solidFill at SELECTED_ALPHA over compositeBase).
+  const selBgA = compositeColors(solidFillA, SELECTED_ALPHA, compositeBase);
   const selBgAIsLight = relativeLuminance(selBgA) > 0.5;
   const selectedTextA = contrastRatio(optA, selBgA) >= 4.5 ? optA : shiftToMeetRatio(optA, selBgA, 4.5, !selBgAIsLight);
 
-  const selBgB = compositeColors(solidFillB, SELECTED_ALPHA, surface);
+  const selBgB = compositeColors(solidFillB, SELECTED_ALPHA, compositeBase);
   const selBgBIsLight = relativeLuminance(selBgB) > 0.5;
   const selectedTextB = contrastRatio(optB, selBgB) >= 4.5 ? optB : shiftToMeetRatio(optB, selBgB, 4.5, !selBgBIsLight);
 
