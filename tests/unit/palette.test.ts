@@ -294,6 +294,38 @@ describe('option card body text (unselected) contrast', () => {
   });
 });
 
+// ---- findings 1-4: VoteBar / result-card / QuestionCard / OptionButton option palette roles ----
+// These findings were fixed on fb5b826 by calibrating compositeBase correctly.
+// Tests below lock the contracts so they cannot regress.
+//
+// Finding 1: results screen VoteBar badge (solidFill bg, onFill text) and
+//            yourChoice row (card surface, textA/B) — covered by onFillA/B and textA/B tests above.
+// Finding 4: OptionButton unselected badge uses solidFill@CHIP_ALPHA over colors.surface.
+//            Light surface (#FFFFFF) is lighter than pageBg, giving higher contrast — calibrating
+//            against pageBg is the harder target → values also pass on white surface.
+// Explicit: verify badgeLabel on WHITE surface (the actual OptionButton render context).
+describe('option palette: badgeLabel vs badge bg on card surface (OptionButton light)', () => {
+  const pal = optionPaletteForTheme(false);
+  const LIGHT_SURFACE_LOCAL = '#FFFFFF';
+
+  test('badgeLabelA vs solidFillA@CHIP_ALPHA over WHITE card surface >= 4.5:1 (OptionButton)', () => {
+    const badgeBg = compositeColors(pal.solidFillA, CHIP_ALPHA, LIGHT_SURFACE_LOCAL);
+    const ratio = contrastRatio(pal.badgeLabelA, badgeBg);
+    assert.ok(ratio >= 4.5, `light OptionButton: badgeLabelA ${pal.badgeLabelA} on badge bg ${badgeBg} = ${ratio.toFixed(2)}:1 (need 4.5)`);
+  });
+
+  test('badgeLabelB vs solidFillB@CHIP_ALPHA over WHITE card surface >= 4.5:1 (OptionButton)', () => {
+    const badgeBg = compositeColors(pal.solidFillB, CHIP_ALPHA, LIGHT_SURFACE_LOCAL);
+    const ratio = contrastRatio(pal.badgeLabelB, badgeBg);
+    assert.ok(ratio >= 4.5, `light OptionButton: badgeLabelB ${pal.badgeLabelB} on badge bg ${badgeBg} = ${ratio.toFixed(2)}:1 (need 4.5)`);
+  });
+});
+
+// Finding 5: ctaFill vs dark card surface — already covered above by the per-category
+// 'ctaFill vs dark card surface >= 3.0:1 (feed CTA on card)' tests added in fb5b826.
+// Findings 2 & 3: surfaceChipText / surfaceHeroText vs card surface — covered by the
+// 'surfaceChipText' and 'surfaceHeroText' per-category tests above.
+
 // Answered-state element mapping (issue 534 — third screenshot):
 // These roles cover all five elements Tim highlighted on the answered screen.
 // The per-category tests above verify every category × both themes; this block

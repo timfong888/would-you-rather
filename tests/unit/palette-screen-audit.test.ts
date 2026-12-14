@@ -133,3 +133,29 @@ for (const filePath of COMPONENTS_AND_SCREENS) {
     });
   });
 }
+
+// ---- finding-6: disabled confirm button non-text contrast ----
+// surfaceLight (#EDD5E8 light / #2A2A45 dark) is 1.14:1 / 1.34:1 against page bg.
+// WCAG 1.4.11 requires ≥3:1 for UI component boundaries.
+// The fix: use 'transparent' fill so the button shape comes from palette.border (≥3:1).
+describe('screen audit: game/[id].tsx disabled confirm button shape', () => {
+  const gameSrc = fs.readFileSync(path.join(APP_ROOT, 'game/[id].tsx'), 'utf8');
+
+  test('disabled confirm button does not set backgroundColor: colors.surfaceLight with borderWidth (1.14:1/1.34:1 vs page bg, not ≥3:1)', () => {
+    // The disabled state used { backgroundColor: colors.surfaceLight, borderWidth: 1.5, ... }.
+    // surfaceLight is 1.14:1 (light) / 1.34:1 (dark) against page bg — fails WCAG 1.4.11.
+    // This checks the inline object that combines surfaceLight bg with a border (the button shape).
+    // Legitimate surfaceLight uses (progress bar track, consensus bar, etc.) have no borderWidth.
+    const hits = gameSrc.split('\n').flatMap((line, idx) => {
+      if (line.includes('surfaceLight') && line.includes('backgroundColor') && line.includes('borderWidth')) {
+        return [`  line ${idx + 1}: ${line.trim()}`];
+      }
+      return [];
+    });
+    assert.equal(
+      hits.length,
+      0,
+      `game/[id].tsx uses surfaceLight as bordered-button background — not ≥3:1 vs page bg:\n${hits.join('\n')}`,
+    );
+  });
+});

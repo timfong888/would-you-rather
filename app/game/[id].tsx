@@ -561,7 +561,7 @@ export default function GameScreen() {
                 styles.confirmButton,
                 selected
                   ? { backgroundColor: palette.ctaFill }
-                  : { backgroundColor: colors.surfaceLight, borderWidth: 1.5, borderColor: palette.border },
+                  : { backgroundColor: 'transparent', borderWidth: 1.5, borderColor: palette.border },
                 pressed && selected && styles.buttonPressed,
               ]}
             >
