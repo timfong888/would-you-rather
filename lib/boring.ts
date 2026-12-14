@@ -10,6 +10,9 @@ import { isKidsQuestion } from '@/lib/kidsPaths';
 
 const BORING_KEY = 'wyr_boring_v1'; // localStorage: { [questionId]: true }
 
+// In-memory dedup for kids questions — no persistent storage (COPPA).
+const kidsFlagged = new Set<string>();
+
 function apiBase(): string {
   return Platform.OS === 'web' && typeof window !== 'undefined' ? '' : SITE_URL;
 }
@@ -24,17 +27,22 @@ function readFlagged(): Record<string, true> {
   }
 }
 
-function writeFlagged(questionId: string): void {
+function writeFlagged(questionId: string, kids: boolean): void {
+  if (kids) {
+    kidsFlagged.add(questionId);
+    return;
+  }
   if (Platform.OS !== 'web' || typeof localStorage === 'undefined') return;
   try {
     localStorage.setItem(BORING_KEY, JSON.stringify({ ...readFlagged(), [questionId]: true }));
   } catch {
-    // storage unavailable: dedup falls back to server for non-kids
+    // storage unavailable: dedup falls back to server
   }
 }
 
 /** Returns true if this device has already flagged the question as boring. */
 export function hasBoringFlag(questionId: string): boolean {
+  if (isKidsQuestion(questionId)) return kidsFlagged.has(questionId);
   return !!readFlagged()[questionId];
 }
 
@@ -58,7 +66,7 @@ export async function flagBoring(questionId: string): Promise<boolean> {
     });
     if (res.ok) {
       // Mark locally so the button stays in its "flagged" state on revisit.
-      writeFlagged(questionId);
+      writeFlagged(questionId, kids);
       const data = await res.json().catch(() => ({}));
       return !!(data as any).counted;
     }

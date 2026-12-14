@@ -451,8 +451,8 @@ export default function GameScreen() {
 
   const handleBoring = useCallback(async () => {
     if (!question || boringFlagged) return;
-    setBoringFlagged(true);
     await flagBoring(question.id);
+    setBoringFlagged(hasBoringFlag(question.id));
   }, [question?.id, boringFlagged]);
 
   // Real percentages only, from the server, at or above the vote threshold.
