@@ -101,3 +101,13 @@ test('iOS v1 leaves Midnight Secrets and Deep Desires out (Tim, 2026-11-18): no 
   assert.equal(ids.includes('wyr_unlock_midnight_secrets'), false);
   assert.equal(ids.includes('wyr_unlock_deep_desires'), false);
 });
+
+test('wyr_unlock_wildest_dreams_3 absent from catalog while T3_SELLABLE=false (#555 regression)', () => {
+  // computeTranches(55) returns a t3 spec; buildCatalog must filter it out until T3_SELLABLE
+  // is true. Without the guard the IAP-parity test (spec vs catalog) would also fail.
+  const ids = buildCatalog().map((p) => p.productId);
+  assert.equal(ids.includes('wyr_unlock_wildest_dreams_3'), false,
+    'wyr_unlock_wildest_dreams_3 must not be emitted while T3_SELLABLE=false');
+  assert.equal(ids.includes('wyr_unlock_wildest_dreams'), true, 't1 must still be present');
+  assert.equal(ids.includes('wyr_unlock_wildest_dreams_2'), true, 't2 must still be present');
+});

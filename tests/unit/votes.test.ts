@@ -266,3 +266,20 @@ test('if the voter row cannot be found after the insert, answer 503 instead of g
   const res = await recordVote({ store: lost, questionsById, body: { questionId: ADULT_Q, choice: 'B', visitorId: uuid(1) }, geo: NO_GEO });
   assert.equal(res.status, 503);
 });
+
+test('wd-36 and wd-55 accepted with 201 — api/_lib/data.js mirror is complete (#555 regression)', async () => {
+  // Before api/_lib/data.js was updated with wd-36..wd-55, votes on those IDs returned 400
+  // (unknown question). Both boundary IDs must now return 201.
+  const resFirst = await recordVote({
+    store, questionsById,
+    body: { questionId: 'wd-36', choice: 'A', visitorId: uuid(900) },
+    geo: NO_GEO,
+  });
+  assert.equal(resFirst.status, 201, 'wd-36 must be accepted');
+  const resLast = await recordVote({
+    store, questionsById,
+    body: { questionId: 'wd-55', choice: 'B', visitorId: uuid(901) },
+    geo: NO_GEO,
+  });
+  assert.equal(resLast.status, 201, 'wd-55 must be accepted');
+});
