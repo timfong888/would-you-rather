@@ -430,13 +430,7 @@ export default function GameScreen() {
     if (typeof window !== 'undefined') window.location.href = appStoreUrl({ campaign: shareCampaign(isKidsCategory) });
   };
 
-  // Skip is hidden in the UI when the next question is locked, but keep the
-  // routing consistent with handleNext in case that changes.
   const handleSkip = () => {
-    if (nextLocked && catId) {
-      router.push(sellable ? `/unlock/${catId}` : `/categories/${catId}`);
-      return;
-    }
     navigateForSkip(
       { isLastInCategory, nextQuestion, catId, endsFreeSet, nextLocked, sellable, id: id ?? '', nextIdx },
       (url) => router.push(url as Parameters<typeof router.push>[0]),
