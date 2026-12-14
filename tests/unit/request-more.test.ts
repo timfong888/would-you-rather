@@ -1,5 +1,5 @@
 // Interest-signal store (issue #541).
-// Runs real SQL (db/migrations/002_more_requests.sql + api/_lib/requestMore.js)
+// Runs real SQL (db/migrations/003_more_requests.sql + api/_lib/requestMore.js)
 // against in-process Postgres (pglite). Run: npm test
 import { test, before, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
@@ -8,8 +8,9 @@ import { join } from 'node:path';
 import { PGlite } from '@electric-sql/pglite';
 // @ts-ignore plain JS
 import { createSqlStore, recordRequest, countByCategory, memoryStore } from '../../api/_lib/requestMore.js';
+import { isKidsRequestMarked, markKidsRequest, kidsRequestMarkerKey } from '../../lib/moreRequestMarker.js';
 
-const migration = readFileSync(join(process.cwd(), 'db', 'migrations', '002_more_requests.sql'), 'utf8');
+const migration = readFileSync(join(process.cwd(), 'db', 'migrations', '003_more_requests.sql'), 'utf8');
 
 const uuid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const eventId = (visitor: number, cat: string) => `more-requested:${uuid(visitor)}:${cat}`;
@@ -72,6 +73,37 @@ test('invalid eventId returns 400', async () => {
 test('invalid categoryId returns 400 from countByCategory', async () => {
   const r = await countByCategory({ store, categoryId: 'BAD CAT!!' });
   assert.equal(r.status, 400);
+});
+
+test('kids localStorage marker: remount twice → one request', () => {
+  // Simulate what the component does: on first tap markKidsRequest is called,
+  // on remount isKidsRequestMarked returns true → fetch is skipped.
+  const mockStorage = new Map<string, string>();
+  (global as any).localStorage = {
+    getItem: (k: string) => mockStorage.get(k) ?? null,
+    setItem: (k: string, v: string) => { mockStorage.set(k, v); },
+  };
+
+  const cat = 'giggle-factory';
+  const key = kidsRequestMarkerKey(cat);
+
+  // Mount 1 — before tap: not marked
+  assert.equal(isKidsRequestMarked(cat), false, 'initial: not marked');
+
+  // Tap: request fires, marker is written
+  markKidsRequest(cat);
+  assert.equal(isKidsRequestMarked(cat), true, 'after tap: marked');
+
+  // Remount (mount 2): marker found → no second request
+  assert.equal(isKidsRequestMarked(cat), true, 'remount sees marker; second request must be skipped');
+
+  // Key is deterministic — same value computed twice
+  assert.equal(kidsRequestMarkerKey(cat), key);
+
+  // Different category is unaffected
+  assert.equal(isKidsRequestMarked('high-life'), false, 'other category not affected');
+
+  delete (global as any).localStorage;
 });
 
 test('kids taps use distinct random event_ids so each tap counts separately', async () => {

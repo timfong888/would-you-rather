@@ -26,6 +26,7 @@ import { COPY } from '@/constants/copy';
 import type { CategoryId } from '@/constants/questions';
 import { useUnlocked, WEB_FREE_UNLOCK } from '@/contexts/UnlockedContext';
 import { SITE_URL } from '@/constants/config';
+import { isKidsRequestMarked, markKidsRequest } from '@/lib/moreRequestMarker';
 
 // Inline env test so the minifier drops the marker string when the flag is off (see app/unlock/[id].tsx).
 const WEB_FREE_UI = Platform.OS === 'web' && process.env.EXPO_PUBLIC_WEB_FREE_UNLOCK === '1' && WEB_FREE_UNLOCK;
@@ -58,7 +59,10 @@ export default function CompleteScreen() {
   const { styles, colors } = useThemedStyles(makeStyles);
   const anim = useRef(new Animated.Value(0)).current;
   const [copyFeedback, setCopyFeedback] = useState<string | null>(null);
-  const [moreRequested, setMoreRequested] = useState(false);
+  const [moreRequested, setMoreRequested] = useState<boolean>(() =>
+    // For kids routes, check localStorage so a remount doesn't allow a second request.
+    id ? isKidsRequestMarked(id as string) : false,
+  );
   const { incomingLinkId, incomingGeneration, visitorId } = useAnalytics();
 
   const category = getCategoryById((id ?? '') as CategoryId);
@@ -156,6 +160,7 @@ export default function CompleteScreen() {
     // Non-kids requires a persistent visitorId; kids gets a fresh per-tap random key (COPPA: no device linking).
     if (!kids && !visitorId) return;
     setMoreRequested(true);
+    if (kids) markKidsRequest(id as string);
     const deviceId = kids ? genUuid() : visitorId;
     track('more_requested', { category: id, ...(kids ? {} : { visitor_id: visitorId }) });
     // Native has no document origin so the base URL must be absolute (same pattern as lib/votes.ts).
