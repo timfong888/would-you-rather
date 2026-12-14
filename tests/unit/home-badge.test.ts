@@ -149,13 +149,16 @@ test('#438 openUnlockRoute and the bottom-button route agree for every category 
   }
 });
 
-test('#438 category screen uses openUnlock as sole press handler on banner and bottom button', () => {
+test('#438 #551 category screen uses openUnlock as sole press handler on banner and bottom button', () => {
   // Source contract: the category screen must wire openUnlock to both the banner Pressable
   // and the bottom button. If a future diff splits them, this test fails.
   const src = readFileSync('app/categories/[id].tsx', 'utf8');
   const unlockCalls = (src.match(/onPress={openUnlock}/g) || []).length;
   assert.ok(unlockCalls >= 2,
     `category screen must call openUnlock in at least 2 places (banner + bottom button); found ${unlockCalls}`);
-  // Sellable ternary: banner wraps in Pressable when sellable, plain View when not.
-  assert.match(src, /sellable \? \(/, 'sellable ternary must exist');
+  // #551: banner pill is always a Pressable when nextTranche exists (not gated on sellable),
+  // so a player who has tranche-1 but tranche-2 is not yet in the store can still tap to
+  // the unlock page (which shows "MORE AVAILABLE SOON").
+  assert.doesNotMatch(src, /sellable \? \(\s*<Pressable[\s\S]*?onPress={openUnlock}/,
+    'banner must NOT use the old sellable ternary — it must always be a Pressable (#551)');
 });

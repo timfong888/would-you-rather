@@ -138,7 +138,7 @@ export default function CategoryScreen() {
           </>
         )}
 
-        {nextTranche && (sellable ? (
+        {nextTranche && (
           <Pressable
             onPress={openUnlock}
             accessibilityRole="button"
@@ -147,11 +147,7 @@ export default function CategoryScreen() {
           >
             <Text style={styles.trialBannerText}>{bannerText}</Text>
           </Pressable>
-        ) : (
-          <View style={styles.trialBanner}>
-            <Text style={styles.trialBannerText}>{bannerText}</Text>
-          </View>
-        ))}
+        )}
         {paid && !nextTranche && (
           <View style={[styles.trialBanner, styles.unlockedBanner]}>
             <Text style={[styles.trialBannerText, styles.unlockedBannerText]}>
