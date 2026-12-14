@@ -166,7 +166,11 @@ export default function CompleteScreen() {
   const nextCatPalette = nextCategory ? paletteForCategory(nextCategory.color, isDark) : palette;
 
   const myChoice = safeVoted;
-  const myPct = result.kind === 'percent' ? (myChoice === 'A' ? result.a : result.b) : null;
+  // Only compute a personal percentage when the player actually voted — a Skip
+  // routes here without voted=, so myChoice is null and no verdict should show.
+  const myPct = result.kind === 'percent' && myChoice !== null
+    ? (myChoice === 'A' ? result.a : result.b)
+    : null;
   const withMajority = myPct !== null && myPct >= 50;
 
   return (
@@ -224,8 +228,8 @@ export default function CompleteScreen() {
               <Text style={styles.totalVotesText}>{INVITE_TITLE}. {INVITE_TEXT}</Text>
             )}
 
-            {/* Majority verdict (only from real percentages) */}
-            {result.kind === 'percent' && (
+            {/* Majority verdict — only when player voted (not skipped) */}
+            {result.kind === 'percent' && myChoice !== null && (
             <View style={[styles.verdictRow, { borderColor: withMajority ? colors.success : colors.secondary }]}>
               <Text style={styles.verdictEmoji}>{withMajority ? '🎯' : '🔥'}</Text>
               <Text style={[styles.verdictText, { color: withMajority ? colors.success : colors.secondary }]}>

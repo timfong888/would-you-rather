@@ -12,6 +12,7 @@ import {
 } from 'react-native';
 import { useLocalSearchParams, useRouter, useFocusEffect, useRootNavigationState } from 'expo-router';
 import { browseHrefFor } from '@/lib/browse';
+import { navigateForSkip } from '@/lib/skipRoute';
 import { FONTS, SPACING, RADIUS, type ThemeColors } from '@/constants/theme';
 import { getQuestionById, getCategoryById, getCategoryQuestions, isKidsCategoryId, isQuestionLocked, endsOpenSet, getNextTranche, isNextTrancheBuyable } from '@/constants/questions';
 import type { CategoryId } from '@/constants/questions';
@@ -429,22 +430,12 @@ export default function GameScreen() {
     if (typeof window !== 'undefined') window.location.href = appStoreUrl({ campaign: shareCampaign(isKidsCategory) });
   };
 
-  // Skip is hidden in the UI when the next question is locked, but keep the
-  // routing consistent with handleNext in case that changes.
   const handleSkip = () => {
-    if (nextQuestion && catId) {
-      if (endsFreeSet) {
-        router.push(`/complete/${catId}?q=${id}`);
-        return;
-      }
-      if (nextLocked) {
-        router.push(sellable ? `/unlock/${catId}` : `/categories/${catId}`);
-        return;
-      }
-      router.push(`/game/${nextQuestion.id}?cat=${catId}&idx=${nextIdx}`);
-    } else {
-      router.push(browseHrefFor(catId));
-    }
+    navigateForSkip(
+      { isLastInCategory, nextQuestion, catId, endsFreeSet, nextLocked, sellable, id: id ?? '', nextIdx },
+      (url) => router.push(url as Parameters<typeof router.push>[0]),
+      browseHrefFor,
+    );
   };
 
   const handleLeaveCategory = () => {
@@ -608,9 +599,12 @@ export default function GameScreen() {
               </Pressable>
             )}
 
-            {nextQuestion && !nextLocked && (
+            {(nextQuestion || isLastInCategory) && (
               <Pressable
                 onPress={handleSkip}
+                accessibilityRole="button"
+                accessibilityLabel="Skip this question"
+                hitSlop={{ top: 8, bottom: 8, left: 16, right: 16 }}
                 style={({ pressed }) => [
                   styles.skipButton,
                   pressed && { opacity: 0.7 },
@@ -939,7 +933,8 @@ function makeStyles(colors: ThemeColors) {
     },
     skipButton: {
       alignItems: 'center',
-      paddingVertical: SPACING.sm,
+      paddingVertical: 14,
+      paddingHorizontal: SPACING.lg,
       ...Platform.select({
         web: {
           cursor: 'pointer',
@@ -949,6 +944,7 @@ function makeStyles(colors: ThemeColors) {
     skipText: {
       color: colors.textSecondary,
       fontSize: FONTS.sizes.md,
+      fontWeight: FONTS.weights.medium,
     },
     matchCard: {
       backgroundColor: colors.surface,

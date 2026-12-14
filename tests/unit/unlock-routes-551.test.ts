@@ -220,14 +220,18 @@ test('#551 P1 game handleNext checks sellable before routing to unlock', () => {
   );
 });
 
-test('#551 P1 game handleSkip checks sellable before routing to unlock', () => {
+test('#551 P1 game handleSkip passes sellable to navigateForSkip (honors it in computeSkipDestination)', () => {
+  // handleSkip delegates all routing to navigateForSkip, which checks sellable in
+  // computeSkipDestination to avoid routing to /unlock when nothing is for sale.
+  // The contract: navigateForSkip call in handleSkip must include sellable in the context object.
   const code = src('app/game/[id].tsx');
-  // handleSkip has the same nextLocked branch; it must also be guarded.
-  // Both handleNext and handleSkip use: router.push(sellable ? `/unlock/...` : `/categories/...`)
-  const sellableConditionals = (code.match(/router\.push\(sellable \? `\/unlock\//g) ?? []).length;
-  assert.ok(
-    sellableConditionals >= 2,
-    `expected ≥2 sellable-conditional unlock pushes (handleNext + handleSkip); found ${sellableConditionals}`,
+  const handleSkipIdx = code.indexOf('const handleSkip');
+  const handleLeaveIdx = code.indexOf('const handleLeave');
+  const slice = code.slice(handleSkipIdx, handleLeaveIdx > handleSkipIdx ? handleLeaveIdx : handleSkipIdx + 400);
+  assert.match(
+    slice,
+    /navigateForSkip[\s\S]{0,200}sellable/,
+    'handleSkip must pass sellable in the navigateForSkip context (computeSkipDestination uses it to avoid /unlock loop when !sellable)',
   );
 });
 
