@@ -81,10 +81,9 @@ function trancheTitle(label: string, t: TrancheSpec, trancheCount: number): stri
   return t.k === 1 ? label : `${label}: Part ${t.k}`;
 }
 
-function trancheDescription(label: string, t: TrancheSpec, trancheCount: number): string {
+export function trancheDescription(label: string, t: TrancheSpec, trancheCount: number): string {
   if (trancheCount === 1) return `Unlock all of ${label}`;
-  if (t.k === 1) return `Unlock questions 6-20 of ${label}`;
-  return `Unlock questions 21-${t.last} of ${label}`;
+  return `Unlock questions ${t.first}-${t.last} of ${label}`;
 }
 
 /**
