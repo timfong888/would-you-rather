@@ -12,6 +12,7 @@ import {
 } from 'react-native';
 import { useLocalSearchParams, useRouter, useFocusEffect, useRootNavigationState } from 'expo-router';
 import { browseHrefFor } from '@/lib/browse';
+import { computeSkipDestination } from '@/lib/skipRoute';
 import { FONTS, SPACING, RADIUS, type ThemeColors } from '@/constants/theme';
 import { getQuestionById, getCategoryById, getCategoryQuestions, isKidsCategoryId, isQuestionLocked, endsOpenSet } from '@/constants/questions';
 import type { CategoryId } from '@/constants/questions';
@@ -412,23 +413,11 @@ export default function GameScreen() {
   };
 
   const handleSkip = () => {
-    if (isLastInCategory && catId) {
-      router.push(`/complete/${catId}?q=${id}`);
-      return;
-    }
-    if (nextQuestion && catId) {
-      if (endsFreeSet) {
-        router.push(`/complete/${catId}?q=${id}`);
-        return;
-      }
-      if (nextLocked) {
-        router.push(`/unlock/${catId}`);
-        return;
-      }
-      router.push(`/game/${nextQuestion.id}?cat=${catId}&idx=${nextIdx}`);
-    } else {
-      router.push(browseHrefFor(catId));
-    }
+    const dest = computeSkipDestination({ isLastInCategory, nextQuestion, catId, endsFreeSet, nextLocked, id: id ?? '', nextIdx });
+    if (dest.type === 'complete') { router.push(`/complete/${dest.catId}?q=${dest.questionId}`); return; }
+    if (dest.type === 'unlock') { router.push(`/unlock/${dest.catId}`); return; }
+    if (dest.type === 'next') { router.push(`/game/${dest.questionId}?cat=${dest.catId}&idx=${dest.idx}`); return; }
+    router.push(browseHrefFor(catId));
   };
 
   const handleLeaveCategory = () => {
