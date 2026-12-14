@@ -10,6 +10,9 @@
  *   - colors.textMuted as real-text colour (not the deliberate blur) → use colors.textSecondary
  *   - colors.border (theme border, ~1.3:1) as a visible outline → use palette.border
  *
+ * Also guards UX regressions (issue 545):
+ *   - Skip button must not be gated on !nextLocked (hides it for locked-next questions)
+ *
  * Tests read the source files directly so they catch future regressions at CI time.
  */
 import { test, describe } from 'node:test';
@@ -133,3 +136,24 @@ for (const filePath of COMPONENTS_AND_SCREENS) {
     });
   });
 }
+
+// ---- UX regression guards --------------------------------------------------
+
+// Skip button (issue 545): must not be gated on !nextLocked.
+// When the next question is locked, skip should still be visible and route via
+// handleSkip() which already handles the locked case. Gating on !nextLocked hides
+// the skip for free-tier users on the last free question of a category.
+describe('game screen skip button: not gated on !nextLocked (issue 545)', () => {
+  const gameSrc = fs.readFileSync(path.join(APP_ROOT, 'game/[id].tsx'), 'utf8');
+
+  test('skip render block does not contain !nextLocked guard', () => {
+    // Acceptable: `nextLocked` may appear in routing logic inside handleSkip().
+    // Forbidden: the JSX render condition `nextQuestion && !nextLocked` that hides
+    // the Skip button when the next question is behind the paywall.
+    const forbidden = /nextQuestion\s*&&\s*!nextLocked/;
+    assert.ok(
+      !forbidden.test(gameSrc),
+      'game/[id].tsx: skip button is still gated on !nextLocked — remove the !nextLocked guard from the render condition (issue 545)',
+    );
+  });
+});
