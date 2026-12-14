@@ -229,3 +229,40 @@ describe('disabled confirm button contrast', () => {
     );
   });
 });
+
+// Option card body text (unselected):
+// background = colors.surface (#FFFFFF light / #1E1E32 dark), text = colors.text.
+// Covers the main option A and B text in both pre-answer and answered states.
+const LIGHT_CARD_SURFACE = '#FFFFFF'; // LIGHT_COLORS.surface
+const DARK_CARD_SURFACE = '#1E1E32';  // DARK_COLORS.surface
+
+describe('option card body text (unselected) contrast', () => {
+  test('dark: colors.text vs surface >= 4.5:1', () => {
+    const ratio = contrastRatio(DARK_COLORS.text, DARK_CARD_SURFACE);
+    assert.ok(
+      ratio >= 4.5,
+      `dark option text: ${DARK_COLORS.text} on surface ${DARK_CARD_SURFACE} = ${ratio.toFixed(2)}:1 (need 4.5)`,
+    );
+  });
+
+  test('light: colors.text vs surface >= 4.5:1', () => {
+    const ratio = contrastRatio(LIGHT_COLORS.text, LIGHT_CARD_SURFACE);
+    assert.ok(
+      ratio >= 4.5,
+      `light option text: ${LIGHT_COLORS.text} on surface ${LIGHT_CARD_SURFACE} = ${ratio.toFixed(2)}:1 (need 4.5)`,
+    );
+  });
+});
+
+// Answered-state element mapping (issue 534 — third screenshot):
+// These roles cover all five elements Tim highlighted on the answered screen.
+// The per-category tests above verify every category × both themes; this block
+// names the mapping explicitly so a future reader can trace UI element → role.
+//
+//   "Send this question to a friend" button fill  → palette.ctaFill vs pageBg ≥3:1 ✓ (covered above)
+//   "Send this question to a friend" button text  → palette.onCta vs ctaFill ≥4.5:1 ✓
+//   "NEXT QUESTION →" button text                 → palette.accentText vs pageBg ≥4.5:1 ✓
+//   "NEXT QUESTION →" button border               → palette.border vs pageBg ≥3:1 ✓
+//   Category badge (e.g. "WILDEST DREAMS") text   → palette.chipText vs composited chipBg ≥4.5:1 ✓
+//   "QUESTION n OF 35" label                      → colors.textSecondary vs pageBg ≥4.5:1 ✓
+//   Unselected option A/B body text               → colors.text vs surface ≥4.5:1 ✓ (tested above)
