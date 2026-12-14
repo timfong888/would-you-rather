@@ -172,4 +172,15 @@ describe('game screen skip button regressions (issue 545)', () => {
       'game/[id].tsx: handleSkip has no isLastInCategory branch — skip on the final question falls through to browseHrefFor instead of /complete/ (issue 545)',
     );
   });
+
+  test('handleSkip routes to /unlock when nextLocked (locked-next skip)', () => {
+    // When nextLocked=true the skip button must still be visible (render condition does
+    // not gate on !nextLocked) and Skip must route the same as Next: /unlock/${catId}.
+    const handleSkipIdx = gameSrc.indexOf('handleSkip');
+    const slice = handleSkipIdx >= 0 ? gameSrc.slice(handleSkipIdx, handleSkipIdx + 600) : '';
+    assert.ok(
+      /nextLocked[\s\S]*?\/unlock\//.test(slice),
+      'game/[id].tsx: handleSkip has no nextLocked → /unlock/ route — skipping a locked-next question must navigate to the upgrade page (issue 545)',
+    );
+  });
 });
