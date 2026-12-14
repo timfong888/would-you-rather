@@ -588,9 +588,12 @@ export default function GameScreen() {
               </Pressable>
             )}
 
-            {nextQuestion && !nextLocked && (
+            {nextQuestion && (
               <Pressable
                 onPress={handleSkip}
+                accessibilityRole="button"
+                accessibilityLabel="Skip this question"
+                hitSlop={{ top: 8, bottom: 8, left: 16, right: 16 }}
                 style={({ pressed }) => [
                   styles.skipButton,
                   pressed && { opacity: 0.7 },
@@ -919,7 +922,8 @@ function makeStyles(colors: ThemeColors) {
     },
     skipButton: {
       alignItems: 'center',
-      paddingVertical: SPACING.sm,
+      paddingVertical: 14,
+      paddingHorizontal: SPACING.lg,
       ...Platform.select({
         web: {
           cursor: 'pointer',
@@ -929,6 +933,7 @@ function makeStyles(colors: ThemeColors) {
     skipText: {
       color: colors.textSecondary,
       fontSize: FONTS.sizes.md,
+      fontWeight: FONTS.weights.medium,
     },
     matchCard: {
       backgroundColor: colors.surface,
