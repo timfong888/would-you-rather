@@ -49,14 +49,18 @@ jest.mock('@/constants/config', () => ({
 
 // ---- mock contexts and hooks ------------------------------------------------
 
-jest.mock('@/hooks/useAnsweredQuestions', () => ({
-  useAnsweredQuestions: jest.fn(() => ({
+jest.mock('@/hooks/useAnsweredQuestions', () => {
+  // A single stable spy instance so assertions can reference the same object the
+  // component receives, rather than a fresh spy created by each mock invocation.
+  const markAnswered = jest.fn();
+  const useAnsweredQuestions = jest.fn(() => ({
     answered: {},
-    markAnswered: jest.fn(),
+    markAnswered,
     refresh: jest.fn(),
     reset: jest.fn(),
-  })),
-}));
+  }));
+  return { useAnsweredQuestions, __markAnswered: markAnswered };
+});
 
 jest.mock('@/contexts/UnlockedContext', () => ({
   useUnlocked: jest.fn(() => ({
@@ -230,7 +234,8 @@ describe('GameScreen Skip control — component mount (issue 545)', () => {
     expect(pushed).not.toContain('voted=');
     // Vote functions must not have been called by the Skip handler
     expect(castVote).not.toHaveBeenCalled();
-    expect(jest.mocked(useAnsweredQuestions)().markAnswered).not.toHaveBeenCalled();
+    // Use the stable spy exposed by the mock factory (not a new invocation which returns a fresh spy)
+    expect(jest.requireMock('@/hooks/useAnsweredQuestions').__markAnswered).not.toHaveBeenCalled();
   });
 
   test('nextLocked: pressing Skip pushes /unlock/<catId> (locked-next skip)', async () => {
@@ -253,6 +258,35 @@ describe('GameScreen Skip control — component mount (issue 545)', () => {
     expect(mockPush).toHaveBeenCalledTimes(1);
     const pushed = String(mockPush.mock.calls[0][0]);
     expect(pushed).toBe('/unlock/high-life');
+    expect(castVote).not.toHaveBeenCalled();
+  });
+
+  test('endsFreeSet + nextLocked: pressing Skip pushes /complete (not /unlock)', async () => {
+    // This is the last-open → first-locked transition: endsFreeSet=true AND nextLocked=true.
+    // navigateForSkip must prioritize endsFreeSet → /complete over nextLocked → /unlock.
+    // Previously, the early `if (nextLocked)` return in handleSkip sent this to /unlock instead.
+    const q1 = { id: 'hl-1', optionA: 'A', optionB: 'B', category: 'high-life' };
+    const q2 = { id: 'hl-2', optionA: 'C', optionB: 'D', category: 'high-life' };
+    const { getCategoryQuestions, isQuestionLocked, getQuestionById, endsOpenSet } = jest.requireMock('@/constants/questions');
+    getQuestionById.mockReturnValue(q1);
+    getCategoryQuestions.mockReturnValue([q1, q2]);
+    // next question is locked
+    isQuestionLocked.mockImplementation((_cat: unknown, idx: number) => idx === 1);
+    // answering q1 ends the free set
+    endsOpenSet.mockReturnValue(true);
+
+    const mockPush = setupRouter();
+    setupParams({ id: 'hl-1', cat: 'high-life', idx: '0' });
+
+    const { getByLabelText } = await render(<GameScreen />);
+
+    const skipBtn = getByLabelText('Skip this question');
+    fireEvent.press(skipBtn);
+
+    expect(mockPush).toHaveBeenCalledTimes(1);
+    const pushed = String(mockPush.mock.calls[0][0]);
+    expect(pushed).toMatch(/^\/complete\/high-life/);
+    expect(pushed).toContain('q=hl-1');
     expect(castVote).not.toHaveBeenCalled();
   });
 });
