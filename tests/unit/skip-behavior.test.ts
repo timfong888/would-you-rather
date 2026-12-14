@@ -29,6 +29,7 @@ const base: SkipContext = {
   catId: CAT,
   endsFreeSet: false,
   nextLocked: false,
+  sellable: true,
   id: Q_CURRENT,
   nextIdx: 2,
 };
@@ -69,6 +70,13 @@ describe('computeSkipDestination — routing', () => {
     assert.equal(dest.type, 'unlock');
     if (dest.type === 'unlock') assert.equal(dest.catId, CAT);
   });
+
+  test('locked-next && !sellable: routes to browse to avoid /unlock redirect loop', () => {
+    // When !sellable, /unlock/<catId> immediately redirects back to the category.
+    // Skip must fall back to browse instead of creating a loop (issue 545 / PR #553 parity).
+    const dest = computeSkipDestination({ ...base, nextLocked: true, sellable: false });
+    assert.deepEqual(dest, { type: 'browse' });
+  });
 });
 
 // --- navigateForSkip behavioral tests (P1 fix: exercises the function, not just source text) ---
@@ -97,6 +105,14 @@ describe('navigateForSkip — behavioral (mocked push)', () => {
     navigateForSkip({ ...base, nextLocked: true }, (url) => pushed.push(url), BROWSE_FN);
     assert.equal(pushed.length, 1);
     assert.equal(pushed[0], `/unlock/${CAT}`);
+  });
+
+  test('nextLocked && !sellable: pushes browseFn result, not /unlock/', () => {
+    // Avoids /unlock/<catId> → redirect-back-to-category loop when nothing is for sale.
+    const pushed: string[] = [];
+    navigateForSkip({ ...base, nextLocked: true, sellable: false }, (url) => pushed.push(url), BROWSE_FN);
+    assert.equal(pushed.length, 1);
+    assert.ok(!pushed[0].startsWith('/unlock/'), `must not push /unlock/, got ${pushed[0]}`);
   });
 
   test('endsFreeSet: pushes /complete/<catId>?q=<id>', () => {

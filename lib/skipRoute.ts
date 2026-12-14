@@ -17,6 +17,8 @@ export interface SkipContext {
   catId: string | null | undefined;
   endsFreeSet: boolean;
   nextLocked: boolean;
+  /** Whether the next locked tranche is currently purchasable. When false, /unlock redirects back to the category — route to browse instead. */
+  sellable: boolean;
   id: string;
   nextIdx: number;
 }
@@ -28,11 +30,13 @@ export type SkipDestination =
   | { type: 'browse' };
 
 export function computeSkipDestination(ctx: SkipContext): SkipDestination {
-  const { isLastInCategory, nextQuestion, catId, endsFreeSet, nextLocked, id, nextIdx } = ctx;
+  const { isLastInCategory, nextQuestion, catId, endsFreeSet, nextLocked, sellable, id, nextIdx } = ctx;
   if (isLastInCategory && catId) return { type: 'complete', catId, questionId: id };
   if (nextQuestion && catId) {
     if (endsFreeSet) return { type: 'complete', catId, questionId: id };
-    if (nextLocked) return { type: 'unlock', catId };
+    // Only route to unlock when there is something to sell; otherwise the unlock page
+    // immediately redirects back to the category, creating a loop (parity with PR #553 pill fix).
+    if (nextLocked) return sellable ? { type: 'unlock', catId } : { type: 'browse' };
     return { type: 'next', questionId: nextQuestion.id, catId, idx: nextIdx };
   }
   return { type: 'browse' };

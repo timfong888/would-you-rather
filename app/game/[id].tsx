@@ -438,7 +438,7 @@ export default function GameScreen() {
       return;
     }
     navigateForSkip(
-      { isLastInCategory, nextQuestion, catId, endsFreeSet, nextLocked, id: id ?? '', nextIdx },
+      { isLastInCategory, nextQuestion, catId, endsFreeSet, nextLocked, sellable, id: id ?? '', nextIdx },
       (url) => router.push(url as Parameters<typeof router.push>[0]),
       browseHrefFor,
     );
