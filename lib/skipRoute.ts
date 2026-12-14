@@ -27,6 +27,7 @@ export type SkipDestination =
   | { type: 'complete'; catId: string; questionId: string }
   | { type: 'unlock'; catId: string }
   | { type: 'next'; questionId: string; catId: string; idx: number }
+  | { type: 'categories'; catId: string }
   | { type: 'browse' };
 
 export function computeSkipDestination(ctx: SkipContext): SkipDestination {
@@ -36,7 +37,8 @@ export function computeSkipDestination(ctx: SkipContext): SkipDestination {
     if (endsFreeSet) return { type: 'complete', catId, questionId: id };
     // Only route to unlock when there is something to sell; otherwise the unlock page
     // immediately redirects back to the category, creating a loop (parity with PR #553 pill fix).
-    if (nextLocked) return sellable ? { type: 'unlock', catId } : { type: 'browse' };
+    // When !sellable, mirror handleNext: go to /categories/<catId> (not browseHrefFor which returns / or /kids).
+    if (nextLocked) return sellable ? { type: 'unlock', catId } : { type: 'categories', catId };
     return { type: 'next', questionId: nextQuestion.id, catId, idx: nextIdx };
   }
   return { type: 'browse' };
@@ -59,5 +61,6 @@ export function navigateForSkip(
   if (dest.type === 'complete') { push(`/complete/${dest.catId}?q=${dest.questionId}`); return; }
   if (dest.type === 'unlock') { push(`/unlock/${dest.catId}`); return; }
   if (dest.type === 'next') { push(`/game/${dest.questionId}?cat=${dest.catId}&idx=${dest.idx}`); return; }
+  if (dest.type === 'categories') { push(`/categories/${dest.catId}`); return; }
   push(browseFn(ctx.catId));
 }

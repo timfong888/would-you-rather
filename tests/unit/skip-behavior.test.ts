@@ -71,11 +71,12 @@ describe('computeSkipDestination — routing', () => {
     if (dest.type === 'unlock') assert.equal(dest.catId, CAT);
   });
 
-  test('locked-next && !sellable: routes to browse to avoid /unlock redirect loop', () => {
+  test('locked-next && !sellable: routes to /categories/<catId> to match handleNext (not browse)', () => {
     // When !sellable, /unlock/<catId> immediately redirects back to the category.
-    // Skip must fall back to browse instead of creating a loop (issue 545 / PR #553 parity).
+    // Skip must route to /categories/<catId> (same as handleNext) instead of creating a loop
+    // or landing on the wrong browse root (parity with handleNext in app/game/[id].tsx).
     const dest = computeSkipDestination({ ...base, nextLocked: true, sellable: false });
-    assert.deepEqual(dest, { type: 'browse' });
+    assert.deepEqual(dest, { type: 'categories', catId: CAT });
   });
 });
 
@@ -107,12 +108,14 @@ describe('navigateForSkip — behavioral (mocked push)', () => {
     assert.equal(pushed[0], `/unlock/${CAT}`);
   });
 
-  test('nextLocked && !sellable: pushes browseFn result, not /unlock/', () => {
+  test('nextLocked && !sellable: pushes /categories/<catId>, matching handleNext, not /unlock/ or browse root', () => {
     // Avoids /unlock/<catId> → redirect-back-to-category loop when nothing is for sale.
+    // Must also not push browseHrefFor (/ or /kids) — handleNext uses /categories/<catId> for this case.
     const pushed: string[] = [];
     navigateForSkip({ ...base, nextLocked: true, sellable: false }, (url) => pushed.push(url), BROWSE_FN);
     assert.equal(pushed.length, 1);
     assert.ok(!pushed[0].startsWith('/unlock/'), `must not push /unlock/, got ${pushed[0]}`);
+    assert.equal(pushed[0], `/categories/${CAT}`, `must push /categories/<catId> to match handleNext, got ${pushed[0]}`);
   });
 
   test('endsFreeSet: pushes /complete/<catId>?q=<id>', () => {
@@ -152,6 +155,34 @@ describe('navigateForSkip — behavioral (mocked push)', () => {
         assert.ok(!url.includes('/vote'), `skip must not push a vote URL, got ${url}`);
       }
     }
+  });
+});
+
+// --- handleNext / handleSkip parity regression (nextLocked && !sellable) ---
+//
+// Issue #545 requires Skip to follow the same destination as Next in all states.
+// handleNext in app/game/[id].tsx uses /categories/<catId> for nextLocked && !sellable.
+// navigateForSkip must produce the same destination to prevent a redirect loop.
+
+describe('handleNext / handleSkip destination parity', () => {
+  test('nextLocked && !sellable: skip and next both land on /categories/<catId>', () => {
+    // handleNext: router.push(sellable ? `/unlock/${catId}` : `/categories/${catId}`)
+    // handleSkip via navigateForSkip: must produce the same URL for the same state.
+    const ctx: SkipContext = { ...base, nextLocked: true, sellable: false };
+    const skipPushed: string[] = [];
+    navigateForSkip(ctx, (url) => skipPushed.push(url), BROWSE_FN);
+    assert.equal(skipPushed.length, 1);
+    assert.equal(skipPushed[0], `/categories/${CAT}`,
+      `handleSkip must push /categories/<catId> to match handleNext when nextLocked && !sellable`);
+  });
+
+  test('nextLocked && sellable: skip and next both land on /unlock/<catId>', () => {
+    const ctx: SkipContext = { ...base, nextLocked: true, sellable: true };
+    const skipPushed: string[] = [];
+    navigateForSkip(ctx, (url) => skipPushed.push(url), BROWSE_FN);
+    assert.equal(skipPushed.length, 1);
+    assert.equal(skipPushed[0], `/unlock/${CAT}`,
+      `handleSkip must push /unlock/<catId> to match handleNext when nextLocked && sellable`);
   });
 });
 
