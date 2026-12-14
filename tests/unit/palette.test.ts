@@ -114,6 +114,16 @@ for (const category of CATEGORIES) {
           `${category.id} ${theme}: surfaceHeroText ${pal.surfaceHeroText} on heroBg ${heroBg} = ${ratio.toFixed(2)}:1 (need 4.5)`,
         );
       });
+
+      if (isDark) {
+        test('ctaFill vs dark card surface >= 3.0:1 (feed CTA on card)', () => {
+          const ratio = contrastRatio(pal.ctaFill, '#1E1E32');
+          assert.ok(
+            ratio >= 3.0,
+            `${category.id} dark: ctaFill ${pal.ctaFill} on surface #1E1E32 = ${ratio.toFixed(2)}:1 (need 3.0)`,
+          );
+        });
+      }
     });
   }
 }
@@ -181,6 +191,36 @@ for (const isDark of [true, false]) {
       const ratio = contrastRatio(pal.selectedTextB, selBg);
       assert.ok(ratio >= 4.5, `${theme}: selectedTextB ${pal.selectedTextB} on ${selBg} = ${ratio.toFixed(2)}:1 (need 4.5)`);
     });
+
+    // Light mode: also verify against pageBg composite (harder than surface).
+    // OptionButton renders over pageBg; feed option rows use colors.background = pageBg.
+    if (!isDark) {
+      const LIGHT_PAGE_BG = '#F5E6F0';
+
+      test('badgeLabelA vs badge bg over page bg >= 4.5:1 (feed option rows)', () => {
+        const badgeBg = compositeColors(pal.solidFillA, CHIP_ALPHA, LIGHT_PAGE_BG);
+        const ratio = contrastRatio(pal.badgeLabelA, badgeBg);
+        assert.ok(ratio >= 4.5, `light: badgeLabelA ${pal.badgeLabelA} on ${badgeBg} (solidFillA@12.5% over ${LIGHT_PAGE_BG}) = ${ratio.toFixed(2)}:1 (need 4.5)`);
+      });
+
+      test('badgeLabelB vs badge bg over page bg >= 4.5:1 (feed option rows)', () => {
+        const badgeBg = compositeColors(pal.solidFillB, CHIP_ALPHA, LIGHT_PAGE_BG);
+        const ratio = contrastRatio(pal.badgeLabelB, badgeBg);
+        assert.ok(ratio >= 4.5, `light: badgeLabelB ${pal.badgeLabelB} on ${badgeBg} (solidFillB@12.5% over ${LIGHT_PAGE_BG}) = ${ratio.toFixed(2)}:1 (need 4.5)`);
+      });
+
+      test('selectedTextA vs selected bg over page bg >= 4.5:1', () => {
+        const selBg = compositeColors(pal.solidFillA, SELECTED_ALPHA, LIGHT_PAGE_BG);
+        const ratio = contrastRatio(pal.selectedTextA, selBg);
+        assert.ok(ratio >= 4.5, `light: selectedTextA ${pal.selectedTextA} on ${selBg} (solidFillA@8.2% over ${LIGHT_PAGE_BG}) = ${ratio.toFixed(2)}:1 (need 4.5)`);
+      });
+
+      test('selectedTextB vs selected bg over page bg >= 4.5:1', () => {
+        const selBg = compositeColors(pal.solidFillB, SELECTED_ALPHA, LIGHT_PAGE_BG);
+        const ratio = contrastRatio(pal.selectedTextB, selBg);
+        assert.ok(ratio >= 4.5, `light: selectedTextB ${pal.selectedTextB} on ${selBg} (solidFillB@8.2% over ${LIGHT_PAGE_BG}) = ${ratio.toFixed(2)}:1 (need 4.5)`);
+      });
+    }
   });
 }
 
@@ -253,6 +293,38 @@ describe('option card body text (unselected) contrast', () => {
     );
   });
 });
+
+// ---- findings 1-4: VoteBar / result-card / QuestionCard / OptionButton option palette roles ----
+// These findings were fixed on fb5b826 by calibrating compositeBase correctly.
+// Tests below lock the contracts so they cannot regress.
+//
+// Finding 1: results screen VoteBar badge (solidFill bg, onFill text) and
+//            yourChoice row (card surface, textA/B) — covered by onFillA/B and textA/B tests above.
+// Finding 4: OptionButton unselected badge uses solidFill@CHIP_ALPHA over colors.surface.
+//            Light surface (#FFFFFF) is lighter than pageBg, giving higher contrast — calibrating
+//            against pageBg is the harder target → values also pass on white surface.
+// Explicit: verify badgeLabel on WHITE surface (the actual OptionButton render context).
+describe('option palette: badgeLabel vs badge bg on card surface (OptionButton light)', () => {
+  const pal = optionPaletteForTheme(false);
+  const LIGHT_SURFACE_LOCAL = '#FFFFFF';
+
+  test('badgeLabelA vs solidFillA@CHIP_ALPHA over WHITE card surface >= 4.5:1 (OptionButton)', () => {
+    const badgeBg = compositeColors(pal.solidFillA, CHIP_ALPHA, LIGHT_SURFACE_LOCAL);
+    const ratio = contrastRatio(pal.badgeLabelA, badgeBg);
+    assert.ok(ratio >= 4.5, `light OptionButton: badgeLabelA ${pal.badgeLabelA} on badge bg ${badgeBg} = ${ratio.toFixed(2)}:1 (need 4.5)`);
+  });
+
+  test('badgeLabelB vs solidFillB@CHIP_ALPHA over WHITE card surface >= 4.5:1 (OptionButton)', () => {
+    const badgeBg = compositeColors(pal.solidFillB, CHIP_ALPHA, LIGHT_SURFACE_LOCAL);
+    const ratio = contrastRatio(pal.badgeLabelB, badgeBg);
+    assert.ok(ratio >= 4.5, `light OptionButton: badgeLabelB ${pal.badgeLabelB} on badge bg ${badgeBg} = ${ratio.toFixed(2)}:1 (need 4.5)`);
+  });
+});
+
+// Finding 5: ctaFill vs dark card surface — already covered above by the per-category
+// 'ctaFill vs dark card surface >= 3.0:1 (feed CTA on card)' tests added in fb5b826.
+// Findings 2 & 3: surfaceChipText / surfaceHeroText vs card surface — covered by the
+// 'surfaceChipText' and 'surfaceHeroText' per-category tests above.
 
 // Answered-state element mapping (issue 534 — third screenshot):
 // These roles cover all five elements Tim highlighted on the answered screen.

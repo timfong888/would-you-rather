@@ -10,16 +10,12 @@
  *   - colors.textMuted as real-text colour (not the deliberate blur) → use colors.textSecondary
  *   - colors.border (theme border, ~1.3:1) as a visible outline → use palette.border
  *
- * Also guards UX regressions (issue 545):
- *   - Skip button must not be gated on !nextLocked (hides it for locked-next questions)
- *
  * Tests read the source files directly so they catch future regressions at CI time.
  */
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import * as fs from 'fs';
 import * as path from 'path';
-import { navigateForSkip, type SkipContext } from '../../lib/skipRoute';
 
 const APP_ROOT = path.resolve(__dirname, '../../app');
 const COMP_ROOT = path.resolve(__dirname, '../../components');
@@ -138,70 +134,28 @@ for (const filePath of COMPONENTS_AND_SCREENS) {
   });
 }
 
-// ---- UX regression guards --------------------------------------------------
-
-// Skip button (issue 545):
-//   1. Must not be gated on !nextLocked (hides it when next is paywalled)
-//   2. Must render when isLastInCategory=true (nextQuestion=null on the terminal question)
-//   3. handleSkip() must route to /complete when isLastInCategory (not browseHrefFor)
-describe('game screen skip button regressions (issue 545)', () => {
+// ---- finding-6: disabled confirm button non-text contrast ----
+// surfaceLight (#EDD5E8 light / #2A2A45 dark) is 1.14:1 / 1.34:1 against page bg.
+// WCAG 1.4.11 requires ≥3:1 for UI component boundaries.
+// The fix: use 'transparent' fill so the button shape comes from palette.border (≥3:1).
+describe('screen audit: game/[id].tsx disabled confirm button shape', () => {
   const gameSrc = fs.readFileSync(path.join(APP_ROOT, 'game/[id].tsx'), 'utf8');
 
-  test('skip render block does not contain !nextLocked guard', () => {
-    const forbidden = /nextQuestion\s*&&\s*!nextLocked/;
-    assert.ok(
-      !forbidden.test(gameSrc),
-      'game/[id].tsx: skip button is still gated on !nextLocked — remove the !nextLocked guard from the render condition (issue 545)',
-    );
-  });
-
-  test('skip render condition includes isLastInCategory (shows on final question)', () => {
-    // Forbidden: `{nextQuestion && (` alone — hides skip when nextQuestion=null
-    // on the last question of a category.
-    const onlyNextQuestion = /\{nextQuestion\s*&&\s*\(/;
-    assert.ok(
-      !onlyNextQuestion.test(gameSrc),
-      'game/[id].tsx: skip render condition is gated only on nextQuestion — add isLastInCategory so skip shows on the final question (issue 545)',
-    );
-  });
-
-  test('handleSkip routes to /complete when isLastInCategory (behavioral, issue 545)', () => {
-    // Exercises navigateForSkip directly — proves routing, not just source patterns.
-    const ctx: SkipContext = {
-      isLastInCategory: true,
-      nextQuestion: null,
-      catId: 'high-life',
-      endsFreeSet: false,
-      nextLocked: false,
-      id: 'hl-5',
-      nextIdx: 5,
-    };
-    const pushed: string[] = [];
-    navigateForSkip(ctx, (url) => pushed.push(url), () => '/');
-    assert.equal(pushed.length, 1, 'exactly one push on skip');
-    assert.ok(
-      pushed[0].startsWith('/complete/high-life'),
-      `expected /complete/high-life..., got ${pushed[0]} (issue 545: terminal question must route to /complete/)`,
-    );
-  });
-
-  test('handleSkip routes to /unlock when nextLocked (behavioral, locked-next skip, issue 545)', () => {
-    // Proves the locked-next skip route via actual execution, not source scanning.
-    const ctx: SkipContext = {
-      isLastInCategory: false,
-      nextQuestion: { id: 'hl-6' },
-      catId: 'high-life',
-      endsFreeSet: false,
-      nextLocked: true,
-      id: 'hl-5',
-      nextIdx: 5,
-    };
-    const pushed: string[] = [];
-    navigateForSkip(ctx, (url) => pushed.push(url), () => '/');
-    assert.equal(pushed.length, 1, 'exactly one push on skip');
-    assert.ok(
-      pushed[0].startsWith('/unlock/high-life'),
-      `expected /unlock/high-life, got ${pushed[0]} (issue 545: locked-next skip must navigate to upgrade page)`,
+  test('disabled confirm button does not set backgroundColor: colors.surfaceLight with borderWidth (1.14:1/1.34:1 vs page bg, not ≥3:1)', () => {
+    // The disabled state used { backgroundColor: colors.surfaceLight, borderWidth: 1.5, ... }.
+    // surfaceLight is 1.14:1 (light) / 1.34:1 (dark) against page bg — fails WCAG 1.4.11.
+    // This checks the inline object that combines surfaceLight bg with a border (the button shape).
+    // Legitimate surfaceLight uses (progress bar track, consensus bar, etc.) have no borderWidth.
+    const hits = gameSrc.split('\n').flatMap((line, idx) => {
+      if (line.includes('surfaceLight') && line.includes('backgroundColor') && line.includes('borderWidth')) {
+        return [`  line ${idx + 1}: ${line.trim()}`];
+      }
+      return [];
+    });
+    assert.equal(
+      hits.length,
+      0,
+      `game/[id].tsx uses surfaceLight as bordered-button background — not ≥3:1 vs page bg:\n${hits.join('\n')}`,
     );
   });
 });

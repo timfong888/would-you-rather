@@ -57,7 +57,6 @@
   "devDependencies": {
     "@babel/core": "^7.24.0",
     "@electric-sql/pglite": "^0.5.16",
-    "@react-native/jest-preset": "^0.89.0",
     "@testing-library/react-native": "^14.1.1",
     "@types/jest": "^30.0.0",
     "@types/react": "~19.1.10",
