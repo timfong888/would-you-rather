@@ -81,20 +81,20 @@ test('paywallEntry: decides only after load and nav; entitled visitors go to the
   assert.equal(e(true, true, false), 'track-view');
 });
 
-test('paywallEntry: sellable=false redirects to category (High Life MORE AVAILABLE SOON fix)', () => {
-  // Before fix: paywallEntry ignored sellable, so non-sellable tranche showed paywall with disabled button.
-  // After fix: sellable=false → to-category when loaded, so the user bypasses the broken paywall.
+test('paywallEntry: sellable=false redirects to category (no sellable pill, no route into unlock, #551)', () => {
+  // #551: the category hero pill is hidden when !sellable, so no route into /unlock/<id> exists
+  // in that state. Redirect to category keeps the user on a screen with valid actions.
   assert.equal(
     paywallEntry({ entitlementsLoaded: true, navReady: true, unlocked: false, sellable: false }),
     'to-category',
-    'non-sellable tranche must redirect to category, not show a confusing disabled button',
+    'non-sellable tranche must redirect to category (no route into unlock exists when pill is hidden)',
   );
   // Still waits for entitlements before deciding.
   assert.equal(
     paywallEntry({ entitlementsLoaded: false, navReady: true, unlocked: false, sellable: false }),
     'wait',
   );
-  // sellable=true (normal sellable case) is unaffected.
+  // sellable=true (normal sellable case) shows the paywall.
   assert.equal(
     paywallEntry({ entitlementsLoaded: true, navReady: true, unlocked: false, sellable: true }),
     'track-view',

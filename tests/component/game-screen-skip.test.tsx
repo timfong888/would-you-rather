@@ -36,6 +36,9 @@ jest.mock('@/constants/questions', () => ({
   isQuestionLocked: jest.fn(() => false),
   endsOpenSet: jest.fn(() => false),
   openTranches: jest.fn(() => []),
+  // getNextTranche returning undefined → sellable=true (catNextTrancheEarly===undefined)
+  getNextTranche: jest.fn(() => undefined),
+  isNextTrancheBuyable: jest.fn(() => true),
   FREE_QUESTION_COUNT: 5,
   RETIRED_KIDS_CATEGORY_IDS: [],
 }));

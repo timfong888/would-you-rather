@@ -149,13 +149,17 @@ test('#438 openUnlockRoute and the bottom-button route agree for every category 
   }
 });
 
-test('#438 category screen uses openUnlock as sole press handler on banner and bottom button', () => {
-  // Source contract: the category screen must wire openUnlock to both the banner Pressable
-  // and the bottom button. If a future diff splits them, this test fails.
+test('#438 #551 category screen uses openUnlock on banner (when sellable) and bottom button', () => {
+  // Source contract: the category screen must wire openUnlock to both the sellable banner
+  // Pressable and the bottom button. If a future diff removes either, this test fails.
   const src = readFileSync('app/categories/[id].tsx', 'utf8');
   const unlockCalls = (src.match(/onPress={openUnlock}/g) || []).length;
   assert.ok(unlockCalls >= 2,
-    `category screen must call openUnlock in at least 2 places (banner + bottom button); found ${unlockCalls}`);
-  // Sellable ternary: banner wraps in Pressable when sellable, plain View when not.
-  assert.match(src, /sellable \? \(/, 'sellable ternary must exist');
+    `category screen must call openUnlock in at least 2 places (banner sellable branch + bottom button); found ${unlockCalls}`);
+  // #551: when !sellable the banner must NOT be a tappable Pressable — it shows "Available soon".
+  // The sellable banner Pressable uses `nextTranche && sellable &&` as its condition.
+  assert.match(src, /nextTranche && sellable && \(\s*<Pressable/,
+    'sellable banner branch must be a Pressable gated on `nextTranche && sellable`');
+  assert.match(src, /nextTranche && !sellable && \(\s*<View/,
+    'non-sellable banner branch must be a non-tappable View (#551)');
 });

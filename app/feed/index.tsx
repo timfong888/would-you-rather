@@ -15,15 +15,19 @@ import {
   type Question,
   type CategoryId,
   isQuestionLocked,
+  getNextTranche,
+  isNextTrancheBuyable,
 } from '@/constants/questions';
 import { useThemedStyles, useTheme } from '@/contexts/ThemeContext';
 import { optionPaletteForTheme, paletteForCategory, CHIP_ALPHA_HEX, HERO_ALPHA_HEX, type CategoryPalette } from '@/lib/ctaContrast';
-import { useUnlocked } from '@/contexts/UnlockedContext';
+import { useUnlocked, WEB_FREE_UNLOCK } from '@/contexts/UnlockedContext';
 import PageHead from '@/components/PageHead';
 import { SEO, SITE_URL } from '@/constants/config';
 import { fetchTallies } from '@/lib/votes';
 import { FEED_QUESTIONS, FEED_CATEGORIES } from '@/lib/feedQuestions';
 import { formatResult, INVITE_TITLE, type ResultDisplay, type Tally } from '@/lib/results';
+
+const WEB_FREE_UI = Platform.OS === 'web' && process.env.EXPO_PUBLIC_WEB_FREE_UNLOCK === '1' && WEB_FREE_UNLOCK;
 
 // ---------------------------------------------------------------------------
 // Feed tab types
@@ -526,7 +530,10 @@ export default function FeedScreen() {
     const idx = Math.max(0, catQuestions.findIndex((x) => x.id === q.id));
     const cat = getCategoryById(q.category);
     if (cat && isQuestionLocked(cat, idx, openTranches(cat))) {
-      router.push(`/unlock/${q.category}`);
+      const catAccess = openTranches(cat);
+      const catNextTranche = getNextTranche(cat, catAccess);
+      const sellable = catNextTranche === undefined || isNextTrancheBuyable(cat, catNextTranche, WEB_FREE_UI);
+      router.push(sellable ? `/unlock/${q.category}` : `/categories/${q.category}`);
       return;
     }
     router.push(`/game/${q.id}?cat=${q.category}&idx=${idx}`);

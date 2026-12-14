@@ -14,7 +14,7 @@ import { useLocalSearchParams, useRouter, useFocusEffect, useRootNavigationState
 import { browseHrefFor } from '@/lib/browse';
 import { navigateForSkip } from '@/lib/skipRoute';
 import { FONTS, SPACING, RADIUS, type ThemeColors } from '@/constants/theme';
-import { getQuestionById, getCategoryById, getCategoryQuestions, isKidsCategoryId, isQuestionLocked, endsOpenSet } from '@/constants/questions';
+import { getQuestionById, getCategoryById, getCategoryQuestions, isKidsCategoryId, isQuestionLocked, endsOpenSet, getNextTranche, isNextTrancheBuyable } from '@/constants/questions';
 import type { CategoryId } from '@/constants/questions';
 import { SITE_URL } from '@/constants/config';
 import PageHead from '@/components/PageHead';
@@ -24,7 +24,7 @@ import { isSeoBatchId } from '@/lib/seoBatch';
 import { truncateAtWord } from '@/lib/questionPage';
 import OptionButton from '@/components/OptionButton';
 import { useAnsweredQuestions } from '@/hooks/useAnsweredQuestions';
-import { useUnlocked } from '@/contexts/UnlockedContext';
+import { useUnlocked, WEB_FREE_UNLOCK } from '@/contexts/UnlockedContext';
 import { questionGate } from '@/lib/access';
 import { replaceWhenReady } from '@/lib/navigateWhenReady';
 import { useThemedStyles, useTheme } from '@/contexts/ThemeContext';
@@ -42,6 +42,10 @@ import { recipientEvents, recipientIntro, theyPickedLine, type RecipientAction }
 
 // Shape of the link_id that buildShareUrl() emits (RFC 4122 v4 UUID).
 const SHARE_LINK_ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+// Must agree with app/categories/[id].tsx and app/unlock/[id].tsx — a discrepancy
+// between screens creates a silent dead-end loop when the tranche is not yet for sale.
+const WEB_FREE_UI = Platform.OS === 'web' && process.env.EXPO_PUBLIC_WEB_FREE_UNLOCK === '1' && WEB_FREE_UNLOCK;
 
 /** Copy for browsers without the async clipboard API (e.g. an insecure context). */
 function legacyCopy(value: string): boolean {
@@ -125,10 +129,16 @@ export default function GameScreen() {
   // On a cold deep link the root navigator may not be mounted on first render;
   // navigating before it is ready throws, so wait for the root state key.
   const navReady = !!useRootNavigationState()?.key;
+  // Computed here (before early returns) so it is available in both the mustRedirect
+  // auto-redirect effect and the mustRedirect fallback render block below.
+  const catAccessEarly = category ? openTranches(category) : false;
+  const catNextTrancheEarly = category ? getNextTranche(category, catAccessEarly) : undefined;
+  const sellable = catNextTrancheEarly === undefined || (!!category && isNextTrancheBuyable(category, catNextTrancheEarly, WEB_FREE_UI));
   useEffect(() => {
     if (!(mustRedirect && category && navReady)) return;
-    return replaceWhenReady(router, `/unlock/${category.id}`);
-  }, [mustRedirect, category, navReady, router]);
+    return replaceWhenReady(router, sellable ? `/unlock/${category.id}` : `/categories/${category.id}`);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mustRedirect, category, navReady, router, sellable]);
 
   // Revisiting a question whose vote the server already holds (reload, back button,
   // shared link): restore and lock that answer instead of letting it be answered again.
@@ -261,13 +271,19 @@ export default function GameScreen() {
     return (
       <View style={styles.errorContainer}>
         <Text style={styles.errorText}>🔒 This question is part of {category.label}.</Text>
-        <Pressable
-          onPress={() => router.replace(`/unlock/${category.id}`)}
-          style={[styles.backButton, { backgroundColor: lockedPalette.ctaFill }]}
-          accessibilityRole="button"
-        >
-          <Text style={[styles.backButtonText, { color: lockedPalette.onCta }]}>Unlock {category.label}</Text>
-        </Pressable>
+        {sellable ? (
+          <Pressable
+            onPress={() => router.replace(`/unlock/${category.id}`)}
+            style={[styles.backButton, { backgroundColor: lockedPalette.ctaFill }]}
+            accessibilityRole="button"
+          >
+            <Text style={[styles.backButtonText, { color: lockedPalette.onCta }]}>Unlock {category.label}</Text>
+          </Pressable>
+        ) : (
+          <View style={styles.backButton}>
+            <Text style={styles.backButtonText}>Available soon</Text>
+          </View>
+        )}
         <Pressable onPress={() => router.replace(`/categories/${category.id}`)} accessibilityRole="button">
           <Text style={styles.errorText}>Back to the category</Text>
         </Pressable>
@@ -282,6 +298,8 @@ export default function GameScreen() {
   const nextQuestion = catId && nextIdx < categoryQuestions.length ? categoryQuestions[nextIdx] : null;
   // Is the next question behind the unlock? (the free set or an owned tranche has ended)
   const nextLocked = !!(category && nextQuestion && isQuestionLocked(category, nextIdx, openTranches(category)));
+  // `sellable` is computed before the early returns above so it is usable in both the
+  // mustRedirect render and here in handleNext / handleSkip.
   // Reaching the end of the free set or of an owned tranche is a real milestone:
   // celebrate it on the complete screen (which carries the upsell for the next
   // tranche) instead of dropping straight onto the paywall. Only the exact
@@ -380,7 +398,7 @@ export default function GameScreen() {
         return;
       }
       if (nextLocked) {
-        router.push(`/unlock/${catId}`);
+        router.push(sellable ? `/unlock/${catId}` : `/categories/${catId}`);
         return;
       }
       router.push(`/game/${nextQuestion.id}?cat=${catId}&idx=${nextIdx}`);
@@ -412,12 +430,19 @@ export default function GameScreen() {
     if (typeof window !== 'undefined') window.location.href = appStoreUrl({ campaign: shareCampaign(isKidsCategory) });
   };
 
-  const handleSkip = () =>
+  // Skip is hidden in the UI when the next question is locked, but keep the
+  // routing consistent with handleNext in case that changes.
+  const handleSkip = () => {
+    if (nextLocked && catId) {
+      router.push(sellable ? `/unlock/${catId}` : `/categories/${catId}`);
+      return;
+    }
     navigateForSkip(
       { isLastInCategory, nextQuestion, catId, endsFreeSet, nextLocked, id: id ?? '', nextIdx },
       (url) => router.push(url as Parameters<typeof router.push>[0]),
       browseHrefFor,
     );
+  };
 
   const handleLeaveCategory = () => {
     router.push(browseHrefFor(catId));
