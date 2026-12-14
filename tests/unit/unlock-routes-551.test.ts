@@ -56,16 +56,41 @@ test('#551 locked question row in category list navigates to openUnlock', () => 
 
 // ── Game screen ──────────────────────────────────────────────────────────────
 
-test('#551 game screen auto-redirects locked question to /unlock/<catId>', () => {
+test('#551 game screen auto-redirects locked question toward /unlock/<catId>', () => {
   const code = src('app/game/[id].tsx');
-  assert.match(code, /replaceWhenReady\(router,\s*`\/unlock\/\$\{category\.id\}`\)/,
-    'game screen must redirect locked question to /unlock/<catId>');
+  // Route may be direct or sellable-conditional — both include the /unlock/ path.
+  assert.match(code, /replaceWhenReady\(router,[\s\S]{0,30}\/unlock\/\$\{category\.id\}/,
+    'game screen auto-redirect must include /unlock/<catId>');
 });
 
 test('#551 game screen fallback Unlock button routes to /unlock/<catId>', () => {
   const code = src('app/game/[id].tsx');
   assert.match(code, /router\.replace\(`\/unlock\/\$\{category\.id\}`\)/,
     'game screen fallback button must replace to /unlock/<catId>');
+});
+
+// ── P1 fixes round 2: mustRedirect and fallback button must check sellable ────
+
+test('#551 P1 game mustRedirect auto-redirect checks sellable before routing to unlock', () => {
+  // replaceWhenReady routes to /unlock when mustRedirect fires, but must route to
+  // /categories when !sellable so the user is never sent to a paywall with nothing to sell.
+  const code = src('app/game/[id].tsx');
+  assert.match(
+    code,
+    /replaceWhenReady\(router,[\s\S]{0,10}sellable/,
+    'game mustRedirect auto-redirect must check sellable before routing to /unlock',
+  );
+});
+
+test('#551 P1 game fallback button shows "Available soon" when !sellable', () => {
+  // The fallback button in the mustRedirect render shows "Unlock <category>" — but
+  // when !sellable the unlock screen has nothing to sell. Show "Available soon" instead.
+  const code = src('app/game/[id].tsx');
+  assert.match(
+    code,
+    /mustRedirect[\s\S]{0,700}Available soon/,
+    'game mustRedirect fallback must show "Available soon" when !sellable',
+  );
 });
 
 test('#551 game handleNext routes locked next question toward /unlock/<catId>', () => {

@@ -62,7 +62,8 @@ test('only the not-mounted error is treated as retryable', () => {
 test('both gated screens navigate through replaceWhenReady, not a bare router.replace in an effect', async () => {
   const { readFileSync } = await import('node:fs');
   const game = readFileSync('app/game/[id].tsx', 'utf8');
-  assert.match(game, /return replaceWhenReady\(router, `\/unlock\/\$\{category\.id\}`\);/);
+  // Route may be direct or sellable-conditional — both use replaceWhenReady, never a bare router.replace in an effect.
+  assert.match(game, /return replaceWhenReady\(router,[\s\S]{0,30}\/unlock\/\$\{category\.id\}/);
   const unlock = readFileSync('app/unlock/[id].tsx', 'utf8');
   assert.match(unlock, /cancelEntryNavRef\.current = replaceWhenReady\(router, `\/categories\/\$\{id as string\}`\);/);
 });

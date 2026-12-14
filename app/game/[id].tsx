@@ -128,10 +128,16 @@ export default function GameScreen() {
   // On a cold deep link the root navigator may not be mounted on first render;
   // navigating before it is ready throws, so wait for the root state key.
   const navReady = !!useRootNavigationState()?.key;
+  // Computed here (before early returns) so it is available in both the mustRedirect
+  // auto-redirect effect and the mustRedirect fallback render block below.
+  const catAccessEarly = category ? openTranches(category) : false;
+  const catNextTrancheEarly = category ? getNextTranche(category, catAccessEarly) : undefined;
+  const sellable = catNextTrancheEarly === undefined || (!!category && isNextTrancheBuyable(category, catNextTrancheEarly, WEB_FREE_UI));
   useEffect(() => {
     if (!(mustRedirect && category && navReady)) return;
-    return replaceWhenReady(router, `/unlock/${category.id}`);
-  }, [mustRedirect, category, navReady, router]);
+    return replaceWhenReady(router, sellable ? `/unlock/${category.id}` : `/categories/${category.id}`);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mustRedirect, category, navReady, router, sellable]);
 
   // Revisiting a question whose vote the server already holds (reload, back button,
   // shared link): restore and lock that answer instead of letting it be answered again.
@@ -263,13 +269,19 @@ export default function GameScreen() {
     return (
       <View style={styles.errorContainer}>
         <Text style={styles.errorText}>🔒 This question is part of {category.label}.</Text>
-        <Pressable
-          onPress={() => router.replace(`/unlock/${category.id}`)}
-          style={[styles.backButton, { backgroundColor: category.color }]}
-          accessibilityRole="button"
-        >
-          <Text style={styles.backButtonText}>Unlock {category.label}</Text>
-        </Pressable>
+        {sellable ? (
+          <Pressable
+            onPress={() => router.replace(`/unlock/${category.id}`)}
+            style={[styles.backButton, { backgroundColor: category.color }]}
+            accessibilityRole="button"
+          >
+            <Text style={styles.backButtonText}>Unlock {category.label}</Text>
+          </Pressable>
+        ) : (
+          <View style={styles.backButton}>
+            <Text style={styles.backButtonText}>Available soon</Text>
+          </View>
+        )}
         <Pressable onPress={() => router.replace(`/categories/${category.id}`)} accessibilityRole="button">
           <Text style={styles.errorText}>Back to the category</Text>
         </Pressable>
@@ -284,11 +296,8 @@ export default function GameScreen() {
   const nextQuestion = catId && nextIdx < categoryQuestions.length ? categoryQuestions[nextIdx] : null;
   // Is the next question behind the unlock? (the free set or an owned tranche has ended)
   const nextLocked = !!(category && nextQuestion && isQuestionLocked(category, nextIdx, openTranches(category)));
-  // Is the next locked tranche available for purchase? When false, routing to the
-  // unlock screen would hit paywallEntry(sellable=false) and bounce straight back.
-  const catAccess = category ? openTranches(category) : false;
-  const catNextTranche = category ? getNextTranche(category, catAccess) : undefined;
-  const sellable = catNextTranche === undefined || (!!category && isNextTrancheBuyable(category, catNextTranche, WEB_FREE_UI));
+  // `sellable` is computed before the early returns above so it is usable in both the
+  // mustRedirect render and here in handleNext / handleSkip.
   // Reaching the end of the free set or of an owned tranche is a real milestone:
   // celebrate it on the complete screen (which carries the upsell for the next
   // tranche) instead of dropping straight onto the paywall. Only the exact
