@@ -3,7 +3,6 @@ import assert from 'node:assert/strict';
 import {
   CATEGORIES,
   FREE_QUESTION_COUNT,
-  T3_SELLABLE,
   getAccessibleQuestions,
   getCategoryQuestions,
   getFreeQuestionCount,

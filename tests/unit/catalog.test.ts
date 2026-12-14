@@ -102,12 +102,17 @@ test('iOS v1 leaves Midnight Secrets and Deep Desires out (Tim, 2026-11-18): no 
   assert.equal(ids.includes('wyr_unlock_deep_desires'), false);
 });
 
-test('wyr_unlock_wildest_dreams_3 absent from catalog while T3_SELLABLE=false (#555 regression)', () => {
-  // computeTranches(55) returns a t3 spec; buildCatalog must filter it out until T3_SELLABLE
-  // is true. Without the guard the IAP-parity test (spec vs catalog) would also fail.
+test('t3 products absent from catalog while T3_SELLABLE_CATEGORIES is empty (#555 regression)', () => {
+  // computeTranches(55) returns a t3 spec for every 55-question category (wildest-dreams AND
+  // giggle-factory). buildCatalog must filter per-category so that adding wildest-dreams to
+  // T3_SELLABLE_CATEGORIES does not inadvertently make giggle-factory_3 buyable too.
   const ids = buildCatalog().map((p) => p.productId);
   assert.equal(ids.includes('wyr_unlock_wildest_dreams_3'), false,
-    'wyr_unlock_wildest_dreams_3 must not be emitted while T3_SELLABLE=false');
-  assert.equal(ids.includes('wyr_unlock_wildest_dreams'), true, 't1 must still be present');
-  assert.equal(ids.includes('wyr_unlock_wildest_dreams_2'), true, 't2 must still be present');
+    'wyr_unlock_wildest_dreams_3 must not be emitted while not in T3_SELLABLE_CATEGORIES');
+  assert.equal(ids.includes('wyr_unlock_giggle_factory_3'), false,
+    'wyr_unlock_giggle_factory_3 must not be emitted while not in T3_SELLABLE_CATEGORIES');
+  assert.equal(ids.includes('wyr_unlock_wildest_dreams'), true, 'wildest-dreams t1 must still be present');
+  assert.equal(ids.includes('wyr_unlock_wildest_dreams_2'), true, 'wildest-dreams t2 must still be present');
+  assert.equal(ids.includes('wyr_unlock_giggle_factory'), true, 'giggle-factory t1 must still be present');
+  assert.equal(ids.includes('wyr_unlock_giggle_factory_2'), true, 'giggle-factory t2 must still be present');
 });

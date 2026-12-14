@@ -2194,11 +2194,20 @@ export function getAccessibleQuestions(category: CategoryDef, access: Access): Q
 export const SELLABLE_YOUNG_TRANCHES = true;
 
 /**
- * Flip to true only after the t3 App Store products are submitted, approved, and wired in
- * RevenueCat (issue #555). Until then, tranche-3 questions are stored in the bundle but
- * the paywall never offers them.
+ * Per-category allowlist of provisioned tranche-3 App Store products.
+ * Add a category's id here only after its t3 product is submitted, approved,
+ * and wired in RevenueCat. An empty set means no t3 product is sold today.
+ * A global boolean would inadvertently enable every 55-question category at once
+ * (e.g. giggle-factory), so this is intentionally per-category (issue #555).
  */
-export const T3_SELLABLE = false;
+export const T3_SELLABLE_CATEGORIES: ReadonlySet<CategoryId> = new Set<CategoryId>([
+  // 'wildest-dreams', // add when wyr_unlock_wildest_dreams_3 is approved in App Store Connect
+]);
+
+/** True when the given category's tranche-3 product is provisioned and sellable. */
+export function isT3Sellable(categoryId: CategoryId): boolean {
+  return T3_SELLABLE_CATEGORIES.has(categoryId);
+}
 
 /** True when the player can actually buy `category` today: grown-up categories always, kids and teen while SELLABLE_YOUNG_TRANCHES is on. */
 export function isTrancheSellable(category: CategoryDef): boolean {
@@ -2214,7 +2223,7 @@ export function isTrancheSellable(category: CategoryDef): boolean {
  */
 export function isNextTrancheBuyable(category: CategoryDef, nextTranche: Tranche, isWeb: boolean): boolean {
   if (!isTrancheSellable(category)) return false;
-  if (nextTranche.k >= 3 && !T3_SELLABLE) return false;
+  if (nextTranche.k >= 3 && !isT3Sellable(category.id)) return false;
   return isWeb || nextTranche.k === 1;
 }
 

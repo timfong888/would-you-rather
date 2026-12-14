@@ -4,7 +4,7 @@
  * Checks:
  *   - wildest-dreams has exactly 55 questions (35 original + 20 new)
  *   - tranche 3 covers positions 36-55, 20 questions
- *   - T3_SELLABLE is false → t3 is not buyable on iOS or web until Tim flips the flag
+ *   - T3_SELLABLE_CATEGORIES is empty → t3 is not buyable on iOS or web until provisioned
  *   - no duplicate question IDs across all questions
  *   - no duplicate optionA or optionB text within wildest-dreams
  */
@@ -13,7 +13,8 @@ import assert from 'node:assert/strict';
 import {
   CATEGORIES,
   QUESTIONS,
-  T3_SELLABLE,
+  T3_SELLABLE_CATEGORIES,
+  isT3Sellable,
   getCategoryQuestions,
   getNextTranche,
   getTranches,
@@ -54,8 +55,9 @@ test('wildest-dreams: t3 has exactly 20 questions (positions 36-55)', () => {
 
 // ── buyability gate ───────────────────────────────────────────────────────────
 
-test('T3_SELLABLE is false — t3 is not yet purchasable', () => {
-  assert.equal(T3_SELLABLE, false);
+test('T3_SELLABLE_CATEGORIES is empty — no t3 is purchasable yet', () => {
+  assert.equal(T3_SELLABLE_CATEGORIES.size, 0);
+  assert.equal(isT3Sellable('wildest-dreams'), false);
 });
 
 test('wildest-dreams t3 is not buyable on iOS (isWeb=false)', () => {
@@ -64,7 +66,7 @@ test('wildest-dreams t3 is not buyable on iOS (isWeb=false)', () => {
   assert.equal(isNextTrancheBuyable(wd, t3, false), false);
 });
 
-test('wildest-dreams t3 is not buyable on web (isWeb=true) while T3_SELLABLE=false', () => {
+test('wildest-dreams t3 is not buyable on web (isWeb=true) while not in T3_SELLABLE_CATEGORIES', () => {
   const tranches = getTranches(wd);
   const t3 = tranches.find((t) => t.k === 3)!;
   assert.equal(isNextTrancheBuyable(wd, t3, true), false);
@@ -130,10 +132,20 @@ test('wildest-dreams: no question in t3 is an exact repeat of an earlier questio
 
 // ── other categories unaffected ───────────────────────────────────────────────
 
-test('no other adult category gained a t3 (only wildest-dreams has 55 questions)', () => {
+test('no other adult category has 55 questions and a t3 tranche', () => {
   const otherAdult = CATEGORIES.filter((c) => c.audience === 'adult' && c.id !== 'wildest-dreams');
   for (const c of otherAdult) {
     const tranches = getTranches(c);
     assert.equal(tranches.length, 2, `${c.id} should still have 2 tranches`);
   }
+});
+
+test('giggle-factory t3 is not buyable on web even though it has 55 questions (#555 — per-category gate)', () => {
+  const gf = CATEGORIES.find((c) => c.id === 'giggle-factory')!;
+  const tranches = getTranches(gf);
+  const t3 = tranches.find((t) => t.k === 3);
+  assert.ok(t3, 'giggle-factory has a t3 tranche (55 questions)');
+  assert.equal(isNextTrancheBuyable(gf, t3!, true), false, 'not buyable on web');
+  assert.equal(isNextTrancheBuyable(gf, t3!, false), false, 'not buyable on iOS');
+  assert.equal(isT3Sellable('giggle-factory'), false, 'not in T3_SELLABLE_CATEGORIES');
 });
