@@ -788,7 +788,9 @@ export default function GameScreen() {
             </>
             )}
 
-            {/* Boring signal (#539): visible after answering, one tap per device per question */}
+            {/* Boring signal (#539): visible after answering for non-kids questions only.
+                Kids questions are excluded in Phase 1 (COPPA: no privacy-reviewed dedup exists yet). */}
+            {!isKidsCategory && (
             <Pressable
               onPress={handleBoring}
               disabled={boringFlagged}
@@ -804,6 +806,7 @@ export default function GameScreen() {
                 {boringFlagged ? '😴 Boring — noted' : '😴 Boring'}
               </Text>
             </Pressable>
+            )}
 
           </>
         )}
