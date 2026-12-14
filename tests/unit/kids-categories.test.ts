@@ -56,8 +56,15 @@ test('353 written, 45 free, 308 paid; every category has 5 free questions, and t
   assert.deepEqual([written, free, paid], [353, 45, 308]);
 });
 
-test('ids: kf-1 through kf-318 and tn-1 through tn-35 all exist; no duplicates', () => {
-  for (let n = 1; n <= 318; n++) assert.ok(getQuestionById(`kf-${n}`), `kf-${n}`);
+test('ids: kf-1 through kf-327 (minus retired) and tn-1 through tn-35 all exist; no duplicates', () => {
+  const RETIRED = new Set([273, 274, 275, 277, 282, 291, 296, 312, 315]);
+  for (let n = 1; n <= 327; n++) {
+    if (RETIRED.has(n)) {
+      assert.equal(getQuestionById(`kf-${n}`), undefined, `kf-${n} should be retired`);
+    } else {
+      assert.ok(getQuestionById(`kf-${n}`), `kf-${n}`);
+    }
+  }
   for (let n = 1; n <= 35; n++) assert.ok(getQuestionById(`tn-${n}`), `tn-${n}`);
   assert.equal(QUESTIONS.filter((q) => q.id.startsWith('kf-')).length, 318);
   assert.equal(QUESTIONS.filter((q) => q.id.startsWith('tn-')).length, 35);
