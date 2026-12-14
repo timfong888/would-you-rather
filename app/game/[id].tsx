@@ -163,7 +163,10 @@ export default function GameScreen() {
   const [boringFlagged, setBoringFlagged] = useState(false);
   const boringInFlight = useRef(false);
   useEffect(() => {
-    setBoringFlagged(question ? hasBoringFlag(question.id) : false);
+    if (!question) { setBoringFlagged(false); return; }
+    let live = true;
+    hasBoringFlag(question.id).then((v) => { if (live) setBoringFlagged(v); });
+    return () => { live = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [question?.id]);
 
@@ -454,8 +457,12 @@ export default function GameScreen() {
     if (!question || boringFlagged || boringInFlight.current) return;
     boringInFlight.current = true;
     try {
-      await flagBoring(question.id);
-      setBoringFlagged(hasBoringFlag(question.id));
+      const sent = await flagBoring(question.id);
+      // Show "Boring — noted" if the flag was accepted OR already on record.
+      // On network/server error `sent` is false and `hasBoringFlag` returns false
+      // so the button re-enables and the player can retry.
+      const flagged = sent || await hasBoringFlag(question.id);
+      setBoringFlagged(flagged);
     } finally {
       boringInFlight.current = false;
     }
@@ -788,9 +795,9 @@ export default function GameScreen() {
             </>
             )}
 
-            {/* Boring signal (#539): visible after answering for non-kids questions only.
-                Kids questions are excluded in Phase 1 (COPPA: no privacy-reviewed dedup exists yet). */}
-            {!isKidsCategory && (
+            {/* Boring signal (#539): visible after answering in every category.
+                Kids: no persistent dedup (COPPA); in-flight guard blocks double-tap
+                within one request. See lib/boring.ts for the full dedup contract. */}
             <Pressable
               onPress={handleBoring}
               disabled={boringFlagged}
@@ -806,7 +813,6 @@ export default function GameScreen() {
                 {boringFlagged ? '😴 Boring — noted' : '😴 Boring'}
               </Text>
             </Pressable>
-            )}
 
           </>
         )}

@@ -82,17 +82,34 @@ test('count endpoint returns 0 for a question with no flags', async () => {
   assert.deepEqual(res.body, { questionId: ADULT_Q, count: 0 });
 });
 
-test('kids question: visitorId is rejected if present', async () => {
+// P1 #1 scope: kids categories are in scope (issue #539 "hidden in no category").
+// This test fails if the server rejects kids flags (early-return or 400).
+test('kids question: flag IS accepted and counted — kids are in scope (P1 scope fix)', async () => {
+  const res = await recordBoringFlag({
+    store,
+    questionsById,
+    body: { questionId: KIDS_Q },
+  });
+  assert.equal(res.status, 201, 'kids flag must be counted — scope requires kids are included');
+  assert.equal(res.body.counted, true, 'kids flag must be recorded as a new count');
+  const { rows } = await db.query<any>('select kids, device_key from boring_flags');
+  assert.equal(rows.length, 1, 'exactly one row stored');
+  assert.equal(rows[0].kids, true);
+  assert.ok(rows[0].device_key.startsWith('boring-kids:'), 'kids flag uses random key, never the visitorId');
+});
+
+test('kids question: visitorId sent by client is silently dropped (not stored)', async () => {
   const res = await recordBoringFlag({
     store,
     questionsById,
     body: { questionId: KIDS_Q, visitorId: uuid(1) },
   });
-  // kids path drops visitorId silently and stores with a random key
-  assert.equal(res.status, 201, 'kids flag should still be counted');
-  const { rows } = await db.query<any>('select kids, device_key from boring_flags');
-  assert.equal(rows[0].kids, true);
-  assert.ok(rows[0].device_key.startsWith('boring-kids:'), 'kids flag uses random key, not visitorId');
+  assert.equal(res.status, 201, 'kids flag must still be accepted when visitorId is inadvertently sent');
+  const { rows } = await db.query<any>('select device_key from boring_flags');
+  assert.ok(
+    !rows[0].device_key.includes(uuid(1)),
+    'visitorId must not appear in the stored device_key',
+  );
 });
 
 test('invalid questionId returns 400', async () => {
