@@ -654,7 +654,7 @@ export default function GameScreen() {
                       <Text style={styles.matchSideLabel}>You</Text>
                       <Text style={styles.matchSideOption}>{selected === 'A' ? question.optionA : question.optionB}</Text>
                     </View>
-                    <Text style={[styles.matchVs, { color: catColor }]}>vs</Text>
+                    <Text style={[styles.matchVs, { color: palette.accentText }]}>vs</Text>
                     <View style={styles.matchSide}>
                       <Text style={styles.matchSideLabel}>Them</Text>
                       <Text style={styles.matchSideOption}>{friendPick === 'A' ? question.optionA : question.optionB}</Text>
@@ -664,7 +664,7 @@ export default function GameScreen() {
 
                 {/* Short verdict */}
                 {outcome && (
-                  <Text style={[styles.matchVerdict, { color: catColor }]}>
+                  <Text style={[styles.matchVerdict, { color: palette.accentText }]}>
                     {verdictFor(isKidsCategory, outcome)}
                   </Text>
                 )}
@@ -947,7 +947,7 @@ function makeStyles(colors: ThemeColors) {
       gap: 2,
     },
     matchSideLabel: {
-      color: colors.textMuted,
+      color: colors.textSecondary,
       fontSize: FONTS.sizes.xs,
       fontWeight: FONTS.weights.bold,
       letterSpacing: 1,
