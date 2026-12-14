@@ -25,6 +25,7 @@ import {
 import { COPY } from '@/constants/copy';
 import type { CategoryId } from '@/constants/questions';
 import { useUnlocked, WEB_FREE_UNLOCK } from '@/contexts/UnlockedContext';
+import { SITE_URL } from '@/constants/config';
 
 // Inline env test so the minifier drops the marker string when the flag is off (see app/unlock/[id].tsx).
 const WEB_FREE_UI = Platform.OS === 'web' && process.env.EXPO_PUBLIC_WEB_FREE_UNLOCK === '1' && WEB_FREE_UNLOCK;
@@ -39,6 +40,16 @@ import { INVITE_TITLE, INVITE_TEXT } from '@/lib/results';
 import { pickNextCategory } from '@/lib/nextCategory';
 import SafeScrollView from '@/components/SafeScrollView';
 import BrandMark from '@/components/BrandMark';
+
+function genUuid(): string {
+  if (typeof crypto !== 'undefined' && typeof (crypto as any).randomUUID === 'function') {
+    return (crypto as any).randomUUID();
+  }
+  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
+    const r = (Math.random() * 16) | 0;
+    return (c === 'x' ? r : (r & 0x3) | 0x8).toString(16);
+  });
+}
 
 export default function CompleteScreen() {
   const { id, voted, q } = useLocalSearchParams<{ id: string; voted: 'A' | 'B'; q: string }>();
@@ -140,14 +151,20 @@ export default function CompleteScreen() {
   }, [lastQuestion, safeVoted, id, incomingGeneration, incomingLinkId, visitorId]);
 
   const handleRequestMore = useCallback(async () => {
-    if (!id || !visitorId || moreRequested) return;
+    if (!id || moreRequested) return;
+    const kids = isKidsCategoryId(id as string);
+    // Non-kids requires a persistent visitorId; kids gets a fresh per-tap random key (COPPA: no device linking).
+    if (!kids && !visitorId) return;
     setMoreRequested(true);
-    track('more_requested', { category: id, visitor_id: visitorId });
+    const deviceId = kids ? genUuid() : visitorId;
+    track('more_requested', { category: id, ...(kids ? {} : { visitor_id: visitorId }) });
+    // Native has no document origin so the base URL must be absolute (same pattern as lib/votes.ts).
+    const base = Platform.OS === 'web' && typeof window !== 'undefined' ? '' : SITE_URL;
     try {
-      await fetch('/api/request-more', {
+      await fetch(`${base}/api/request-more`, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ eventId: `more-requested:${visitorId}:${id}`, categoryId: id }),
+        body: JSON.stringify({ eventId: `more-requested:${deviceId}:${id}`, categoryId: id }),
       });
     } catch {}
   }, [id, visitorId, moreRequested]);

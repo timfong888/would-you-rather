@@ -74,6 +74,18 @@ test('invalid categoryId returns 400 from countByCategory', async () => {
   assert.equal(r.status, 400);
 });
 
+test('kids taps use distinct random event_ids so each tap counts separately', async () => {
+  // Simulates the kids client path: a fresh UUID is generated per tap (no persistent visitorId).
+  // Two taps from the same device each produce a new UUID → two rows → count = 2.
+  const kidsUuid1 = `00000000-0000-4000-8000-${String(99).padStart(12, '0')}`;
+  const kidsUuid2 = `00000000-0000-4000-8000-${String(98).padStart(12, '0')}`;
+  await recordRequest({ store, body: { eventId: `more-requested:${kidsUuid1}:giggle-factory`, categoryId: 'giggle-factory' } });
+  await recordRequest({ store, body: { eventId: `more-requested:${kidsUuid2}:giggle-factory`, categoryId: 'giggle-factory' } });
+
+  const c = await countByCategory({ store, categoryId: 'giggle-factory' });
+  assert.equal((c.body as any).count, 2, 'each kids tap with its own UUID produces a distinct count');
+});
+
 test('memoryStore satisfies the same contract', async () => {
   const mem = memoryStore();
   const ev = eventId(1, 'high-life');
