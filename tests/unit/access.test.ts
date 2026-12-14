@@ -81,13 +81,15 @@ test('paywallEntry: decides only after load and nav; entitled visitors go to the
   assert.equal(e(true, true, false), 'track-view');
 });
 
-test('paywallEntry: sellable=false redirects to category (High Life MORE AVAILABLE SOON fix)', () => {
-  // Before fix: paywallEntry ignored sellable, so non-sellable tranche showed paywall with disabled button.
-  // After fix: sellable=false → to-category when loaded, so the user bypasses the broken paywall.
+test('paywallEntry: sellable=false shows unlock page (MORE AVAILABLE SOON state, #551 loop fix)', () => {
+  // Before #551: sellable=false redirected to category to avoid a "disabled CTA" state.
+  // After #551: the category hero pill is always tappable to /unlock/<id>, so redirecting on
+  // sellable=false created a category → unlock → category loop. The unlock page already shows
+  // "MORE AVAILABLE SOON" copy when !sellable, so we let it render instead of redirecting.
   assert.equal(
     paywallEntry({ entitlementsLoaded: true, navReady: true, unlocked: false, sellable: false }),
-    'to-category',
-    'non-sellable tranche must redirect to category, not show a confusing disabled button',
+    'track-view',
+    'non-sellable tranche must show the unlock page (MORE AVAILABLE SOON), not loop back to category',
   );
   // Still waits for entitlements before deciding.
   assert.equal(

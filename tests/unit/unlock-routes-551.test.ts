@@ -3,6 +3,7 @@
  *
  * These tests FAIL on the old code (before the pill fix):
  *   - category hero pill was a plain View when !sellable, with no onPress handler
+ *   - paywallEntry redirected on sellable=false, creating a category → unlock → category loop
  *
  * Tests verify source contracts (file text) rather than rendering components, consistent
  * with the existing test style in this codebase.
@@ -10,6 +11,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { paywallEntry } from '../../lib/access';
 
 const src = (path: string) => readFileSync(path, 'utf8');
 
@@ -115,4 +117,39 @@ test('#551 unlock close button uses router.back() (returns player to where they 
   // Must not loop: unlock must NOT push/replace to itself.
   assert.doesNotMatch(code, /router\.(push|replace)\(`?\/unlock\//,
     'unlock must not navigate to another unlock page (would create a loop)');
+});
+
+// ── No-loop contract for !sellable state (PR #553 P1) ────────────────────────
+
+test('#551 paywallEntry does NOT redirect when !sellable and there is locked content (no cat → unlock → cat loop)', () => {
+  // Before #551: paywallEntry({ unlocked: false, sellable: false }) → 'to-category'
+  //   The category hero pill became always-tappable, so tapping sent the user to /unlock/<id>,
+  //   which immediately redirected back to /categories/<id>: a silent category→unlock→category loop.
+  // After #551: paywallEntry ignores sellable; only unlocked=true causes a redirect.
+  //   The unlock page renders "MORE AVAILABLE SOON" instead.
+  assert.equal(
+    paywallEntry({ entitlementsLoaded: true, navReady: true, unlocked: false, sellable: false }),
+    'track-view',
+    'paywallEntry must show the unlock page (track-view) when !sellable but content is still locked',
+  );
+  // unlocked=true (nothing left to sell/open) still redirects correctly.
+  assert.equal(
+    paywallEntry({ entitlementsLoaded: true, navReady: true, unlocked: true, sellable: false }),
+    'to-category',
+  );
+  // Waits for entitlements before deciding either way.
+  assert.equal(
+    paywallEntry({ entitlementsLoaded: false, navReady: true, unlocked: false, sellable: false }),
+    'wait',
+  );
+});
+
+test('#551 paywallEntry does not use sellable flag to decide redirection (source contract)', () => {
+  // If a future diff re-adds `input.sellable === false` to the redirect path, this test fails.
+  const code = src('lib/access.ts');
+  assert.doesNotMatch(
+    code,
+    /input\.sellable\s*===\s*false[\s\S]{0,30}to-category/,
+    'paywallEntry must not redirect to-category based on sellable=false (#551 loop fix)',
+  );
 });

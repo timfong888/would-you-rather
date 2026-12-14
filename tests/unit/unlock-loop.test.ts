@@ -55,7 +55,7 @@ test('purchase: cat_career-climber_1 → openTranches Set{1} → questionGate pl
 // High Life has 2 tranches; tranche 2 is not for sale on native iOS or on web without
 // WEB_FREE_UI. All three screens (paywall, category, complete) pass WEB_FREE_UI as isWeb
 // so they agree on sellable — disagreement creates a silent dead-end loop (blocksorg P1).
-test('high-life sellable=false: isNextTrancheBuyable(k=2, native/web-no-flag) → false; paywallEntry → to-category', () => {
+test('high-life sellable=false: isNextTrancheBuyable(k=2, native/web-no-flag) → false; paywallEntry → track-view (#551)', () => {
   const HL = cat('high-life');
   const tranches = getTranches(HL);
   const tranche2 = tranches.find((t) => t.k === 2);
@@ -70,10 +70,13 @@ test('high-life sellable=false: isNextTrancheBuyable(k=2, native/web-no-flag) �
     true,
     'tranche 2 is buyable when WEB_FREE_UI=true (web + free-unlock flag)',
   );
-  // paywallEntry with sellable=false redirects to category (not a broken paywall with disabled CTA)
+  // #551: paywallEntry with sellable=false now returns track-view (shows MORE AVAILABLE SOON),
+  // not to-category. Redirecting to category when the category hero pill is always tappable
+  // created a category → unlock → category loop (PR #553 P1 finding).
   assert.equal(
     paywallEntry({ entitlementsLoaded: true, navReady: true, unlocked: false, sellable: false }),
-    'to-category',
+    'track-view',
+    'non-sellable tranche must show MORE AVAILABLE SOON, not loop back to category',
   );
   // Web without WEB_FREE_UI (isWeb=false) also returns false — same as native.
   // Category and complete screens must pass WEB_FREE_UI (not Platform.OS === 'web') so all
