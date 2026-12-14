@@ -66,3 +66,61 @@ export async function markBoringFlagged(questionId: string, storage: KVStorage):
     await storage.setItem(BORING_KEY, JSON.stringify({ ...existing, [questionId]: true as const }));
   } catch {}
 }
+
+// ── Pure core logic (no React Native imports — testable in Node) ──────────────
+
+export type FetchLike = (input: string, init?: RequestInit) => Promise<Response>;
+
+/**
+ * Returns true when the question has already been locally flagged.
+ * Works for all categories, including kids — the marker is a question ID only
+ * (no device identifier), so it is COPPA-safe.
+ *
+ * Fix (a): previously lib/boring.ts returned false early for kids, so the same
+ * device could flag again after a reload. Now all paths check this.
+ */
+export async function hasBoringFlagCore(questionId: string, storage: KVStorage | null): Promise<boolean> {
+  if (!storage) return false;
+  return hasBoringFlagInStorage(questionId, storage);
+}
+
+/**
+ * Records a boring flag for one question from one device.
+ * Returns true when the server accepted the request (new OR idempotent 200).
+ * Returns false only on network/server error so the caller can retry.
+ *
+ * Fix (a): checks the per-question local marker first; kids get the same dedup
+ *   as adults — no device id is stored or sent (COPPA safe).
+ * Fix (b): returns `res.ok` rather than `counted`, so an idempotent 200
+ *   (server already recorded this flag) is correctly reported as success and
+ *   the Boring button does not stay enabled on retries.
+ */
+export async function flagBoringCore(
+  questionId: string,
+  storage: KVStorage | null,
+  deviceId: string | null,
+  isKids: boolean,
+  apiBase: string,
+  fetchImpl: FetchLike,
+): Promise<boolean> {
+  // Per-question local dedup: applies to adults AND kids.
+  // For kids, the marker is just a question ID (no device id) — COPPA safe.
+  if (storage && await hasBoringFlagInStorage(questionId, storage)) return false;
+
+  const body: Record<string, string> = { questionId };
+  if (!isKids && deviceId) body.visitorId = deviceId;
+  // Kids: no visitorId — server assigns a random device_key per request.
+
+  try {
+    const res = await fetchImpl(`${apiBase}/api/boring`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    if (res.ok && storage) await markBoringFlagged(questionId, storage);
+    // Return res.ok (true) for both 201 (new) and 200 (idempotent) — the flag stands either way.
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
