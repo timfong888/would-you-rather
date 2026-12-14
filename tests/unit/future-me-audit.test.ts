@@ -1,6 +1,7 @@
 // Audit test for the Future Me category (issue #538, docs/specs/future-me-audit-rubric.md).
 // Fails if a question is added without being listed in AUDIT_LIST, or if any two questions share option text.
-import { test } from 'node:test';
+// api/_lib/data.js sync is validated separately by: npm run verify:data
+import { test, before } from 'node:test';
 import assert from 'node:assert/strict';
 import { getCategoryQuestions } from '../../constants/questions';
 
@@ -14,7 +15,8 @@ const AUDIT_LIST: string[] = [
   'kf-314', 'kf-315', 'kf-316',
 ];
 
-const futureMeQuestions = getCategoryQuestions('future-me');
+let futureMeQuestions: ReturnType<typeof getCategoryQuestions>;
+before(() => { futureMeQuestions = getCategoryQuestions('future-me'); });
 
 test('every Future Me question is in the audit list and no audit id is missing from the data', () => {
   const dataIds = futureMeQuestions.map((q) => q.id);
@@ -35,7 +37,7 @@ test('no two Future Me questions share the same option text', () => {
   for (const q of futureMeQuestions) {
     for (const text of [q.optionA, q.optionB]) {
       const existing = seen.get(text);
-      assert.ok(!existing, `Duplicate option text in future-me: "${text}" appears in both ${existing} and ${q.id}`);
+      assert.ok(existing === undefined, `Duplicate option text in future-me: "${text}" appears in both ${existing} and ${q.id}`);
       seen.set(text, q.id);
     }
   }
