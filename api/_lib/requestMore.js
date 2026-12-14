@@ -102,9 +102,11 @@ export async function getStore(env) {
     const sql = neon(env.DATABASE_URL);
     return createSqlStore((text, params) => sql.query(text, params));
   }
-  if (env.WYR_VOTE_STORE === 'memory') return memoryStore();
+  if (env.WYR_VOTE_STORE === 'memory') return (devStore ??= memoryStore());
   return null;
 }
+
+let devStore = null;
 
 export function memoryStore() {
   const rows = new Map(); // event_id -> category_id

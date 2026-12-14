@@ -160,18 +160,24 @@ export default function CompleteScreen() {
     // Non-kids requires a persistent visitorId; kids gets a fresh per-tap random key (COPPA: no device linking).
     if (!kids && !visitorId) return;
     setMoreRequested(true);
-    if (kids) markKidsRequest(id as string);
     const deviceId = kids ? genUuid() : visitorId;
     track('more_requested', { category: id, ...(kids ? {} : { visitor_id: visitorId }) });
     // Native has no document origin so the base URL must be absolute (same pattern as lib/votes.ts).
     const base = Platform.OS === 'web' && typeof window !== 'undefined' ? '' : SITE_URL;
     try {
-      await fetch(`${base}/api/request-more`, {
+      const res = await fetch(`${base}/api/request-more`, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ eventId: `more-requested:${deviceId}:${id}`, categoryId: id }),
       });
-    } catch {}
+      if (res.ok) {
+        if (kids) markKidsRequest(id as string);
+      } else {
+        setMoreRequested(false);
+      }
+    } catch {
+      setMoreRequested(false);
+    }
   }, [id, visitorId, moreRequested]);
 
   if (!category) {

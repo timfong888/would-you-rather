@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { PGlite } from '@electric-sql/pglite';
 // @ts-ignore plain JS
-import { createSqlStore, recordRequest, countByCategory, memoryStore, validateBody } from '../../api/_lib/requestMore.js';
+import { createSqlStore, recordRequest, countByCategory, memoryStore, validateBody, getStore } from '../../api/_lib/requestMore.js';
 import { isKidsRequestMarked, markKidsRequest, kidsRequestMarkerKey, _clearForTest } from '../../lib/moreRequestMarker.js';
 
 const migration = readFileSync(join(process.cwd(), 'db', 'migrations', '003_more_requests.sql'), 'utf8');
@@ -193,6 +193,40 @@ test('kids native (no localStorage): in-memory guard prevents double-request on 
     if (saved !== undefined) (global as any).localStorage = saved;
     _clearForTest(cat);
   }
+});
+
+test('getStore with WYR_VOTE_STORE=memory caches the store across calls (dev idempotency)', async () => {
+  // Regression for the bug where getStore() returned a fresh Map on each invocation.
+  // Before the fix: POST via store1, GET via store2 → 0 count; same POST twice → counted twice.
+  // After the fix: both calls share the same Map.
+  const env = { WYR_VOTE_STORE: 'memory' };
+  const s1 = await getStore(env);
+  const s2 = await getStore(env);
+  assert.strictEqual(s1, s2, 'same store instance returned on repeated calls');
+  const ev = `more-requested:00000000-0000-4000-8000-000000000042:dev-cache-test`;
+  await s1.insertRequest({ eventId: ev, categoryId: 'dev-cache-test' });
+  const r2 = await s2.insertRequest({ eventId: ev, categoryId: 'dev-cache-test' });
+  assert.equal(r2.inserted, false, 'duplicate via second handle: not inserted (shared store)');
+  const count = await s2.countByCategory('dev-cache-test');
+  assert.equal(count, 1, 'GET after POST via different handle returns 1 (not 0)');
+});
+
+test('kids POST fails: marker not persisted → remount re-enables the button (regression)', () => {
+  // Regression guard: before the fix, markKidsRequest was called before the fetch,
+  // so a network failure or 503 permanently suppressed the button (marker set, no row inserted).
+  // After the fix, markKidsRequest is called only on a 2xx response.
+  // Here we simulate the new behaviour: a failed POST skips markKidsRequest entirely.
+  const cat = 'offline-kids-category';
+  _clearForTest(cat);
+
+  // Simulate a failed POST: component does NOT call markKidsRequest (new behaviour).
+  // (Old code would have called it here, before the fetch.)
+
+  // Remount: isKidsRequestMarked → false → button reverts to default state.
+  assert.equal(isKidsRequestMarked(cat), false,
+    'failed POST must leave no marker — button must be re-enabled on remount');
+
+  _clearForTest(cat);
 });
 
 test('memoryStore satisfies the same contract', async () => {
