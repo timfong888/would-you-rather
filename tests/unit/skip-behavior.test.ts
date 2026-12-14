@@ -139,7 +139,12 @@ describe('navigateForSkip — behavioral (mocked push)', () => {
   });
 });
 
-// Source audit: handleSkip records no vote (retained as regression guard)
+// Source audit: component wiring and no-vote guarantee
+//
+// The project uses source-based wiring audits throughout (see settings-screen.test.ts,
+// navigation.test.ts). These tests prove the full chain:
+//   onPress={handleSkip} → handleSkip() → navigateForSkip() → router.push(url)
+// Combined with the navigateForSkip behavioral tests above, the entire Skip path is covered.
 const APP_ROOT = path.resolve(__dirname, '../../app');
 const gameSrc = fs.readFileSync(path.join(APP_ROOT, 'game/[id].tsx'), 'utf8');
 
@@ -153,5 +158,55 @@ describe('skip records no vote', () => {
     assert.ok(!slice.includes('castVote'), 'handleSkip must not call castVote');
     assert.ok(!slice.includes('confirmChoice'), 'handleSkip must not call confirmChoice');
     assert.ok(!slice.includes('markAnswered'), 'handleSkip must not call markAnswered');
+  });
+});
+
+describe('Skip button component wiring (source audit — same technique as settings-screen.test.ts)', () => {
+  // Establish a helper: extract the handleSkip function body
+  function skipHandlerBody(): string {
+    const handleSkipIdx = gameSrc.indexOf('const handleSkip');
+    const handleConfirmIdx = gameSrc.indexOf('const handleConfirm');
+    assert.ok(handleSkipIdx >= 0, 'game/[id].tsx must define const handleSkip');
+    const end = handleConfirmIdx > handleSkipIdx ? handleConfirmIdx : handleSkipIdx + 600;
+    return gameSrc.slice(handleSkipIdx, end);
+  }
+
+  // Extract the Skip button JSX block: from its render guard to the closing Pressable tag
+  function skipButtonBlock(): string {
+    const renderConditionMatch = /\(\s*nextQuestion\s*\|{2}\s*isLastInCategory\s*\)\s*&&\s*\([\s\S]*?<\/Pressable>/.exec(gameSrc);
+    assert.ok(renderConditionMatch, 'game/[id].tsx: could not locate the Skip Pressable render block; it must begin with (nextQuestion || isLastInCategory) && (');
+    return renderConditionMatch[0];
+  }
+
+  test('Skip button (Pressable) is wired to handleSkip via onPress', () => {
+    const block = skipButtonBlock();
+    assert.match(
+      block,
+      /onPress=\{handleSkip\}/,
+      'Skip Pressable must have onPress={handleSkip} — do not inline or replace with another handler',
+    );
+  });
+
+  test('Skip button renders in the pre-answer state: render condition is (nextQuestion || isLastInCategory)', () => {
+    const skipButtonMatch = /\(\s*nextQuestion\s*\|{2}\s*isLastInCategory\s*\)\s*&&/.exec(gameSrc);
+    assert.ok(
+      skipButtonMatch,
+      'game/[id].tsx: Skip render condition must be (nextQuestion || isLastInCategory) — not gated on !nextLocked (issue 545)',
+    );
+  });
+
+  test('handleSkip is entirely delegated to navigateForSkip (pure-function helper already tested above)', () => {
+    const body = skipHandlerBody();
+    assert.ok(
+      body.includes('navigateForSkip('),
+      'handleSkip must delegate to navigateForSkip — if the call is gone, routing is broken',
+    );
+  });
+
+  test('handleSkip passes isLastInCategory, nextLocked, and nextQuestion to navigateForSkip', () => {
+    const body = skipHandlerBody();
+    assert.ok(body.includes('isLastInCategory'), 'handleSkip must pass isLastInCategory to navigateForSkip (controls terminal route)');
+    assert.ok(body.includes('nextLocked'), 'handleSkip must pass nextLocked to navigateForSkip (controls upgrade-page route)');
+    assert.ok(body.includes('nextQuestion'), 'handleSkip must pass nextQuestion to navigateForSkip (controls next-question route)');
   });
 });
