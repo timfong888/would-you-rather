@@ -11,12 +11,13 @@
  *   - isLastInCategory → /complete (the P1 terminal route)
  *   - no catId / no next → browse fallback
  *   - handleSkip source does not call castVote / confirmChoice / markAnswered
+ *   - navigateForSkip behavioral: invokes push with correct URL for each scenario
  */
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import { computeSkipDestination, type SkipContext } from '../../lib/skipRoute';
+import { computeSkipDestination, navigateForSkip, type SkipContext } from '../../lib/skipRoute';
 
 const Q_NEXT = { id: 'hl-2' };
 const CAT = 'high-life';
@@ -70,7 +71,75 @@ describe('computeSkipDestination — routing', () => {
   });
 });
 
-// Source audit: handleSkip records no vote
+// --- navigateForSkip behavioral tests (P1 fix: exercises the function, not just source text) ---
+
+const BROWSE_FN = (catId: string | null | undefined) => (catId === 'kids-category' ? '/kids' : '/');
+
+describe('navigateForSkip — behavioral (mocked push)', () => {
+  test('normal: pushes /game/<id>?cat=<catId>&idx=<n>', () => {
+    const pushed: string[] = [];
+    navigateForSkip(base, (url) => pushed.push(url), BROWSE_FN);
+    assert.equal(pushed.length, 1);
+    assert.equal(pushed[0], `/game/${Q_NEXT.id}?cat=${CAT}&idx=2`);
+  });
+
+  test('isLastInCategory: pushes /complete/<catId>?q=<id>, never calls a vote path', () => {
+    const pushed: string[] = [];
+    navigateForSkip({ ...base, isLastInCategory: true, nextQuestion: null }, (url) => pushed.push(url), BROWSE_FN);
+    assert.equal(pushed.length, 1, 'exactly one push');
+    assert.ok(pushed[0].startsWith(`/complete/${CAT}`), `expected /complete/${CAT}..., got ${pushed[0]}`);
+    assert.ok(pushed[0].includes(`q=${Q_CURRENT}`), `URL must include q= for question id, got ${pushed[0]}`);
+    // navigateForSkip accepts only push + browseFn — no vote callback injected, so no vote can fire
+  });
+
+  test('nextLocked: pushes /unlock/<catId>', () => {
+    const pushed: string[] = [];
+    navigateForSkip({ ...base, nextLocked: true }, (url) => pushed.push(url), BROWSE_FN);
+    assert.equal(pushed.length, 1);
+    assert.equal(pushed[0], `/unlock/${CAT}`);
+  });
+
+  test('endsFreeSet: pushes /complete/<catId>?q=<id>', () => {
+    const pushed: string[] = [];
+    navigateForSkip({ ...base, endsFreeSet: true }, (url) => pushed.push(url), BROWSE_FN);
+    assert.equal(pushed.length, 1);
+    assert.ok(pushed[0].startsWith(`/complete/${CAT}`), `expected /complete/${CAT}..., got ${pushed[0]}`);
+  });
+
+  test('no catId, no nextQuestion: calls browseFn fallback', () => {
+    const pushed: string[] = [];
+    navigateForSkip({ ...base, catId: null, nextQuestion: null }, (url) => pushed.push(url), BROWSE_FN);
+    assert.equal(pushed.length, 1);
+    assert.equal(pushed[0], '/');
+  });
+
+  test('kids category browse fallback returns /kids, not /', () => {
+    const pushed: string[] = [];
+    navigateForSkip({ ...base, catId: 'kids-category', nextQuestion: null }, (url) => pushed.push(url), BROWSE_FN);
+    assert.equal(pushed.length, 1);
+    assert.equal(pushed[0], '/kids');
+  });
+
+  test('never pushes a vote URL (/vote, ?voted=, castVote) for any skip scenario', () => {
+    const scenarios: SkipContext[] = [
+      base,
+      { ...base, nextLocked: true },
+      { ...base, isLastInCategory: true, nextQuestion: null },
+      { ...base, endsFreeSet: true },
+      { ...base, catId: null, nextQuestion: null },
+    ];
+    for (const ctx of scenarios) {
+      const pushed: string[] = [];
+      navigateForSkip(ctx, (url) => pushed.push(url), BROWSE_FN);
+      for (const url of pushed) {
+        assert.ok(!url.includes('voted='), `skip must not push a vote URL, got ${url}`);
+        assert.ok(!url.includes('/vote'), `skip must not push a vote URL, got ${url}`);
+      }
+    }
+  });
+});
+
+// Source audit: handleSkip records no vote (retained as regression guard)
 const APP_ROOT = path.resolve(__dirname, '../../app');
 const gameSrc = fs.readFileSync(path.join(APP_ROOT, 'game/[id].tsx'), 'utf8');
 
