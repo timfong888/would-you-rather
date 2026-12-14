@@ -161,6 +161,7 @@ export default function GameScreen() {
   }, [question?.id, restoredChoice]);
 
   const [boringFlagged, setBoringFlagged] = useState(false);
+  const boringInFlight = useRef(false);
   useEffect(() => {
     setBoringFlagged(question ? hasBoringFlag(question.id) : false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -450,9 +451,14 @@ export default function GameScreen() {
   };
 
   const handleBoring = useCallback(async () => {
-    if (!question || boringFlagged) return;
-    await flagBoring(question.id);
-    setBoringFlagged(hasBoringFlag(question.id));
+    if (!question || boringFlagged || boringInFlight.current) return;
+    boringInFlight.current = true;
+    try {
+      await flagBoring(question.id);
+      setBoringFlagged(hasBoringFlag(question.id));
+    } finally {
+      boringInFlight.current = false;
+    }
   }, [question?.id, boringFlagged]);
 
   // Real percentages only, from the server, at or above the vote threshold.

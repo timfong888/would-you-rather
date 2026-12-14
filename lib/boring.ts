@@ -9,9 +9,13 @@ import { getOrCreateVisitorId } from '@/lib/analytics';
 import { isKidsQuestion } from '@/lib/kidsPaths';
 
 const BORING_KEY = 'wyr_boring_v1'; // localStorage: { [questionId]: true }
+// sessionStorage for kids on web — ephemeral (tab-scoped), not a persistent device identifier (COPPA).
+const BORING_SESSION_KEY = 'brs_v1';
 
-// In-memory dedup for kids questions — no persistent storage (COPPA).
+// In-memory dedup for kids questions — covers in-flight dedup within the current page load.
 const kidsFlagged = new Set<string>();
+// In-memory fallback for non-web (native) adults where localStorage is unavailable.
+const nativeFlagged = new Set<string>();
 
 function apiBase(): string {
   return Platform.OS === 'web' && typeof window !== 'undefined' ? '' : SITE_URL;
@@ -30,19 +34,44 @@ function readFlagged(): Record<string, true> {
 function writeFlagged(questionId: string, kids: boolean): void {
   if (kids) {
     kidsFlagged.add(questionId);
+    // Persist in sessionStorage so dedup survives a page reload within the same browser session.
+    if (Platform.OS === 'web' && typeof sessionStorage !== 'undefined') {
+      try {
+        const stored = JSON.parse(sessionStorage.getItem(BORING_SESSION_KEY) ?? '{}');
+        sessionStorage.setItem(BORING_SESSION_KEY, JSON.stringify({ ...stored, [questionId]: true }));
+      } catch {
+        // sessionStorage unavailable: in-memory only
+      }
+    }
     return;
   }
-  if (Platform.OS !== 'web' || typeof localStorage === 'undefined') return;
+  if (Platform.OS !== 'web' || typeof localStorage === 'undefined') {
+    // Native (iOS/Android) or non-web environment: keep the flag in memory so the
+    // button shows "Boring — noted" for the rest of the session.
+    nativeFlagged.add(questionId);
+    return;
+  }
   try {
     localStorage.setItem(BORING_KEY, JSON.stringify({ ...readFlagged(), [questionId]: true }));
   } catch {
-    // storage unavailable: dedup falls back to server
+    nativeFlagged.add(questionId); // localStorage unavailable: in-memory fallback
   }
 }
 
 /** Returns true if this device has already flagged the question as boring. */
 export function hasBoringFlag(questionId: string): boolean {
-  if (isKidsQuestion(questionId)) return kidsFlagged.has(questionId);
+  if (isKidsQuestion(questionId)) {
+    if (kidsFlagged.has(questionId)) return true;
+    // Check sessionStorage so a reload within the same browser session is deduplicated.
+    if (Platform.OS === 'web' && typeof sessionStorage !== 'undefined') {
+      try {
+        const stored = JSON.parse(sessionStorage.getItem(BORING_SESSION_KEY) ?? '{}');
+        return !!stored[questionId];
+      } catch {}
+    }
+    return false;
+  }
+  if (nativeFlagged.has(questionId)) return true;
   return !!readFlagged()[questionId];
 }
 
