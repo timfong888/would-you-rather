@@ -120,15 +120,15 @@ export function questionGate(input: { locked: boolean; arrivedViaShare: boolean;
  * category (not a paywall view) and anyone else is counted as a paywall view.
  *
  * When `sellable` is false (next tranche exists but is not yet in the App Store),
- * we show the unlock page so it can display the "MORE AVAILABLE SOON" state.
- * Redirecting to category in this state would create a loop when the user taps
- * the category hero pill, which always routes to /unlock/<id> (#551).
+ * redirect to the category rather than showing a paywall with no purchase path.
+ * The category hero pill is hidden when !sellable, so no route into the unlock
+ * page exists in that state (#551).
  */
 export type PaywallEntry = 'wait' | 'to-category' | 'track-view';
 
 export function paywallEntry(input: { entitlementsLoaded: boolean; navReady: boolean; unlocked: boolean; sellable?: boolean }): PaywallEntry {
   if (!input.entitlementsLoaded || !input.navReady) return 'wait';
-  if (input.unlocked) return 'to-category';
+  if (input.unlocked || input.sellable === false) return 'to-category';
   return 'track-view';
 }
 

@@ -70,13 +70,13 @@ test('high-life sellable=false: isNextTrancheBuyable(k=2, native/web-no-flag) �
     true,
     'tranche 2 is buyable when WEB_FREE_UI=true (web + free-unlock flag)',
   );
-  // #551: paywallEntry with sellable=false now returns track-view (shows MORE AVAILABLE SOON),
-  // not to-category. Redirecting to category when the category hero pill is always tappable
-  // created a category → unlock → category loop (PR #553 P1 finding).
+  // #551: paywallEntry with sellable=false returns to-category.
+  // The category hero pill is hidden when !sellable, so no route into /unlock/<id> exists
+  // in that state — the redirect is safe and keeps the user on a screen with valid actions.
   assert.equal(
     paywallEntry({ entitlementsLoaded: true, navReady: true, unlocked: false, sellable: false }),
-    'track-view',
-    'non-sellable tranche must show MORE AVAILABLE SOON, not loop back to category',
+    'to-category',
+    'non-sellable tranche must redirect to category (pill is hidden, no route into unlock)',
   );
   // Web without WEB_FREE_UI (isWeb=false) also returns false — same as native.
   // Category and complete screens must pass WEB_FREE_UI (not Platform.OS === 'web') so all

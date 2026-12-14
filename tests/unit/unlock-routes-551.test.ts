@@ -17,18 +17,21 @@ const src = (path: string) => readFileSync(path, 'utf8');
 
 // ── Category page ────────────────────────────────────────────────────────────
 
-test('#551 category hero pill is always a Pressable when nextTranche exists (not gated on sellable)', () => {
+test('#551 category hero pill is a tappable Pressable only when sellable (not when !sellable)', () => {
   const code = src('app/categories/[id].tsx');
-  // The pill must render as a Pressable with openUnlock regardless of sellable.
-  // Before #551: `sellable ? (<Pressable onPress={openUnlock}…) : (<View…)`
-  // After  #551: always `<Pressable onPress={openUnlock}…`
-  assert.doesNotMatch(
+  // When sellable: pill is a Pressable routing to /unlock/<id>.
+  // When !sellable: pill shows "Available soon" (non-tappable View) — no route into unlock.
+  // This prevents the loop: !sellable pill → /unlock/<id> → paywallEntry(sellable=false) → back to /categories/<id>.
+  assert.match(
     code,
-    /sellable \? \(\s*<Pressable[\s\S]{0,120}?onPress={openUnlock}/,
-    'banner pill must NOT be gated on sellable — it must always be a Pressable',
+    /nextTranche && sellable && \(\s*<Pressable[\s\S]{0,120}?onPress={openUnlock}/,
+    'banner pill must be a Pressable only when sellable',
   );
-  // The Pressable with openUnlock must still be present.
-  assert.match(code, /{nextTranche && \(\s*<Pressable/, 'nextTranche must render a Pressable unconditionally');
+  assert.match(
+    code,
+    /nextTranche && !sellable && \(\s*<View/,
+    'when !sellable the banner must render a non-tappable View',
+  );
 });
 
 test('#551 category hero pill routes to /unlock/<catId> via openUnlock', () => {
@@ -121,35 +124,34 @@ test('#551 unlock close button uses router.back() (returns player to where they 
 
 // ── No-loop contract for !sellable state (PR #553 P1) ────────────────────────
 
-test('#551 paywallEntry does NOT redirect when !sellable and there is locked content (no cat → unlock → cat loop)', () => {
-  // Before #551: paywallEntry({ unlocked: false, sellable: false }) → 'to-category'
-  //   The category hero pill became always-tappable, so tapping sent the user to /unlock/<id>,
-  //   which immediately redirected back to /categories/<id>: a silent category→unlock→category loop.
-  // After #551: paywallEntry ignores sellable; only unlocked=true causes a redirect.
-  //   The unlock page renders "MORE AVAILABLE SOON" instead.
+test('#551 paywallEntry redirects to category when !sellable (loop prevented by hiding pill, not by routing)', () => {
+  // #551: the category hero pill is hidden when !sellable, so paywallEntry never receives a
+  // request from that code path. The redirect on sellable=false is safe — there is no pill tap
+  // to create a loop.
   assert.equal(
     paywallEntry({ entitlementsLoaded: true, navReady: true, unlocked: false, sellable: false }),
-    'track-view',
-    'paywallEntry must show the unlock page (track-view) when !sellable but content is still locked',
+    'to-category',
+    'paywallEntry redirects to category when !sellable (no pill route into unlock)',
   );
-  // unlocked=true (nothing left to sell/open) still redirects correctly.
+  // unlocked=true also redirects (fully entitled).
   assert.equal(
     paywallEntry({ entitlementsLoaded: true, navReady: true, unlocked: true, sellable: false }),
     'to-category',
   );
-  // Waits for entitlements before deciding either way.
+  // Waits for entitlements before deciding.
   assert.equal(
     paywallEntry({ entitlementsLoaded: false, navReady: true, unlocked: false, sellable: false }),
     'wait',
   );
 });
 
-test('#551 paywallEntry does not use sellable flag to decide redirection (source contract)', () => {
-  // If a future diff re-adds `input.sellable === false` to the redirect path, this test fails.
+test('#551 paywallEntry uses sellable=false to redirect (source contract — pill is hidden in this state)', () => {
+  // The sellable flag must be present in the redirect path so that if the pill code ever changes,
+  // paywallEntry still acts as a backstop against reaching the unlock page with nothing to sell.
   const code = src('lib/access.ts');
-  assert.doesNotMatch(
+  assert.match(
     code,
     /input\.sellable\s*===\s*false[\s\S]{0,30}to-category/,
-    'paywallEntry must not redirect to-category based on sellable=false (#551 loop fix)',
+    'paywallEntry must redirect to-category when sellable=false',
   );
 });
