@@ -15,6 +15,7 @@ import {
   isQuestionPublic,
   trancheSize,
 } from '../../constants/questions';
+import { TRANCHE_T2_LAST, TRANCHE_T3_LAST } from '../../lib/tranche-rule';
 import { ENTITLEMENT_ALL } from '../../lib/catalog';
 import { openTranchesFor } from '../../lib/access';
 import { adultCategories as adult, baseState as base } from './fixtures';
@@ -103,7 +104,8 @@ test('kids and teen: 5 free, tranche rule applies; premium_all opens their tranc
     assert.equal(getFreeQuestionCount(c), 5, c.id);
     const tranches = getTranches(c);
     assert.equal(tranches[0].first, 6, c.id);
-    assert.equal(tranches[tranches.length - 1].last, Math.min(n, 35), c.id);
+    const expectedLast = n >= TRANCHE_T3_LAST ? TRANCHE_T3_LAST : Math.min(n, TRANCHE_T2_LAST);
+    assert.equal(tranches[tranches.length - 1].last, expectedLast, c.id);
     const setOf = (a: unknown) => a as ReadonlySet<number>;
     assert.equal(setOf(openTranchesFor(base, c)).size, 0, c.id);
     // cat_<id>_1 = new tranche-1 entitlement; opens only q6-q20 (tranche 1)

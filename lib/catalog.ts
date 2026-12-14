@@ -9,7 +9,7 @@
  * Identifiers are identical in RevenueCat (Test Store), App Store Connect and
  * Google Play, so changing one is a catalog migration, not a code tweak.
  */
-import { CATEGORIES, hasPaidContent, getCategoryQuestions } from '@/constants/questions';
+import { CATEGORIES, hasPaidContent, getCategoryQuestions, T3_SELLABLE } from '@/constants/questions';
 import { IOS_V1_EXCLUDED_CATEGORIES } from '@/constants/iosV1';
 import type { CategoryDef, CategoryId } from '@/constants/questions';
 import {
@@ -106,7 +106,7 @@ export function buildCatalog(categories: CategoryDef[] = CATEGORIES): CatalogPro
   ];
   for (const c of paidCategories(categories)) {
     const n = getCategoryQuestions(c.id).length;
-    const tranches = computeTranches(n);
+    const tranches = computeTranches(n).filter((t) => t.k < 3 || T3_SELLABLE);
     for (const t of tranches) {
       products.push({
         productId: trancheProductId(c.id, t.k),
