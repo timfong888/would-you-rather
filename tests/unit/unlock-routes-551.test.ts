@@ -68,10 +68,11 @@ test('#551 game screen fallback Unlock button routes to /unlock/<catId>', () => 
     'game screen fallback button must replace to /unlock/<catId>');
 });
 
-test('#551 game handleNext routes locked next question to /unlock/<catId>', () => {
+test('#551 game handleNext routes locked next question toward /unlock/<catId>', () => {
   const code = src('app/game/[id].tsx');
-  assert.match(code, /nextLocked[\s\S]{0,80}router\.push\(`\/unlock\/\$\{catId\}`\)/,
-    'handleNext must push /unlock/<catId> when nextLocked');
+  // Route may be direct or conditional on sellable — both include the /unlock/ path.
+  assert.match(code, /nextLocked[\s\S]{0,120}\/unlock\/\$\{catId\}/,
+    'handleNext must include /unlock/<catId> route when nextLocked');
 });
 
 // ── Complete screen ──────────────────────────────────────────────────────────
@@ -84,18 +85,20 @@ test('#551 complete upsell card routes to /unlock/<id>', () => {
 
 // ── Results screen ───────────────────────────────────────────────────────────
 
-test('#551 results handleNextQuestion routes locked next question to /unlock/<cat>', () => {
+test('#551 results handleNextQuestion routes locked next question toward /unlock/<cat>', () => {
   const code = src('app/results/[id].tsx');
-  assert.match(code, /nextLocked[\s\S]{0,80}router\.push\(`\/unlock\/\$\{cat\}`\)/,
-    'results handleNextQuestion must push /unlock/<cat> when nextLocked');
+  // Route may be direct or conditional on sellable — both include the /unlock/ path.
+  assert.match(code, /nextLocked[\s\S]{0,120}\/unlock\/\$\{cat\}/,
+    'results handleNextQuestion must include /unlock/<cat> route when nextLocked');
 });
 
 // ── Feed screen ──────────────────────────────────────────────────────────────
 
-test('#551 feed handlePlay routes locked question to /unlock/<category>', () => {
+test('#551 feed handlePlay routes locked question toward /unlock/<category>', () => {
   const code = src('app/feed/index.tsx');
-  assert.match(code, /isQuestionLocked[\s\S]{0,120}router\.push\(`\/unlock\/\$\{q\.category\}`\)/,
-    'feed handlePlay must push /unlock/<category> for locked questions');
+  // The route may be direct or conditional on sellable — both include the /unlock/ path.
+  assert.match(code, /isQuestionLocked[\s\S]{0,500}\/unlock\/\$\{q\.category\}/,
+    'feed handlePlay must include /unlock/<category> route for locked questions');
 });
 
 // ── Unlock screen ────────────────────────────────────────────────────────────
@@ -153,5 +156,62 @@ test('#551 paywallEntry uses sellable=false to redirect (source contract — pil
     code,
     /input\.sellable\s*===\s*false[\s\S]{0,30}to-category/,
     'paywallEntry must redirect to-category when sellable=false',
+  );
+});
+
+// ── P1 fixes: all non-hero routes must also check sellable before entering unlock ──
+
+test('#551 P1 category question row guards openUnlock() with sellable flag', () => {
+  // The hero pill fix (above) is not enough: locked question rows in the same screen
+  // also call openUnlock() on tap. When !sellable, those rows must NOT route to /unlock/<id>.
+  // After fix: isLocked branch checks sellable before calling openUnlock().
+  const code = src('app/categories/[id].tsx');
+  assert.match(
+    code,
+    /isLocked\b[\s\S]{0,50}sellable[\s\S]{0,50}openUnlock\(\)/,
+    'question row onPress must check sellable before calling openUnlock()',
+  );
+});
+
+test('#551 P1 game handleNext checks sellable before routing to unlock', () => {
+  // handleNext pushes /unlock/<catId> when nextLocked, but must not do so when !sellable:
+  // the paywall would immediately bounce back to the category.
+  const code = src('app/game/[id].tsx');
+  assert.match(
+    code,
+    /if \(nextLocked\)[\s\S]{0,120}sellable/,
+    'game handleNext must check sellable when nextLocked before routing to unlock',
+  );
+});
+
+test('#551 P1 game handleSkip checks sellable before routing to unlock', () => {
+  const code = src('app/game/[id].tsx');
+  // handleSkip has the same nextLocked branch; it must also be guarded.
+  // Both handleNext and handleSkip use: router.push(sellable ? `/unlock/...` : `/categories/...`)
+  const sellableConditionals = (code.match(/router\.push\(sellable \? `\/unlock\//g) ?? []).length;
+  assert.ok(
+    sellableConditionals >= 2,
+    `expected ≥2 sellable-conditional unlock pushes (handleNext + handleSkip); found ${sellableConditionals}`,
+  );
+});
+
+test('#551 P1 results handleNextQuestion checks sellable before routing to unlock', () => {
+  const code = src('app/results/[id].tsx');
+  assert.match(
+    code,
+    /if \(nextLocked\)[\s\S]{0,120}sellable/,
+    'results handleNextQuestion must check sellable when nextLocked before routing to unlock',
+  );
+});
+
+test('#551 P1 feed handlePlay checks sellable before routing to unlock', () => {
+  // handlePlay in the feed screen routes locked questions straight to /unlock/<category>.
+  // When !sellable the paywall bounces back — route to categories instead.
+  const code = src('app/feed/index.tsx');
+  // isQuestionLocked(cat, idx, ...) to `sellable` is ~165 chars; allow 200 for whitespace variation.
+  assert.match(
+    code,
+    /isQuestionLocked\(cat,[\s\S]{0,200}sellable/,
+    'feed handlePlay must check sellable before routing to unlock',
   );
 });

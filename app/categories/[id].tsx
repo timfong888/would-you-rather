@@ -205,7 +205,7 @@ export default function CategoryScreen() {
             <Pressable
               onPress={() => {
                 if (isLocked) {
-                  openUnlock();
+                  if (sellable) openUnlock();
                 } else {
                   handlePlay(idx);
                 }

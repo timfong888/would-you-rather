@@ -11,18 +11,20 @@ import {
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { browseHrefFor } from '@/lib/browse';
 import { FONTS, SPACING, RADIUS, type ThemeColors } from '@/constants/theme';
-import { getQuestionById, getCategoryById, getCategoryQuestions, isKidsCategoryId, isQuestionLocked, endsOpenSet } from '@/constants/questions';
+import { getQuestionById, getCategoryById, getCategoryQuestions, isKidsCategoryId, isQuestionLocked, endsOpenSet, getNextTranche, isNextTrancheBuyable } from '@/constants/questions';
 import type { CategoryId } from '@/constants/questions';
 import VoteBar from '@/components/VoteBar';
 import { useTally } from '@/lib/useTally';
 import { INVITE_TITLE, INVITE_TEXT } from '@/lib/results';
 import { useThemedStyles } from '@/contexts/ThemeContext';
-import { useUnlocked } from '@/contexts/UnlockedContext';
+import { useUnlocked, WEB_FREE_UNLOCK } from '@/contexts/UnlockedContext';
 import { useAnalytics } from '@/contexts/AnalyticsContext';
 import { track, buildShareUrl } from '@/lib/analytics';
 import { nativeShareOptions } from '@/lib/shareQuestion';
 import { SHARE_PROMPT, sharePrompt } from '@/lib/shareInvite';
 import { SITE_URL } from '@/constants/config';
+
+const WEB_FREE_UI = Platform.OS === 'web' && process.env.EXPO_PUBLIC_WEB_FREE_UNLOCK === '1' && WEB_FREE_UNLOCK;
 
 export default function ResultsScreen() {
   const { id, voted, cat } = useLocalSearchParams<{ id: string; voted: string; cat: string }>();
@@ -228,6 +230,9 @@ export default function ResultsScreen() {
   // which celebrates on the complete screen (with the upsell).
   const nextLocked = !!(category && nextQuestion && isQuestionLocked(category, currentIdx + 1, openTranches(category)));
   const endsFreeSet = !!category && endsOpenSet(category, currentIdx, openTranches(category));
+  const catAccess = category ? openTranches(category) : false;
+  const catNextTranche = category ? getNextTranche(category, catAccess) : undefined;
+  const sellable = catNextTranche === undefined || (!!category && isNextTrancheBuyable(category, catNextTranche, WEB_FREE_UI));
   const handleNextQuestion = () => {
     if (!nextQuestion || !cat) return;
     if (endsFreeSet) {
@@ -235,7 +240,7 @@ export default function ResultsScreen() {
       return;
     }
     if (nextLocked) {
-      router.push(`/unlock/${cat}`);
+      router.push(sellable ? `/unlock/${cat}` : `/categories/${cat}`);
       return;
     }
     router.push(`/game/${nextQuestion.id}?cat=${cat}&idx=${currentIdx + 1}`);
