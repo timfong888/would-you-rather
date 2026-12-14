@@ -141,7 +141,7 @@ export default function CategoryScreen() {
           </>
         )}
 
-        {nextTranche && (sellable ? (
+        {nextTranche && sellable && (
           <Pressable
             onPress={openUnlock}
             accessibilityRole="button"
@@ -150,11 +150,12 @@ export default function CategoryScreen() {
           >
             <Text style={styles.trialBannerText}>{bannerText}</Text>
           </Pressable>
-        ) : (
+        )}
+        {nextTranche && !sellable && (
           <View style={styles.trialBanner}>
-            <Text style={styles.trialBannerText}>{bannerText}</Text>
+            <Text style={styles.trialBannerText}>Available soon</Text>
           </View>
-        ))}
+        )}
         {paid && !nextTranche && (
           <View style={[styles.trialBanner, styles.unlockedBanner]}>
             <Text style={[styles.trialBannerText, styles.unlockedBannerText]}>
@@ -207,7 +208,7 @@ export default function CategoryScreen() {
             <Pressable
               onPress={() => {
                 if (isLocked) {
-                  openUnlock();
+                  if (sellable) openUnlock();
                 } else {
                   handlePlay(idx);
                 }
@@ -246,7 +247,7 @@ export default function CategoryScreen() {
               )}
               {isLocked && (
                 <View style={styles.unlockHint}>
-                  <Text style={styles.unlockHintText}>Unlock</Text>
+                  <Text style={styles.unlockHintText}>{sellable ? 'Unlock' : 'Available soon'}</Text>
                 </View>
               )}
               {isAnswered && (
