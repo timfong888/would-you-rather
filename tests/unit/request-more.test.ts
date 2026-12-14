@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import { PGlite } from '@electric-sql/pglite';
 // @ts-ignore plain JS
 import { createSqlStore, recordRequest, countByCategory, memoryStore } from '../../api/_lib/requestMore.js';
-import { isKidsRequestMarked, markKidsRequest, kidsRequestMarkerKey } from '../../lib/moreRequestMarker.js';
+import { isKidsRequestMarked, markKidsRequest, kidsRequestMarkerKey, _clearForTest } from '../../lib/moreRequestMarker.js';
 
 const migration = readFileSync(join(process.cwd(), 'db', 'migrations', '003_more_requests.sql'), 'utf8');
 
@@ -104,6 +104,7 @@ test('kids localStorage marker: remount twice → one request', () => {
   assert.equal(isKidsRequestMarked('high-life'), false, 'other category not affected');
 
   delete (global as any).localStorage;
+  _clearForTest(cat);
 });
 
 test('kids taps use distinct random event_ids so each tap counts separately', async () => {
@@ -116,6 +117,24 @@ test('kids taps use distinct random event_ids so each tap counts separately', as
 
   const c = await countByCategory({ store, categoryId: 'giggle-factory' });
   assert.equal((c.body as any).count, 2, 'each kids tap with its own UUID produces a distinct count');
+});
+
+test('kids native (no localStorage): in-memory guard prevents double-request on remount', () => {
+  // On React Native, localStorage is undefined. The module-level Set must block a
+  // second isKidsRequestMarked call after markKidsRequest — the remount scenario.
+  const cat = 'road-trip-rally';
+  _clearForTest(cat);
+  const saved = (global as any).localStorage;
+  delete (global as any).localStorage;
+  try {
+    assert.equal(isKidsRequestMarked(cat), false, 'initial: not marked');
+    markKidsRequest(cat);
+    // Simulate remount: component calls isKidsRequestMarked again at useState init
+    assert.equal(isKidsRequestMarked(cat), true, 'after mark without localStorage: in-memory set must block remount');
+  } finally {
+    if (saved !== undefined) (global as any).localStorage = saved;
+    _clearForTest(cat);
+  }
 });
 
 test('memoryStore satisfies the same contract', async () => {
