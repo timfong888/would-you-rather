@@ -411,9 +411,11 @@ export default function GameScreen() {
     if (typeof window !== 'undefined') window.location.href = appStoreUrl({ campaign: shareCampaign(isKidsCategory) });
   };
 
-  // Skip is hidden in the UI when the next question is locked, but keep the
-  // routing consistent with handleNext in case that changes.
   const handleSkip = () => {
+    if (isLastInCategory && catId) {
+      router.push(`/complete/${catId}?q=${id}`);
+      return;
+    }
     if (nextQuestion && catId) {
       if (endsFreeSet) {
         router.push(`/complete/${catId}?q=${id}`);
@@ -588,7 +590,7 @@ export default function GameScreen() {
               </Pressable>
             )}
 
-            {nextQuestion && (
+            {(nextQuestion || isLastInCategory) && (
               <Pressable
                 onPress={handleSkip}
                 accessibilityRole="button"

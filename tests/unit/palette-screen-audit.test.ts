@@ -139,21 +139,37 @@ for (const filePath of COMPONENTS_AND_SCREENS) {
 
 // ---- UX regression guards --------------------------------------------------
 
-// Skip button (issue 545): must not be gated on !nextLocked.
-// When the next question is locked, skip should still be visible and route via
-// handleSkip() which already handles the locked case. Gating on !nextLocked hides
-// the skip for free-tier users on the last free question of a category.
-describe('game screen skip button: not gated on !nextLocked (issue 545)', () => {
+// Skip button (issue 545):
+//   1. Must not be gated on !nextLocked (hides it when next is paywalled)
+//   2. Must render when isLastInCategory=true (nextQuestion=null on the terminal question)
+//   3. handleSkip() must route to /complete when isLastInCategory (not browseHrefFor)
+describe('game screen skip button regressions (issue 545)', () => {
   const gameSrc = fs.readFileSync(path.join(APP_ROOT, 'game/[id].tsx'), 'utf8');
 
   test('skip render block does not contain !nextLocked guard', () => {
-    // Acceptable: `nextLocked` may appear in routing logic inside handleSkip().
-    // Forbidden: the JSX render condition `nextQuestion && !nextLocked` that hides
-    // the Skip button when the next question is behind the paywall.
     const forbidden = /nextQuestion\s*&&\s*!nextLocked/;
     assert.ok(
       !forbidden.test(gameSrc),
       'game/[id].tsx: skip button is still gated on !nextLocked — remove the !nextLocked guard from the render condition (issue 545)',
+    );
+  });
+
+  test('skip render condition includes isLastInCategory (shows on final question)', () => {
+    // Forbidden: `{nextQuestion && (` alone — hides skip when nextQuestion=null
+    // on the last question of a category.
+    const onlyNextQuestion = /\{nextQuestion\s*&&\s*\(/;
+    assert.ok(
+      !onlyNextQuestion.test(gameSrc),
+      'game/[id].tsx: skip render condition is gated only on nextQuestion — add isLastInCategory so skip shows on the final question (issue 545)',
+    );
+  });
+
+  test('handleSkip has explicit isLastInCategory branch routing to /complete', () => {
+    const handleSkipIdx = gameSrc.indexOf('handleSkip');
+    const slice = handleSkipIdx >= 0 ? gameSrc.slice(handleSkipIdx, handleSkipIdx + 600) : '';
+    assert.ok(
+      /isLastInCategory/.test(slice),
+      'game/[id].tsx: handleSkip has no isLastInCategory branch — skip on the final question falls through to browseHrefFor instead of /complete/ (issue 545)',
     );
   });
 });
