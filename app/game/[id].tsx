@@ -36,6 +36,7 @@ import { sharePrompt } from '@/lib/shareInvite';
 import { decodeFriend, matchOutcome, pickLine, headingFor, verdictFor, shareText, uiText, matchEvent } from '@/lib/matchShare';
 import { castVote, fetchTally, getLockedChoice } from '@/lib/votes';
 import { reconcileChoice } from '@/lib/votes-core';
+import { flagBoring, hasBoringFlag } from '@/lib/boring';
 import { formatResult, INVITE_TITLE, INVITE_TEXT, type ResultDisplay } from '@/lib/results';
 import { APP_STORE_LIVE, appStoreUrl, shareCampaign, isIphoneBrowser } from '@/lib/appStore';
 import { recipientEvents, recipientIntro, theyPickedLine, type RecipientAction } from '@/lib/recipient';
@@ -158,6 +159,12 @@ export default function GameScreen() {
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [question?.id, restoredChoice]);
+
+  const [boringFlagged, setBoringFlagged] = useState(false);
+  useEffect(() => {
+    setBoringFlagged(question ? hasBoringFlag(question.id) : false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [question?.id]);
 
   // Every hook must run before the early returns below: revoking owner access
   // while this screen is mounted flips `mustRedirect` and the next render
@@ -441,6 +448,12 @@ export default function GameScreen() {
   const handleLeaveCategory = () => {
     router.push(browseHrefFor(catId));
   };
+
+  const handleBoring = useCallback(async () => {
+    if (!question || boringFlagged) return;
+    setBoringFlagged(true);
+    await flagBoring(question.id);
+  }, [question?.id, boringFlagged]);
 
   // Real percentages only, from the server, at or above the vote threshold.
   const pctFor = (label: 'A' | 'B'): number | undefined =>
@@ -768,6 +781,23 @@ export default function GameScreen() {
             </Pressable>
             </>
             )}
+
+            {/* Boring signal (#539): visible after answering, one tap per device per question */}
+            <Pressable
+              onPress={handleBoring}
+              disabled={boringFlagged}
+              accessibilityRole="button"
+              accessibilityLabel={boringFlagged ? 'You flagged this question as boring' : 'Flag this question as boring'}
+              hitSlop={{ top: 12, bottom: 12, left: 16, right: 16 }}
+              style={({ pressed }) => [
+                styles.boringButton,
+                pressed && !boringFlagged && { opacity: 0.6 },
+              ]}
+            >
+              <Text style={[styles.boringText, boringFlagged && styles.boringTextFlagged]}>
+                {boringFlagged ? '😴 Boring — noted' : '😴 Boring'}
+              </Text>
+            </Pressable>
 
           </>
         )}
@@ -1115,6 +1145,23 @@ function makeStyles(colors: ThemeColors) {
       ...Platform.select({
         web: { cursor: 'pointer' },
       }),
+    },
+    boringButton: {
+      alignItems: 'center',
+      paddingVertical: SPACING.sm,
+      marginTop: SPACING.xs,
+      minHeight: 44,
+      justifyContent: 'center',
+      ...Platform.select({
+        web: { cursor: 'pointer' },
+      }),
+    },
+    boringText: {
+      color: colors.textMuted,
+      fontSize: FONTS.sizes.sm,
+    },
+    boringTextFlagged: {
+      color: colors.textSecondary,
     },
   });
 }
