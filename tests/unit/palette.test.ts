@@ -187,7 +187,9 @@ for (const isDark of [true, false]) {
 }
 
 // Theme typography: textSecondary must meet 4.5:1 on the page background.
-// This is used for "QUESTION X OF Y", nav links, disclosure text, etc.
+// Covers: "QUESTION X OF Y", "← All Categories", nav links, disclosure
+// ("Your answer is recorded anonymously…"), hint ("Tap an option…"),
+// and "✕ Leave Category" — all use colors.textSecondary on page background.
 describe('theme textSecondary contrast', () => {
   test('dark textSecondary vs dark bg >= 4.5:1', () => {
     const ratio = contrastRatio(DARK_COLORS.textSecondary, DARK_BG);
@@ -202,6 +204,30 @@ describe('theme textSecondary contrast', () => {
     assert.ok(
       ratio >= 4.5,
       `light textSecondary ${LIGHT_COLORS.textSecondary} on ${LIGHT_BG} = ${ratio.toFixed(2)}:1 (need 4.5)`,
+    );
+  });
+});
+
+// Disabled confirm button ("PICK AN OPTION FIRST"):
+// background = colors.surfaceLight, text = colors.textSecondary.
+// This fails on main where textMuted (#9090A8 / #7070A0) is used instead.
+const LIGHT_SURFACE_LIGHT = '#EDD5E8'; // LIGHT_COLORS.surfaceLight
+const DARK_SURFACE_LIGHT = '#2A2A45';  // DARK_COLORS.surfaceLight
+
+describe('disabled confirm button contrast', () => {
+  test('dark: textSecondary vs surfaceLight >= 4.5:1', () => {
+    const ratio = contrastRatio(DARK_COLORS.textSecondary, DARK_SURFACE_LIGHT);
+    assert.ok(
+      ratio >= 4.5,
+      `dark disabled button: textSecondary ${DARK_COLORS.textSecondary} on surfaceLight ${DARK_SURFACE_LIGHT} = ${ratio.toFixed(2)}:1 (need 4.5)`,
+    );
+  });
+
+  test('light: textSecondary vs surfaceLight >= 4.5:1', () => {
+    const ratio = contrastRatio(LIGHT_COLORS.textSecondary, LIGHT_SURFACE_LIGHT);
+    assert.ok(
+      ratio >= 4.5,
+      `light disabled button: textSecondary ${LIGHT_COLORS.textSecondary} on surfaceLight ${LIGHT_SURFACE_LIGHT} = ${ratio.toFixed(2)}:1 (need 4.5)`,
     );
   });
 });
