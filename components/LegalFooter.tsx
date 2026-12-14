@@ -12,7 +12,7 @@ export default function LegalFooter() {
 function makeStyles(colors: ThemeColors) {
   return StyleSheet.create({
     footer: {
-      color: colors.textMuted,
+      color: colors.textSecondary,
       fontSize: FONTS.sizes.sm,
       marginTop: SPACING.xl,
     },

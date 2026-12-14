@@ -4,7 +4,8 @@ import { useRouter } from 'expo-router';
 import { FONTS, SPACING, RADIUS, type ThemeColors } from '@/constants/theme';
 import type { Question } from '@/constants/questions';
 import { CATEGORIES } from '@/constants/questions';
-import { useThemedStyles } from '@/contexts/ThemeContext';
+import { useThemedStyles, useTheme } from '@/contexts/ThemeContext';
+import { optionPaletteForTheme, paletteForCategory, CHIP_ALPHA_HEX } from '@/lib/ctaContrast';
 
 interface QuestionCardProps {
   question: Question;
@@ -14,7 +15,10 @@ interface QuestionCardProps {
 export default function QuestionCard({ question, compact = false }: QuestionCardProps) {
   const router = useRouter();
   const { styles, colors } = useThemedStyles(makeStyles);
+  const { isDark } = useTheme();
+  const optPal = optionPaletteForTheme(isDark);
   const category = CATEGORIES.find((c) => c.id === question.category);
+  const catPalette = category ? paletteForCategory(category.color, isDark) : null;
 
   return (
     <Pressable
@@ -24,10 +28,10 @@ export default function QuestionCard({ question, compact = false }: QuestionCard
         pressed && styles.pressed,
       ]}
     >
-      {category && (
-        <View style={[styles.categoryBadge, { backgroundColor: `${category.color}20` }]}>
+      {category && catPalette && (
+        <View style={[styles.categoryBadge, { backgroundColor: `${category.color}${CHIP_ALPHA_HEX}` }]}>
           <Text style={styles.categoryEmoji}>{category.emoji}</Text>
-          <Text style={[styles.categoryLabel, { color: category.color }]}>
+          <Text style={[styles.categoryLabel, { color: catPalette.surfaceChipText }]}>
             {category.label}
           </Text>
         </View>
@@ -38,9 +42,9 @@ export default function QuestionCard({ question, compact = false }: QuestionCard
       )}
 
       <View style={styles.options}>
-        <View style={[styles.optionChip, { backgroundColor: `${colors.optionA}20`, borderColor: `${colors.optionA}40` }]}>
-          <View style={[styles.optionBadge, { backgroundColor: colors.optionA }]}>
-            <Text style={styles.optionBadgeText}>A</Text>
+        <View style={[styles.optionChip, { backgroundColor: `${optPal.solidFillA}20`, borderColor: optPal.borderA }]}>
+          <View style={[styles.optionBadge, { backgroundColor: optPal.solidFillA }]}>
+            <Text style={[styles.optionBadgeText, { color: optPal.onFillA }]}>A</Text>
           </View>
           <Text style={styles.optionText} numberOfLines={2}>
             {question.optionA}
@@ -49,9 +53,9 @@ export default function QuestionCard({ question, compact = false }: QuestionCard
 
         <Text style={styles.or}>OR</Text>
 
-        <View style={[styles.optionChip, { backgroundColor: `${colors.optionB}20`, borderColor: `${colors.optionB}40` }]}>
-          <View style={[styles.optionBadge, { backgroundColor: colors.optionB }]}>
-            <Text style={styles.optionBadgeText}>B</Text>
+        <View style={[styles.optionChip, { backgroundColor: `${optPal.solidFillB}20`, borderColor: optPal.borderB }]}>
+          <View style={[styles.optionBadge, { backgroundColor: optPal.solidFillB }]}>
+            <Text style={[styles.optionBadgeText, { color: optPal.onFillB }]}>B</Text>
           </View>
           <Text style={styles.optionText} numberOfLines={2}>
             {question.optionB}
@@ -137,7 +141,7 @@ function makeStyles(colors: ThemeColors) {
       lineHeight: 18,
     },
     or: {
-      color: colors.textMuted,
+      color: colors.textSecondary,
       fontSize: FONTS.sizes.xs,
       fontWeight: FONTS.weights.bold,
       textAlign: 'center',
