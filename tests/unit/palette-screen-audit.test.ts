@@ -19,6 +19,7 @@ import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import * as fs from 'fs';
 import * as path from 'path';
+import { navigateForSkip, type SkipContext } from '../../lib/skipRoute';
 
 const APP_ROOT = path.resolve(__dirname, '../../app');
 const COMP_ROOT = path.resolve(__dirname, '../../components');
@@ -164,23 +165,43 @@ describe('game screen skip button regressions (issue 545)', () => {
     );
   });
 
-  test('handleSkip has explicit isLastInCategory branch routing to /complete', () => {
-    const handleSkipIdx = gameSrc.indexOf('handleSkip');
-    const slice = handleSkipIdx >= 0 ? gameSrc.slice(handleSkipIdx, handleSkipIdx + 600) : '';
+  test('handleSkip routes to /complete when isLastInCategory (behavioral, issue 545)', () => {
+    // Exercises navigateForSkip directly — proves routing, not just source patterns.
+    const ctx: SkipContext = {
+      isLastInCategory: true,
+      nextQuestion: null,
+      catId: 'high-life',
+      endsFreeSet: false,
+      nextLocked: false,
+      id: 'hl-5',
+      nextIdx: 5,
+    };
+    const pushed: string[] = [];
+    navigateForSkip(ctx, (url) => pushed.push(url), () => '/');
+    assert.equal(pushed.length, 1, 'exactly one push on skip');
     assert.ok(
-      /isLastInCategory/.test(slice),
-      'game/[id].tsx: handleSkip has no isLastInCategory branch — skip on the final question falls through to browseHrefFor instead of /complete/ (issue 545)',
+      pushed[0].startsWith('/complete/high-life'),
+      `expected /complete/high-life..., got ${pushed[0]} (issue 545: terminal question must route to /complete/)`,
     );
   });
 
-  test('handleSkip routes to /unlock when nextLocked (locked-next skip)', () => {
-    // When nextLocked=true the skip button must still be visible (render condition does
-    // not gate on !nextLocked) and Skip must route the same as Next: /unlock/${catId}.
-    const handleSkipIdx = gameSrc.indexOf('handleSkip');
-    const slice = handleSkipIdx >= 0 ? gameSrc.slice(handleSkipIdx, handleSkipIdx + 600) : '';
+  test('handleSkip routes to /unlock when nextLocked (behavioral, locked-next skip, issue 545)', () => {
+    // Proves the locked-next skip route via actual execution, not source scanning.
+    const ctx: SkipContext = {
+      isLastInCategory: false,
+      nextQuestion: { id: 'hl-6' },
+      catId: 'high-life',
+      endsFreeSet: false,
+      nextLocked: true,
+      id: 'hl-5',
+      nextIdx: 5,
+    };
+    const pushed: string[] = [];
+    navigateForSkip(ctx, (url) => pushed.push(url), () => '/');
+    assert.equal(pushed.length, 1, 'exactly one push on skip');
     assert.ok(
-      /nextLocked[\s\S]*?\/unlock\//.test(slice),
-      'game/[id].tsx: handleSkip has no nextLocked → /unlock/ route — skipping a locked-next question must navigate to the upgrade page (issue 545)',
+      pushed[0].startsWith('/unlock/high-life'),
+      `expected /unlock/high-life, got ${pushed[0]} (issue 545: locked-next skip must navigate to upgrade page)`,
     );
   });
 });

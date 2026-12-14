@@ -12,7 +12,7 @@ import {
 } from 'react-native';
 import { useLocalSearchParams, useRouter, useFocusEffect, useRootNavigationState } from 'expo-router';
 import { browseHrefFor } from '@/lib/browse';
-import { computeSkipDestination } from '@/lib/skipRoute';
+import { navigateForSkip } from '@/lib/skipRoute';
 import { FONTS, SPACING, RADIUS, type ThemeColors } from '@/constants/theme';
 import { getQuestionById, getCategoryById, getCategoryQuestions, isKidsCategoryId, isQuestionLocked, endsOpenSet } from '@/constants/questions';
 import type { CategoryId } from '@/constants/questions';
@@ -412,13 +412,12 @@ export default function GameScreen() {
     if (typeof window !== 'undefined') window.location.href = appStoreUrl({ campaign: shareCampaign(isKidsCategory) });
   };
 
-  const handleSkip = () => {
-    const dest = computeSkipDestination({ isLastInCategory, nextQuestion, catId, endsFreeSet, nextLocked, id: id ?? '', nextIdx });
-    if (dest.type === 'complete') { router.push(`/complete/${dest.catId}?q=${dest.questionId}`); return; }
-    if (dest.type === 'unlock') { router.push(`/unlock/${dest.catId}`); return; }
-    if (dest.type === 'next') { router.push(`/game/${dest.questionId}?cat=${dest.catId}&idx=${dest.idx}`); return; }
-    router.push(browseHrefFor(catId));
-  };
+  const handleSkip = () =>
+    navigateForSkip(
+      { isLastInCategory, nextQuestion, catId, endsFreeSet, nextLocked, id: id ?? '', nextIdx },
+      (url) => router.push(url as Parameters<typeof router.push>[0]),
+      browseHrefFor,
+    );
 
   const handleLeaveCategory = () => {
     router.push(browseHrefFor(catId));

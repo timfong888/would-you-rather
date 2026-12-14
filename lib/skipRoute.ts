@@ -37,3 +37,23 @@ export function computeSkipDestination(ctx: SkipContext): SkipDestination {
   }
   return { type: 'browse' };
 }
+
+/**
+ * Executes skip navigation: computes the destination then calls push.
+ * Extracted so it can be unit-tested without a component renderer.
+ *
+ * @param ctx      - Current question state
+ * @param push     - router.push or any (url: string) => void mock
+ * @param browseFn - browseHrefFor, used as the fallback for type:'browse'
+ */
+export function navigateForSkip(
+  ctx: SkipContext,
+  push: (url: string) => void,
+  browseFn: (catId: string | null | undefined) => string,
+): void {
+  const dest = computeSkipDestination(ctx);
+  if (dest.type === 'complete') { push(`/complete/${dest.catId}?q=${dest.questionId}`); return; }
+  if (dest.type === 'unlock') { push(`/unlock/${dest.catId}`); return; }
+  if (dest.type === 'next') { push(`/game/${dest.questionId}?cat=${dest.catId}&idx=${dest.idx}`); return; }
+  push(browseFn(ctx.catId));
+}
