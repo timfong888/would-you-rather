@@ -1,7 +1,8 @@
 import React, { useEffect, useRef } from 'react';
 import { View, Text, StyleSheet, Animated } from 'react-native';
 import { FONTS, SPACING, RADIUS, type ThemeColors } from '@/constants/theme';
-import { useThemedStyles } from '@/contexts/ThemeContext';
+import { useThemedStyles, useTheme } from '@/contexts/ThemeContext';
+import { optionPaletteForTheme } from '@/lib/ctaContrast';
 
 interface VoteBarProps {
   label: 'A' | 'B';
@@ -23,9 +24,14 @@ export default function VoteBar({
   animate = true,
 }: VoteBarProps) {
   const { styles, colors } = useThemedStyles(makeStyles);
+  const { isDark } = useTheme();
+  const optPal = optionPaletteForTheme(isDark);
 
   const isA = label === 'A';
-  const color = isA ? colors.optionA : colors.optionB;
+  const fillColor = isA ? optPal.solidFillA : optPal.solidFillB;
+  const textColor = isA ? optPal.textA : optPal.textB;
+  const borderColor = isA ? optPal.borderA : optPal.borderB;
+  const onFill = isA ? optPal.onFillA : optPal.onFillB;
   const hasResult = percent !== undefined;
   const percentage = percent ?? 0;
   const widthAnim = useRef(new Animated.Value(0)).current;
@@ -47,18 +53,18 @@ export default function VoteBar({
     <View style={styles.container}>
       <View style={styles.header}>
         <View style={styles.labelRow}>
-          <View style={[styles.badge, { backgroundColor: color }]}>
-            <Text style={styles.badgeText}>{label}</Text>
+          <View style={[styles.badge, { backgroundColor: fillColor }]}>
+            <Text style={[styles.badgeText, { color: onFill }]}>{label}</Text>
           </View>
           <Text style={styles.optionText} numberOfLines={2}>
             {text}
           </Text>
         </View>
         <View style={styles.rightCol}>
-          {hasResult && <Text style={[styles.percentage, { color }]}>{percentage}%</Text>}
+          {hasResult && <Text style={[styles.percentage, { color: textColor }]}>{percentage}%</Text>}
           {userVoted && (
-            <View style={[styles.yourChoicePill, { borderColor: color }]}>
-              <Text style={[styles.yourChoiceText, { color }]}>YOUR CHOICE</Text>
+            <View style={[styles.yourChoicePill, { borderColor: borderColor }]}>
+              <Text style={[styles.yourChoiceText, { color: textColor }]}>YOUR CHOICE</Text>
             </View>
           )}
         </View>
@@ -70,7 +76,7 @@ export default function VoteBar({
           style={[
             styles.barFill,
             {
-              backgroundColor: color,
+              backgroundColor: fillColor,
               width: widthAnim.interpolate({
                 inputRange: [0, 100],
                 outputRange: ['0%', '100%'],
@@ -116,7 +122,6 @@ function makeStyles(colors: ThemeColors) {
       flexShrink: 0,
     },
     badgeText: {
-      color: colors.textOnColor,
       fontSize: FONTS.sizes.sm,
       fontWeight: FONTS.weights.bold,
     },
@@ -158,7 +163,7 @@ function makeStyles(colors: ThemeColors) {
       borderRadius: RADIUS.full,
     },
     voteCount: {
-      color: colors.textMuted,
+      color: colors.textSecondary,
       fontSize: FONTS.sizes.sm,
     },
   });

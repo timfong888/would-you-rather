@@ -88,7 +88,7 @@ test('#551 P1 game fallback button shows "Available soon" when !sellable', () =>
   const code = src('app/game/[id].tsx');
   assert.match(
     code,
-    /mustRedirect[\s\S]{0,700}Available soon/,
+    /if \(mustRedirect && category\)[\s\S]{0,800}Available soon/,
     'game mustRedirect fallback must show "Available soon" when !sellable',
   );
 });
@@ -195,6 +195,17 @@ test('#551 P1 category question row guards openUnlock() with sellable flag', () 
     code,
     /isLocked\b[\s\S]{0,50}sellable[\s\S]{0,50}openUnlock\(\)/,
     'question row onPress must check sellable before calling openUnlock()',
+  );
+});
+
+test('#551 P1 category question row shows "Available soon" hint when !sellable', () => {
+  // When a row is locked but !sellable, the hint text must say "Available soon" (not "Unlock")
+  // so the row communicates the same message as the hero pill in the same state.
+  const code = src('app/categories/[id].tsx');
+  assert.match(
+    code,
+    /unlockHint[\s\S]{0,120}sellable[\s\S]{0,30}Unlock[\s\S]{0,30}Available soon/,
+    'locked row hint must show "Unlock" when sellable and "Available soon" when !sellable',
   );
 });
 

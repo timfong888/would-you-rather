@@ -219,7 +219,7 @@ export default function SettingsScreen() {
         >
           <Text style={styles.rowLabel}>Restore purchases</Text>
           {restoring ? (
-            <ActivityIndicator size="small" color={colors.textMuted} />
+            <ActivityIndicator size="small" color={colors.textSecondary} />
           ) : (
             <Text style={styles.rowChevron}>›</Text>
           )}
@@ -279,7 +279,7 @@ function makeStyles(colors: ThemeColors) {
       paddingBottom: SPACING.xxl,
     },
     sectionHeader: {
-      color: colors.textMuted,
+      color: colors.textSecondary,
       fontSize: FONTS.sizes.xs,
       fontWeight: FONTS.weights.bold,
       letterSpacing: 2,
@@ -316,7 +316,7 @@ function makeStyles(colors: ThemeColors) {
       width: 28,
     },
     rowChevron: {
-      color: colors.textMuted,
+      color: colors.textSecondary,
       fontSize: FONTS.sizes.xl,
     },
     divider: {
@@ -325,7 +325,7 @@ function makeStyles(colors: ThemeColors) {
       marginLeft: SPACING.lg,
     },
     emptyText: {
-      color: colors.textMuted,
+      color: colors.textSecondary,
       fontSize: FONTS.sizes.sm,
       fontStyle: 'italic',
     },
@@ -374,7 +374,7 @@ function makeStyles(colors: ThemeColors) {
       ...Platform.select({ web: { cursor: 'pointer' } }),
     },
     ownerSecondaryBtnText: {
-      color: colors.textMuted,
+      color: colors.textSecondary,
       fontSize: FONTS.sizes.sm,
     },
     restoreMsgRow: {
@@ -382,13 +382,13 @@ function makeStyles(colors: ThemeColors) {
       paddingBottom: SPACING.md,
     },
     restoreMsgText: {
-      color: colors.textMuted,
+      color: colors.textSecondary,
       fontSize: FONTS.sizes.sm,
       fontStyle: 'italic',
     },
     version: {
       textAlign: 'center',
-      color: colors.textMuted,
+      color: colors.textSecondary,
       fontSize: FONTS.sizes.xs,
       letterSpacing: 1.5,
       paddingVertical: SPACING.xl,

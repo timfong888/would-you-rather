@@ -46,7 +46,7 @@ function makeStyles(colors: ThemeColors) {
     text: { flex: 1, gap: 2 },
     name: { color: colors.text, fontSize: FONTS.sizes.md, fontWeight: FONTS.weights.extrabold, letterSpacing: 1 },
     ages: { color: colors.magenta, fontSize: FONTS.sizes.sm, fontWeight: FONTS.weights.bold },
-    hint: { color: colors.textMuted, fontSize: FONTS.sizes.xs },
-    chevron: { color: colors.textMuted, fontSize: FONTS.sizes.xl },
+    hint: { color: colors.textSecondary, fontSize: FONTS.sizes.xs },
+    chevron: { color: colors.textSecondary, fontSize: FONTS.sizes.xl },
   });
 }

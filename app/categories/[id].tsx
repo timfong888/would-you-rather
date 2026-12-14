@@ -33,7 +33,8 @@ import { questionPageUrl } from '@/lib/seoLinks';
 import { useAnsweredQuestions } from '@/hooks/useAnsweredQuestions';
 import { useUnlocked, WEB_FREE_UNLOCK } from '@/contexts/UnlockedContext';
 import { openUnlockRoute, homeBadgeSummary } from '@/lib/categoryAccess';
-import { useThemedStyles } from '@/contexts/ThemeContext';
+import { useThemedStyles, useTheme } from '@/contexts/ThemeContext';
+import { paletteForCategory, HERO_ALPHA_HEX } from '@/lib/ctaContrast';
 
 // Inline env test so the minifier drops the copy when the flag is off (see app/unlock/[id].tsx).
 const WEB_FREE_UI = Platform.OS === 'web' && process.env.EXPO_PUBLIC_WEB_FREE_UNLOCK === '1' && WEB_FREE_UNLOCK;
@@ -44,6 +45,7 @@ export default function CategoryScreen() {
   const { answered, refresh } = useAnsweredQuestions();
   const { openTranches, priceForCategory } = useUnlocked();
   const { styles, colors } = useThemedStyles(makeStyles);
+  const { isDark } = useTheme();
 
   useFocusEffect(useCallback(() => { refresh(); }, [refresh]));
 
@@ -67,6 +69,7 @@ export default function CategoryScreen() {
   }
 
   const questions = getCategoryQuestions(category.id);
+  const palette = paletteForCategory(category.color, isDark);
 
   const access = openTranches(category);
   const paid = hasPaidContent(category);
@@ -110,16 +113,16 @@ export default function CategoryScreen() {
       {/* Schema lists only the free questions, never locked text. */}
       <JsonLd data={categoryJsonLd(category, getPublicQuestions(category))} />
       {/* Category Hero */}
-      <View style={[styles.hero, { borderColor: `${category.color}30`, backgroundColor: `${category.color}10` }]}>
+      <View style={[styles.hero, { borderColor: palette.border, backgroundColor: `${category.color}${HERO_ALPHA_HEX}` }]}>
         <Text style={styles.heroEmoji}>{category.emoji}</Text>
-        <Text style={[styles.heroName, { color: category.color }]}>
+        <Text style={[styles.heroName, { color: palette.heroText }]}>
           {category.label.toUpperCase()}
         </Text>
         <Text style={styles.heroCount}>{unanswered} of {total} unanswered</Text>
 
         {answeredCount > 0 && (
           <>
-            <View style={styles.progressPill}>
+            <View style={[styles.progressPill, { borderColor: palette.border }]}>
               <Text style={styles.progressPillText}>
                 ✓ {answeredCount} OF {total} ANSWERED
               </Text>
@@ -129,7 +132,7 @@ export default function CategoryScreen() {
                 style={[
                   styles.heroProgressFill,
                   {
-                    backgroundColor: category.color,
+                    backgroundColor: palette.border,
                     width: `${(answeredCount / questions.length) * 100}%` as any,
                   },
                 ]}
@@ -165,11 +168,11 @@ export default function CategoryScreen() {
           onPress={() => handlePlay(0)}
           style={({ pressed }) => [
             styles.playButton,
-            { backgroundColor: category.color },
+            { backgroundColor: palette.ctaFill },
             pressed && styles.buttonPressed,
           ]}
         >
-          <Text style={styles.playButtonText}>PLAY ALL →</Text>
+          <Text style={[styles.playButtonText, { color: palette.onCta }]}>PLAY ALL →</Text>
         </Pressable>
       </View>
 
@@ -192,7 +195,7 @@ export default function CategoryScreen() {
             <React.Fragment key={q.id}>
             {showPackHeader && (
               <View style={styles.packHeader}>
-                <Text style={[styles.packHeaderText, { color: category.color }]}>
+                <Text style={[styles.packHeaderText, { color: palette.accentText }]}>
                   {COPY.moreDilemmas(trancheSize(trancheHere!))}
                 </Text>
                 <Text style={styles.packHeaderSub}>
@@ -212,6 +215,7 @@ export default function CategoryScreen() {
               }}
               style={({ pressed }) => [
                 styles.questionRow,
+                { borderColor: palette.border },
                 isLocked && styles.questionRowLocked,
                 isAnswered && styles.questionRowAnswered,
                 pressed && { opacity: 0.8 },
@@ -220,13 +224,13 @@ export default function CategoryScreen() {
             >
               <View style={styles.questionRowLeft}>
                 {isLocked ? (
-                  <Text style={[styles.questionNum, { color: colors.textMuted }]}>🔒</Text>
+                  <Text style={[styles.questionNum, { color: colors.textSecondary }]}>🔒</Text>
                 ) : isAnswered ? (
-                  <View style={[styles.answeredBadge, { backgroundColor: category.color }]}>
-                    <Text style={styles.answeredBadgeText}>✓</Text>
+                  <View style={[styles.answeredBadge, { backgroundColor: palette.ctaFill }]}>
+                    <Text style={[styles.answeredBadgeText, { color: palette.onCta }]}>✓</Text>
                   </View>
                 ) : (
-                  <Text style={[styles.questionNum, { color: category.color }]}>{idx + 1}</Text>
+                  <Text style={[styles.questionNum, { color: palette.accentText }]}>{idx + 1}</Text>
                 )}
               </View>
               <View style={styles.questionRowContent}>
@@ -243,12 +247,12 @@ export default function CategoryScreen() {
               )}
               {isLocked && (
                 <View style={styles.unlockHint}>
-                  <Text style={styles.unlockHintText}>Unlock</Text>
+                  <Text style={styles.unlockHintText}>{sellable ? 'Unlock' : 'Available soon'}</Text>
                 </View>
               )}
               {isAnswered && (
-                <View style={[styles.answeredTag, { borderColor: category.color }]}>
-                  <Text style={[styles.answeredTagText, { color: category.color }]}>
+                <View style={[styles.answeredTag, { borderColor: palette.border }]}>
+                  <Text style={[styles.answeredTagText, { color: palette.accentText }]}>
                     {answeredChoice}
                   </Text>
                 </View>
@@ -345,7 +349,7 @@ function makeStyles(colors: ThemeColors) {
       textAlign: 'center',
     },
     heroCount: {
-      color: colors.textMuted,
+      color: colors.textSecondary,
       fontSize: FONTS.sizes.sm,
       letterSpacing: 1.5,
     },
@@ -355,7 +359,6 @@ function makeStyles(colors: ThemeColors) {
       paddingHorizontal: SPACING.md,
       paddingVertical: SPACING.xs,
       borderWidth: 1,
-      borderColor: colors.border,
     },
     progressPillText: {
       color: colors.textSecondary,
@@ -438,7 +441,7 @@ function makeStyles(colors: ThemeColors) {
       letterSpacing: 1.5,
     },
     packHeaderSub: {
-      color: colors.textMuted,
+      color: colors.textSecondary,
       fontSize: FONTS.sizes.xs,
     },
     questionRowWithLink: {
@@ -450,7 +453,7 @@ function makeStyles(colors: ThemeColors) {
     questionPageLink: {
       fontSize: FONTS.sizes.sm,
       fontWeight: FONTS.weights.medium,
-      color: colors.textMuted,
+      color: colors.textSecondary,
     },
     questionRow: {
       flexDirection: 'row',
@@ -460,7 +463,6 @@ function makeStyles(colors: ThemeColors) {
       padding: SPACING.md,
       gap: SPACING.md,
       borderWidth: 1,
-      borderColor: colors.border,
       ...Platform.select({
         web: {
           cursor: 'pointer',
@@ -519,7 +521,7 @@ function makeStyles(colors: ThemeColors) {
       lineHeight: 18,
     },
     questionOr: {
-      color: colors.textMuted,
+      color: colors.textSecondary,
       fontSize: 10,
       fontStyle: 'italic',
     },
@@ -534,7 +536,7 @@ function makeStyles(colors: ThemeColors) {
       letterSpacing: 2,
     },
     questionChevron: {
-      color: colors.textMuted,
+      color: colors.textSecondary,
       fontSize: FONTS.sizes.xl,
       flexShrink: 0,
     },
@@ -581,7 +583,7 @@ function makeStyles(colors: ThemeColors) {
       fontWeight: FONTS.weights.bold,
     },
     unlockCtaSub: {
-      color: colors.textMuted,
+      color: colors.textSecondary,
       fontSize: FONTS.sizes.sm,
     },
     unlockCtaArrow: {
