@@ -5,7 +5,6 @@
 // Kids categories: visitorId is an ephemeral session UUID (not stored against a device)
 // so the event_id carries no identifying info. Idempotency is best-effort for kids.
 
-import { MIGRATION_STATEMENTS } from './requestMoreSchema.js';
 import { logApiError } from './votes.js';
 
 const UUID_STR = '[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}';
@@ -63,24 +62,12 @@ select count(*)::int as n from more_requests where category_id = $1::text
 `;
 
 export function createSqlStore(query) {
-  let ensured = false;
-  async function ensureSchema() {
-    if (ensured) return;
-    for (const stmt of MIGRATION_STATEMENTS) {
-      try { await query(stmt, []); } catch {}
-    }
-    ensured = true;
-  }
   return {
     async insertRequest({ eventId, categoryId }) {
-      let written;
-      try {
-        written = await query(INSERT_SQL, [eventId, categoryId]);
-      } catch (err) {
-        if (err?.code !== MISSING_TABLE) throw err;
-        await ensureSchema();
-        written = await query(INSERT_SQL, [eventId, categoryId]);
-      }
+      // Let any error (including 42P01 missing-table) propagate; recordRequest's catch
+      // returns 503. The table must be created via the authorized migration workflow,
+      // not auto-created on first production request.
+      const written = await query(INSERT_SQL, [eventId, categoryId]);
       return { inserted: written.length === 1 };
     },
     async countByCategory(categoryId) {

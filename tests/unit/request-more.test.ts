@@ -239,3 +239,14 @@ test('memoryStore satisfies the same contract', async () => {
   const c = await countByCategory({ store: mem, categoryId: 'high-life' });
   assert.equal((c.body as any).count, 1);
 });
+
+test('missing table (42P01) on insertRequest returns 503, never auto-migrates (P1 regression)', async () => {
+  // Regression for the auto-DDL bug: before the fix, createSqlStore would catch 42P01
+  // and run ensureSchema(), bypassing Tim's migration gate. After the fix, the error
+  // propagates and recordRequest surfaces it as 503.
+  const missingTableErr = Object.assign(new Error('relation "more_requests" does not exist'), { code: '42P01' });
+  const brokenStore = createSqlStore(async () => { throw missingTableErr; });
+  const r = await recordRequest({ store: brokenStore, body: { eventId: eventId(1, 'no-table-cat'), categoryId: 'no-table-cat' } });
+  assert.equal(r.status, 503, 'missing table must surface as 503, not trigger auto-migration');
+  assert.equal((r.body as any).error, 'unavailable');
+});
