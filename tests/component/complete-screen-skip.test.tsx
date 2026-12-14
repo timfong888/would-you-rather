@@ -13,12 +13,7 @@
 import React from 'react';
 import { render } from '@testing-library/react-native';
 
-jest.mock('expo-router', () => ({
-  useLocalSearchParams: jest.fn(),
-  useRouter: jest.fn(() => ({ push: jest.fn() })),
-  useFocusEffect: jest.fn(),
-  useRootNavigationState: jest.fn(() => ({ key: 'root' })),
-}));
+jest.mock('expo-router', () => require('./mockFactories').makeExpoRouterMock());
 
 const QUESTION = { id: 'hl-1', optionA: 'fly first class', optionB: 'sail a yacht', category: 'high-life' };
 const CATEGORY = {
@@ -82,20 +77,14 @@ jest.mock('@/contexts/ThemeContext', () => {
   };
 });
 
-jest.mock('@/contexts/AnalyticsContext', () => ({
-  useAnalytics: jest.fn(() => ({ incomingLinkId: null, incomingGeneration: 0, visitorId: 'anon' })),
-}));
+jest.mock('@/contexts/AnalyticsContext', () => require('./mockFactories').makeAnalyticsContextMock());
 
 // useTally returns a percent result simulating real global vote data
 jest.mock('@/lib/useTally', () => ({
   useTally: jest.fn(() => ({ kind: 'percent', a: 53, b: 47, total: 1200 })),
 }));
 
-jest.mock('@/lib/votes', () => ({
-  castVote: jest.fn(),
-  fetchTally: jest.fn(),
-  getLockedChoice: jest.fn(() => null),
-}));
+jest.mock('@/lib/votes', () => require('./mockFactories').makeVotesMock());
 
 jest.mock('@/lib/analytics', () => ({
   track: jest.fn(),

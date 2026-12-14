@@ -16,12 +16,7 @@ import { render, fireEvent, act } from '@testing-library/react-native';
 // ---- mock router BEFORE importing GameScreen --------------------------------
 // jest.mock is hoisted: factories must be self-contained (no outer variables).
 
-jest.mock('expo-router', () => ({
-  useLocalSearchParams: jest.fn(),
-  useRouter: jest.fn(() => ({ push: jest.fn() })),
-  useFocusEffect: jest.fn(),
-  useRootNavigationState: jest.fn(() => ({ key: 'root' })),
-}));
+jest.mock('expo-router', () => require('./mockFactories').makeExpoRouterMock());
 
 // ---- mock data layer --------------------------------------------------------
 
@@ -94,17 +89,11 @@ jest.mock('@/contexts/ThemeContext', () => {
   };
 });
 
-jest.mock('@/contexts/AnalyticsContext', () => ({
-  useAnalytics: jest.fn(() => ({ incomingLinkId: null, incomingGeneration: 0, visitorId: 'anon' })),
-}));
+jest.mock('@/contexts/AnalyticsContext', () => require('./mockFactories').makeAnalyticsContextMock());
 
 // ---- mock vote / async network functions ------------------------------------
 
-jest.mock('@/lib/votes', () => ({
-  castVote: jest.fn(),
-  fetchTally: jest.fn(),
-  getLockedChoice: jest.fn(() => null),
-}));
+jest.mock('@/lib/votes', () => require('./mockFactories').makeVotesMock());
 
 jest.mock('@/lib/votes-core', () => ({
   reconcileChoice: jest.fn((a: unknown) => a),
