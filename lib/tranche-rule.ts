@@ -14,8 +14,15 @@ export const FREE_COUNT = 5;
 /** Last 1-based position that belongs to tranche 1. */
 export const TRANCHE_BOUNDARY = 20;
 
-/** Last 1-based position that belongs to tranche 2. Questions beyond this are held for a future t3. */
+/** Last 1-based position that belongs to tranche 2. */
 export const TRANCHE_T2_LAST = 35;
+
+/**
+ * Last 1-based position that belongs to tranche 3.
+ * T3 only activates when a category reaches this many questions (n >= TRANCHE_T3_LAST).
+ * Categories with 36-54 questions keep those positions held outside any tranche.
+ */
+export const TRANCHE_T3_LAST = 55;
 
 export interface TrancheSpec {
   /** Tranche number, 1-based. */
@@ -42,6 +49,12 @@ export function computeTranches(n: number): TrancheSpec[] {
   if (n > TRANCHE_BOUNDARY) {
     const t2last = Math.min(TRANCHE_T2_LAST, n);
     specs.push({ k: 2, first: TRANCHE_BOUNDARY + 1, last: t2last, size: t2last - TRANCHE_BOUNDARY });
+  }
+
+  // t3 only activates when the category has a full complement of 55 questions.
+  // Categories with 36-54 questions keep those positions held outside any tranche.
+  if (n >= TRANCHE_T3_LAST) {
+    specs.push({ k: 3, first: TRANCHE_T2_LAST + 1, last: TRANCHE_T3_LAST, size: TRANCHE_T3_LAST - TRANCHE_T2_LAST });
   }
 
   return specs;

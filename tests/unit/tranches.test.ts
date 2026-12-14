@@ -3,12 +3,14 @@ import assert from 'node:assert/strict';
 import {
   CATEGORIES,
   FREE_QUESTION_COUNT,
+  T3_SELLABLE,
   getAccessibleQuestions,
   getCategoryQuestions,
   getFreeQuestionCount,
   getLockedQuestionCount,
   getPublicQuestions,
   getTranches,
+  isNextTrancheBuyable,
   isQuestionLocked,
   isQuestionPublic,
   trancheSize,
@@ -28,9 +30,14 @@ test('the plan table: nine grown-up categories, 5 free, tranche rule (#238) gove
     assert.equal(getLockedQuestionCount(c), n - 5, c.id);
     assert.ok(n >= 35, `${c.id} has at least 35 questions`);
     const tranches = getTranches(c);
-    assert.equal(tranches.length, 2, `${c.id} two tranches`);
+    // wildest-dreams has 55 questions and gains a t3; all others have 2 tranches
+    const expectedTranches = n >= 55 ? 3 : 2;
+    assert.equal(tranches.length, expectedTranches, `${c.id} expected ${expectedTranches} tranches`);
     assert.deepEqual(tranches[0], { k: 1, first: 6, last: 20 }, c.id);
     assert.deepEqual(tranches[1], { k: 2, first: 21, last: 35 }, c.id);
+    if (expectedTranches === 3) {
+      assert.deepEqual(tranches[2], { k: 3, first: 36, last: 55 }, c.id);
+    }
   }
 });
 
