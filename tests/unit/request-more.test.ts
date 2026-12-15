@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import { PGlite } from '@electric-sql/pglite';
 // @ts-ignore plain JS
 import { createSqlStore, recordRequest, countByCategory, memoryStore, validateBody, getStore } from '../../api/_lib/requestMore.js';
-import { isKidsRequestMarked, markKidsRequest, kidsRequestMarkerKey, _clearForTest } from '../../lib/moreRequestMarker.js';
+import { isKidsRequestMarked, markKidsRequest, kidsRequestMarkerKey, _clearForTest, hydrateKidsMarker, _setAsyncStorageForTest } from '../../lib/moreRequestMarker.js';
 
 const migration = readFileSync(join(process.cwd(), 'db', 'migrations', '003_more_requests.sql'), 'utf8');
 
@@ -272,6 +272,60 @@ test('never-resolving store: recordRequest returns 503 within DB_TIMEOUT_MS (P2 
   assert.ok(Date.now() - start < 5000, 'must resolve within 5 s when DB hangs (timeout is 2 s)');
   assert.equal(r.status, 503, 'hanging DB must surface as 503');
   assert.equal((r.body as any).error, 'unavailable');
+});
+
+test('kids marker: hydrateKidsMarker reads native storage after app restart (P1 regression)', async () => {
+  // P1 scenario: app restarts → module-level Set is empty → in-memory guard gone.
+  // Without AsyncStorage persistence, the button re-enables and fires a second request.
+  // After the fix: hydrateKidsMarker reads from AsyncStorage and repopulates the Set.
+  const cat = 'restart-kids';
+  _clearForTest(cat);
+
+  const mockStorage = new Map<string, string>([[kidsRequestMarkerKey(cat), '1']]);
+  _setAsyncStorageForTest({
+    getItem: async (k: string) => mockStorage.get(k) ?? null,
+    setItem: async (k: string, v: string) => { mockStorage.set(k, v); },
+  });
+
+  // After restart: in-memory Set is empty → isKidsRequestMarked returns false
+  assert.equal(isKidsRequestMarked(cat), false, 'simulated restart: in-memory Set is empty');
+
+  // Component mount: hydrateKidsMarker restores from native storage
+  const found = await hydrateKidsMarker(cat);
+  assert.equal(found, true, 'hydration found marker in AsyncStorage');
+
+  // Now the in-memory Set is warm → button stays disabled
+  assert.equal(isKidsRequestMarked(cat), true, 'after hydration: button must stay disabled');
+
+  _clearForTest(cat);
+  _setAsyncStorageForTest(null);
+});
+
+test('kids marker: markKidsRequest writes to native storage for cross-restart persistence', async () => {
+  const cat = 'write-to-native';
+  _clearForTest(cat);
+
+  const writes = new Map<string, string>();
+  _setAsyncStorageForTest({
+    getItem: async (k: string) => writes.get(k) ?? null,
+    setItem: async (k: string, v: string) => { writes.set(k, v); },
+  });
+
+  const saved = (global as any).localStorage;
+  delete (global as any).localStorage; // simulate native: no localStorage
+
+  try {
+    markKidsRequest(cat);
+    // Allow the fire-and-forget setItem Promise to settle
+    await Promise.resolve();
+    await Promise.resolve();
+    assert.equal(writes.get(kidsRequestMarkerKey(cat)), '1',
+      'markKidsRequest must write to AsyncStorage on native so the marker survives app restart');
+  } finally {
+    if (saved !== undefined) (global as any).localStorage = saved;
+    _clearForTest(cat);
+    _setAsyncStorageForTest(null);
+  }
 });
 
 test('missing table (42P01) on insertRequest returns 503, never auto-migrates (P1 regression)', async () => {

@@ -1,17 +1,40 @@
 // Per-category "already requested" marker for kids routes (issue #541).
 // Kids event IDs are random per tap (COPPA: no device linking), so the backend
-// cannot deduplicate by category for the same child. This module uses a
-// module-level Set (survives component remounts; works on web and React Native)
-// plus localStorage (web only, additional persistence across page reloads) to
-// prevent a remount from sending a second request for the same category.
+// cannot deduplicate by category for the same child. This module uses:
+//   - an in-memory Set   : survives remounts within one app session (web + native)
+//   - localStorage        : survives page reloads on web
+//   - AsyncStorage        : survives full app restarts on native (P1 fix)
 //
-// No personal data is stored: just the category slug under a prefixed key.
+// No personal data is stored: only the category slug under a prefixed key.
 
 const KEY_PREFIX = 'wyr_more_req_';
 
-// Primary guard: persists across component unmount/remount within one app session.
-// On React Native, localStorage is unavailable, so this Set is the only barrier.
+// In-memory guard: persists across component unmount/remount in one session.
 const _requested = new Set<string>();
+
+// Async storage abstraction for native persistence across app restarts.
+// undefined = not yet resolved; null = unavailable; object = available.
+type AsyncStorageLike = {
+  getItem(key: string): Promise<string | null>;
+  setItem(key: string, value: string): Promise<void>;
+};
+let _nativeStorage: AsyncStorageLike | null | undefined = undefined;
+
+function getNativeStorage(): AsyncStorageLike | null {
+  if (_nativeStorage !== undefined) return _nativeStorage;
+  if (typeof localStorage !== 'undefined') {
+    // Web: localStorage already provides reload-persistence; skip AsyncStorage.
+    _nativeStorage = null;
+    return null;
+  }
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    _nativeStorage = require('@react-native-async-storage/async-storage').default as AsyncStorageLike;
+  } catch {
+    _nativeStorage = null;
+  }
+  return _nativeStorage;
+}
 
 export function kidsRequestMarkerKey(categoryId: string): string {
   return `${KEY_PREFIX}${categoryId}`;
@@ -28,13 +51,38 @@ export function isKidsRequestMarked(categoryId: string): boolean {
   return false;
 }
 
+// Inject a mock storage in tests so we can verify writes without React Native.
+export function _setAsyncStorageForTest(s: AsyncStorageLike | null): void {
+  _nativeStorage = s;
+}
+
 export function markKidsRequest(categoryId: string): void {
   _requested.add(categoryId);
+  const key = kidsRequestMarkerKey(categoryId);
   try {
     if (typeof localStorage !== 'undefined') {
-      localStorage.setItem(kidsRequestMarkerKey(categoryId), '1');
+      localStorage.setItem(key, '1');
+    } else {
+      getNativeStorage()?.setItem(key, '1').catch(() => {});
     }
   } catch {}
+}
+
+// Reads the native persistent marker into the in-memory Set.
+// Called once on component mount to restore state after an app restart.
+// Returns true if the marker was found (button should be shown as already-requested).
+export async function hydrateKidsMarker(categoryId: string): Promise<boolean> {
+  if (_requested.has(categoryId)) return true;
+  const storage = getNativeStorage();
+  if (!storage) return false;
+  try {
+    const v = await storage.getItem(kidsRequestMarkerKey(categoryId));
+    if (v) {
+      _requested.add(categoryId);
+      return true;
+    }
+  } catch {}
+  return false;
 }
 
 // Generates a one-time anonymous event_id for a kids "request more" tap.
