@@ -160,16 +160,6 @@ export default function GameScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [question?.id, restoredChoice]);
 
-  const [boringFlagged, setBoringFlagged] = useState(false);
-  const boringInFlight = useRef(false);
-  useEffect(() => {
-    if (!question) { setBoringFlagged(false); return; }
-    let live = true;
-    hasBoringFlag(question.id).then((v) => { if (live) setBoringFlagged(v); });
-    return () => { live = false; };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [question?.id]);
-
   // Every hook must run before the early returns below: revoking owner access
   // while this screen is mounted flips `mustRedirect` and the next render
   // returns early, which would otherwise render fewer hooks and throw.
@@ -177,6 +167,17 @@ export default function GameScreen() {
   // (the "send it to someone" prompt). Works in every category. The Kids & Family
   // category sends no analytics at all (the shared link is the bare question URL: no link_id or generation).
   const isKidsCategory = !!catId && isKidsCategoryId(catId);
+
+  const [boringFlagged, setBoringFlagged] = useState(false);
+  const boringInFlight = useRef(false);
+  useEffect(() => {
+    // Kids routes: no boring signal (COPPA — no device id or persisted state).
+    if (!question || isKidsCategory) { setBoringFlagged(false); return; }
+    let live = true;
+    hasBoringFlag(question.id).then((v) => { if (live) setBoringFlagged(v); });
+    return () => { live = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [question?.id, isKidsCategory]);
   const runShare = useCallback(async (shareUrl: string, text: string, copyMessage = false) => {
     const web = Platform.OS === 'web' && typeof navigator !== 'undefined';
     const result = await shareLink({
@@ -795,9 +796,8 @@ export default function GameScreen() {
             </>
             )}
 
-            {/* Boring signal (#539): visible after answering in every category.
-                Kids: no persistent dedup (COPPA); in-flight guard blocks double-tap
-                within one request. See lib/boring.ts for the full dedup contract. */}
+            {/* Boring signal (#539): adults only — kids routes omit this control entirely (COPPA). */}
+            {!isKidsCategory && (
             <Pressable
               onPress={handleBoring}
               disabled={boringFlagged}
@@ -813,6 +813,7 @@ export default function GameScreen() {
                 {boringFlagged ? '😴 Boring — noted' : '😴 Boring'}
               </Text>
             </Pressable>
+            )}
 
           </>
         )}
