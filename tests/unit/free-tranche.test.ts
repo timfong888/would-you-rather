@@ -139,7 +139,7 @@ test('the public (SEO) set is pinned per category and does not move with tier or
 test('the home count is the grown-up questions, matching its 9 categories', () => {
   const src = code('app/index.tsx');
   assert.match(src, /TOTAL_QUESTIONS = GROWNUP_CATEGORIES\.reduce/);
-  assert.equal(adult.reduce((sum, c) => sum + getCategoryQuestions(c.id).length, 0), 335);
+  assert.equal(adult.reduce((sum, c) => sum + getCategoryQuestions(c.id).length, 0), 355);
 });
 
 // ── Sinatra findings on #242 ────────────────────────────────────────────────

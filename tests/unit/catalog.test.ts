@@ -11,7 +11,9 @@ import {
   entitlementForCategory,
   isCategoryEntitled,
   productForCategory,
+  trancheDescription,
 } from '../../lib/catalog';
+import { computeTranches } from '../../lib/tranche-rule';
 import * as catalogModule from '../../lib/catalog';
 
 const paid = CATEGORIES.filter((c) => hasPaidContent(c) && !IOS_V1_EXCLUDED_CATEGORIES.includes(c.id));
@@ -65,6 +67,10 @@ test('product text fits App Store Connect limits (name 30, description 45) and s
   assert.equal(byId.wyr_unlock_tech_dystopia_2.description, 'Unlock questions 21-35 of Tech Dystopia');
   assert.equal(byId.wyr_unlock_giggle_factory_2.description, 'Unlock questions 21-35 of Giggle Factory');
   assert.equal(byId.wyr_unlock_high_life_2.description, 'Unlock questions 21-35 of The High Life');
+  // Tranche-3 description derives range from spec (36-55), not hardcoded fallback
+  const t3spec = computeTranches(55).find((t) => t.k === 3)!;
+  assert.equal(trancheDescription('Wildest Dreams', t3spec, 3), 'Unlock questions 36-55 of Wildest Dreams');
+  assert.ok('Unlock questions 36-55 of Wildest Dreams'.length <= 45, 't3 description fits ASC 45-char limit');
 });
 
 test('approved prices (Tim, 2026-11-18): $4.99 pack, $1.99 category', () => {
@@ -94,4 +100,19 @@ test('iOS v1 leaves Midnight Secrets and Deep Desires out (Tim, 2026-11-18): no 
   const ids = buildCatalog().map((p) => p.productId);
   assert.equal(ids.includes('wyr_unlock_midnight_secrets'), false);
   assert.equal(ids.includes('wyr_unlock_deep_desires'), false);
+});
+
+test('t3 products absent from catalog while T3_SELLABLE_CATEGORIES is empty (#555 regression)', () => {
+  // computeTranches(55) returns a t3 spec for every 55-question category (wildest-dreams AND
+  // giggle-factory). buildCatalog must filter per-category so that adding wildest-dreams to
+  // T3_SELLABLE_CATEGORIES does not inadvertently make giggle-factory_3 buyable too.
+  const ids = buildCatalog().map((p) => p.productId);
+  assert.equal(ids.includes('wyr_unlock_wildest_dreams_3'), false,
+    'wyr_unlock_wildest_dreams_3 must not be emitted while not in T3_SELLABLE_CATEGORIES');
+  assert.equal(ids.includes('wyr_unlock_giggle_factory_3'), false,
+    'wyr_unlock_giggle_factory_3 must not be emitted while not in T3_SELLABLE_CATEGORIES');
+  assert.equal(ids.includes('wyr_unlock_wildest_dreams'), true, 'wildest-dreams t1 must still be present');
+  assert.equal(ids.includes('wyr_unlock_wildest_dreams_2'), true, 'wildest-dreams t2 must still be present');
+  assert.equal(ids.includes('wyr_unlock_giggle_factory'), true, 'giggle-factory t1 must still be present');
+  assert.equal(ids.includes('wyr_unlock_giggle_factory_2'), true, 'giggle-factory t2 must still be present');
 });

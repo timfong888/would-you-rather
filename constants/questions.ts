@@ -1860,6 +1860,131 @@ const ALL_QUESTIONS: Question[] = [
     optionB: 'Have the ability to read any book and experience it exactly as the author intended',
   },
 
+  // -------------------------------------------------------------------------
+  // Wildest Dreams — Tranche 3 (wd-36 through wd-55) [issue #555]
+  // Wired but not sellable: T3_SELLABLE = false until Tim approves a build.
+  // -------------------------------------------------------------------------
+  {
+    id: 'wd-36',
+    category: 'wildest-dreams',
+    optionA: 'Be able to erase any single memory from your own life completely and permanently',
+    optionB: 'Be able to restore in full detail any memory you have ever lost or forgotten',
+  },
+  {
+    id: 'wd-37',
+    category: 'wildest-dreams',
+    optionA: 'Have luck always break in your favour for every small daily inconvenience',
+    optionB: 'Have luck break in your favour exactly once in a genuinely life-changing moment of your choice',
+  },
+  {
+    id: 'wd-38',
+    category: 'wildest-dreams',
+    optionA: 'Age at exactly half the normal rate for the rest of your life',
+    optionB: 'Choose the age you appear to be right now and remain at that apparent age forever',
+  },
+  {
+    id: 'wd-39',
+    category: 'wildest-dreams',
+    optionA: 'Create a fully independent duplicate of yourself for one week every year',
+    optionB: 'Exist as two simultaneous versions of yourself that share every memory in real time',
+  },
+  {
+    id: 'wd-40',
+    category: 'wildest-dreams',
+    optionA: 'Feel exactly what another person is feeling at any moment you choose, without them knowing',
+    optionB: 'Make any person feel precisely what you are feeling for one full minute, once a day',
+  },
+  {
+    id: 'wd-41',
+    category: 'wildest-dreams',
+    optionA: 'Never be physically lost anywhere in the world for the rest of your life',
+    optionB: 'Never forget how to do anything you have ever learned, no matter how long ago',
+  },
+  {
+    id: 'wd-42',
+    category: 'wildest-dreams',
+    optionA: 'Hear with perfect clarity the song that is playing inside any person\'s head right now',
+    optionB: 'Know instantly the one song that most precisely captures how any person is feeling at this moment',
+  },
+  {
+    id: 'wd-43',
+    category: 'wildest-dreams',
+    optionA: 'Have every physical injury on your body fully healed within sixty seconds',
+    optionB: 'Never develop any new illness, condition, or physical weakness for the rest of your life',
+  },
+  {
+    id: 'wd-44',
+    category: 'wildest-dreams',
+    optionA: 'Move any object you can see using only your mind, with the force of your own arms',
+    optionB: 'Hold any object you touch completely immovable against any force in the universe',
+  },
+  {
+    id: 'wd-45',
+    category: 'wildest-dreams',
+    optionA: 'Perfectly replicate any voice, accent, or sound you have ever heard',
+    optionB: 'Sing with the exact voice of any person who has ever lived, switching freely between them',
+  },
+  {
+    id: 'wd-46',
+    category: 'wildest-dreams',
+    optionA: 'Slow your perception of time so that every hour feels like a full unhurried day',
+    optionB: 'Speed up your perception so that any tedious wait or commute feels like it lasts seconds',
+  },
+  {
+    id: 'wd-47',
+    category: 'wildest-dreams',
+    optionA: 'See the full emotional history of any place you enter the moment you walk in',
+    optionB: 'See the single most defining memory of any person\'s life the moment you first meet them',
+  },
+  {
+    id: 'wd-48',
+    category: 'wildest-dreams',
+    optionA: 'Give any one person in your life the talent they would have loved most but never had',
+    optionB: 'Permanently remove any one fear from any one person you choose, once and for all',
+  },
+  {
+    id: 'wd-49',
+    category: 'wildest-dreams',
+    optionA: 'Permanently change one rule of nature for the entire world, chosen by you',
+    optionB: 'Temporarily suspend one rule of nature for yourself alone for one hour each day',
+  },
+  {
+    id: 'wd-50',
+    category: 'wildest-dreams',
+    optionA: 'Relive any single memory you choose exactly as it happened, with all the same feelings',
+    optionB: 'Step inside a memory that belongs to someone else and experience it entirely as they did',
+  },
+  {
+    id: 'wd-51',
+    category: 'wildest-dreams',
+    optionA: 'Sense when any important turning point in your own life is approaching, days before it arrives',
+    optionB: 'Recognise in real time exactly what matters most about any situation you are inside',
+  },
+  {
+    id: 'wd-52',
+    category: 'wildest-dreams',
+    optionA: 'Make any two strangers instantly feel they have known each other their entire lives',
+    optionB: 'Make any single stranger feel completely safe and at ease in your presence the moment you meet',
+  },
+  {
+    id: 'wd-53',
+    category: 'wildest-dreams',
+    optionA: 'Know the full name of every person who is thinking about you right now',
+    optionB: 'Know the full name of every person who will play a significant role in your future',
+  },
+  {
+    id: 'wd-54',
+    category: 'wildest-dreams',
+    optionA: 'Pause your experience of grief for any length of time and return to it only when you are ready',
+    optionB: 'Feel complete and genuine closure about any finished chapter of your life, once per year',
+  },
+  {
+    id: 'wd-55',
+    category: 'wildest-dreams',
+    optionA: 'Conjure yourself into any place in the world you have always longed to visit, for one hour, once a month',
+    optionB: 'Conjure any person you have never met for one genuine uninterrupted conversation, once a year',
+  },
+
   // =========================================================================
   // EXPANSION PACKS (volume 2)
   // Paid continuation for the free categories. Free categories give away all
@@ -2068,6 +2193,22 @@ export function getAccessibleQuestions(category: CategoryDef, access: Access): Q
  */
 export const SELLABLE_YOUNG_TRANCHES = true;
 
+/**
+ * Per-category allowlist of provisioned tranche-3 App Store products.
+ * Add a category's id here only after its t3 product is submitted, approved,
+ * and wired in RevenueCat. An empty set means no t3 product is sold today.
+ * A global boolean would inadvertently enable every 55-question category at once
+ * (e.g. giggle-factory), so this is intentionally per-category (issue #555).
+ */
+export const T3_SELLABLE_CATEGORIES: ReadonlySet<CategoryId> = new Set<CategoryId>([
+  // 'wildest-dreams', // add when wyr_unlock_wildest_dreams_3 is approved in App Store Connect
+]);
+
+/** True when the given category's tranche-3 product is provisioned and sellable. */
+export function isT3Sellable(categoryId: CategoryId): boolean {
+  return T3_SELLABLE_CATEGORIES.has(categoryId);
+}
+
 /** True when the player can actually buy `category` today: grown-up categories always, kids and teen while SELLABLE_YOUNG_TRANCHES is on. */
 export function isTrancheSellable(category: CategoryDef): boolean {
   return category.audience === 'adult' || SELLABLE_YOUNG_TRANCHES;
@@ -2082,6 +2223,7 @@ export function isTrancheSellable(category: CategoryDef): boolean {
  */
 export function isNextTrancheBuyable(category: CategoryDef, nextTranche: Tranche, isWeb: boolean): boolean {
   if (!isTrancheSellable(category)) return false;
+  if (nextTranche.k >= 3 && !isT3Sellable(category.id)) return false;
   return isWeb || nextTranche.k === 1;
 }
 

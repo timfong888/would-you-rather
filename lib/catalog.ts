@@ -9,7 +9,7 @@
  * Identifiers are identical in RevenueCat (Test Store), App Store Connect and
  * Google Play, so changing one is a catalog migration, not a code tweak.
  */
-import { CATEGORIES, hasPaidContent, getCategoryQuestions } from '@/constants/questions';
+import { CATEGORIES, hasPaidContent, getCategoryQuestions, isT3Sellable } from '@/constants/questions';
 import { IOS_V1_EXCLUDED_CATEGORIES } from '@/constants/iosV1';
 import type { CategoryDef, CategoryId } from '@/constants/questions';
 import {
@@ -81,10 +81,9 @@ function trancheTitle(label: string, t: TrancheSpec, trancheCount: number): stri
   return t.k === 1 ? label : `${label}: Part ${t.k}`;
 }
 
-function trancheDescription(label: string, t: TrancheSpec, trancheCount: number): string {
+export function trancheDescription(label: string, t: TrancheSpec, trancheCount: number): string {
   if (trancheCount === 1) return `Unlock all of ${label}`;
-  if (t.k === 1) return `Unlock questions 6-20 of ${label}`;
-  return `Unlock questions 21-${t.last} of ${label}`;
+  return `Unlock questions ${t.first}-${t.last} of ${label}`;
 }
 
 /**
@@ -106,7 +105,7 @@ export function buildCatalog(categories: CategoryDef[] = CATEGORIES): CatalogPro
   ];
   for (const c of paidCategories(categories)) {
     const n = getCategoryQuestions(c.id).length;
-    const tranches = computeTranches(n);
+    const tranches = computeTranches(n).filter((t) => t.k < 3 || isT3Sellable(c.id));
     for (const t of tranches) {
       products.push({
         productId: trancheProductId(c.id, t.k),

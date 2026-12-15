@@ -11,6 +11,8 @@ import assert from 'node:assert/strict';
 import {
   FREE_COUNT,
   TRANCHE_BOUNDARY,
+  TRANCHE_T2_LAST,
+  TRANCHE_T3_LAST,
   computeTranches,
   isPremiumAllTranche,
   trancheProductId,
@@ -72,15 +74,23 @@ test('computeTranches: 40-question adult category (moral-compass, tech-dystopia)
   assert.deepEqual(t[1], { k: 2, first: 21, last: 35, size: 15 });
 });
 
-test('computeTranches: 55-question (giggle-factory) → two tranches (6-20, 21-35); questions 36-55 held for t3', () => {
+test('computeTranches: 55-question category → three tranches (6-20, 21-35, 36-55)', () => {
   const t = computeTranches(55);
+  assert.equal(t.length, 3);
+  assert.deepEqual(t[0], { k: 1, first: 6, last: 20, size: 15 });
+  assert.deepEqual(t[1], { k: 2, first: 21, last: 35, size: 15 });
+  assert.deepEqual(t[2], { k: 3, first: 36, last: 55, size: 20 });
+});
+
+test('computeTranches: 54-question category → two tranches only; t3 requires exactly 55', () => {
+  const t = computeTranches(54);
   assert.equal(t.length, 2);
   assert.deepEqual(t[0], { k: 1, first: 6, last: 20, size: 15 });
   assert.deepEqual(t[1], { k: 2, first: 21, last: 35, size: 15 });
 });
 
-test('computeTranches: free and paid parts cover a contiguous range; questions beyond 35 are held back', () => {
-  for (const n of [5, 6, 10, 20, 21, 30, 40, 41, 55]) {
+test('computeTranches: free and paid parts cover a contiguous range; excess questions beyond last tranche are held back', () => {
+  for (const n of [5, 6, 10, 20, 21, 30, 40, 41, 54, 55, 60]) {
     const tranches = computeTranches(n);
     if (n <= FREE_COUNT) {
       assert.equal(tranches.length, 0, `n=${n}`);
@@ -92,7 +102,9 @@ test('computeTranches: free and paid parts cover a contiguous range; questions b
       next = t.last + 1;
     }
     const lastCovered = tranches[tranches.length - 1].last;
-    assert.equal(lastCovered, Math.min(n, 35), `n=${n} last tranche ends at min(n,35)`);
+    // t3 activates only when n >= TRANCHE_T3_LAST; otherwise t2 caps at TRANCHE_T2_LAST
+    const expectedLast = n >= TRANCHE_T3_LAST ? Math.min(n, TRANCHE_T3_LAST) : Math.min(n, TRANCHE_T2_LAST);
+    assert.equal(lastCovered, expectedLast, `n=${n} last tranche ends at correct boundary`);
   }
 });
 
@@ -127,6 +139,14 @@ test('trancheEntitlementId: tranche 1 → cat_<slug>_1 (hyphens preserved, _1 su
 test('trancheEntitlementId: tranche 2 → cat_<slug>_2', () => {
   assert.equal(trancheEntitlementId('tech-dystopia', 2), 'cat_tech-dystopia_2');
   assert.equal(trancheEntitlementId('moral-compass', 2), 'cat_moral-compass_2');
+});
+
+test('trancheProductId: tranche 3 → wyr_unlock_<slug>_3', () => {
+  assert.equal(trancheProductId('wildest-dreams', 3), 'wyr_unlock_wildest_dreams_3');
+});
+
+test('trancheEntitlementId: tranche 3 → cat_<slug>_3', () => {
+  assert.equal(trancheEntitlementId('wildest-dreams', 3), 'cat_wildest-dreams_3');
 });
 
 // ── idempotent purchase event processing ──────────────────────────────────────

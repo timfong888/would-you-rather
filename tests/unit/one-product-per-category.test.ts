@@ -17,21 +17,25 @@ import { openTranchesFor, type AccessState } from '../../lib/access';
 const base: AccessState = { ownerAccess: false, entitlements: new Set(), testUnlocks: new Set(), testUnlockEnabled: false };
 const paidCats = CATEGORIES.filter((c) => getTranches(c).length > 0);
 
-test('#238 tranche rule: all paid categories have 2 tranches (6-20 and 21-35); questions beyond 35 are held for t3', () => {
+test('#238 tranche rule: paid categories have 2 tranches (6-20 and 21-35); 55-question categories gain a t3', () => {
   assert.ok(paidCats.length >= 16);
   for (const c of paidCats) {
     const n = getCategoryQuestions(c.id).length;
     const tranches = getTranches(c);
     assert.equal(tranches[0].first, 6, c.id);
     assert.ok(n >= 35, `${c.id} has at least 35 questions`);
-    assert.equal(tranches.length, 2, `${c.id} two tranches`);
+    const expectedTranches = n >= 55 ? 3 : 2;
+    assert.equal(tranches.length, expectedTranches, `${c.id} expected ${expectedTranches} tranches`);
     assert.deepEqual(tranches[0], { k: 1, first: 6, last: 20 }, `${c.id} tranche 1`);
     assert.deepEqual(tranches[1], { k: 2, first: 21, last: 35 }, `${c.id} tranche 2 capped at 35`);
     assert.equal(trancheSize(tranches[0]), 15, `${c.id} t1 = 15 questions`);
     assert.equal(trancheSize(tranches[1]), 15, `${c.id} t2 = 15 questions`);
+    if (expectedTranches === 3) {
+      assert.deepEqual(tranches[2], { k: 3, first: 36, last: 55 }, `${c.id} tranche 3`);
+    }
   }
   assert.equal(getTranches(CATEGORIES.find((c) => c.id === 'tech-dystopia')!).length, 2);
-  assert.equal(getTranches(CATEGORIES.find((c) => c.id === 'giggle-factory')!).length, 2);
+  assert.equal(getTranches(CATEGORIES.find((c) => c.id === 'giggle-factory')!).length, 3);
 });
 
 test('the tranche cut rule is gone', () => {
