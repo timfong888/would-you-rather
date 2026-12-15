@@ -18,6 +18,14 @@ function unconfigured(route) {
 const JSON_HEADERS = { 'content-type': 'application/json', 'cache-control': 'no-store' };
 
 export default async function handler(req) {
+  // Guard method first so unsupported verbs never trigger store initialisation.
+  if (req.method !== 'GET' && req.method !== 'POST') {
+    return new Response(JSON.stringify({ error: 'method_not_allowed' }), {
+      status: 405,
+      headers: { ...JSON_HEADERS, allow: 'GET, POST' },
+    });
+  }
+
   const store = await getStore(process.env);
 
   if (req.method === 'GET') {
@@ -28,13 +36,7 @@ export default async function handler(req) {
     return new Response(JSON.stringify(result.body), { status: result.status, headers: JSON_HEADERS });
   }
 
-  if (req.method !== 'POST') {
-    return new Response(JSON.stringify({ error: 'method_not_allowed' }), {
-      status: 405,
-      headers: { ...JSON_HEADERS, allow: 'GET, POST' },
-    });
-  }
-
+  // POST
   if (!store) return new Response(JSON.stringify(unconfigured('/api/request-more').body), { status: 503, headers: JSON_HEADERS });
 
   let body = null;

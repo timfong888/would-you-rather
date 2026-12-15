@@ -89,8 +89,8 @@ test('event_id: email-shaped value rejected; UUID accepted (data minimization)',
   const parsed = validateBody({ eventId: adultId, categoryId: 'tiny-choices' });
   assert.equal(parsed.ok, true, 'UUID-based event_id is accepted');
   // Resulting body must not contain @, +, or any email-like character
-  assert.ok(!parsed.value.eventId.includes('@'), 'no email character in stored event_id');
-  assert.ok(!parsed.value.eventId.includes('+'), 'no plus-encoded email in stored event_id');
+  assert.ok(!parsed.value!.eventId.includes('@'), 'no email character in stored event_id');
+  assert.ok(!parsed.value!.eventId.includes('+'), 'no plus-encoded email in stored event_id');
 });
 
 
