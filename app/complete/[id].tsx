@@ -48,10 +48,10 @@ export default function CompleteScreen() {
   const { styles, colors } = useThemedStyles(makeStyles);
   const anim = useRef(new Animated.Value(0)).current;
   const [copyFeedback, setCopyFeedback] = useState<string | null>(null);
+  const isKids = isKidsCategoryId(id ?? '');
   // For kids routes: restore confirmed state on remount (in-memory guard in moreRequestMarker).
   const [moreRequested, setMoreRequested] = useState<boolean>(() => isKids && !!id ? isKidsRequestMarked(id) : false);
   const { incomingLinkId, incomingGeneration, visitorId } = useAnalytics();
-  const isKids = isKidsCategoryId(id ?? '');
 
   const category = getCategoryById((id ?? '') as CategoryId);
   const questions = getCategoryQuestions((id ?? '') as CategoryId);

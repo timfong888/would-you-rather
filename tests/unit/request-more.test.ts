@@ -229,6 +229,20 @@ test('kids POST fails: marker not persisted → remount re-enables the button (r
   _clearForTest(cat);
 });
 
+test('complete screen: isKids declared before moreRequested useState (render-safe init)', () => {
+  // RN / Hermes throws "cannot access isKids before initialization" if the const
+  // is used in a useState initializer that runs before the const is declared.
+  const lines = readFileSync('app/complete/[id].tsx', 'utf8').split('\n');
+  const isKidsDeclLine = lines.findIndex((l) => /^\s+const isKids\s*=/.test(l));
+  const moreReqUseLine = lines.findIndex((l) => /useState.*isKids|isKids.*useState/.test(l));
+  assert.ok(isKidsDeclLine >= 0, 'isKids declaration not found in component');
+  assert.ok(moreReqUseLine >= 0, 'moreRequested useState using isKids not found');
+  assert.ok(
+    isKidsDeclLine < moreReqUseLine,
+    `isKids (line ${isKidsDeclLine + 1}) must come before the moreRequested useState (line ${moreReqUseLine + 1})`,
+  );
+});
+
 test('kids completion screen: request-more button uses privacy-safe anonymous handler (issue #541)', () => {
   // Issue #541 requires the button on every non-sellable completed category, including kids.
   // Kids use a per-tap anonymous UUID (not a persistent visitorId) + an in-memory
