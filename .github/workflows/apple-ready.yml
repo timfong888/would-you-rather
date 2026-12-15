@@ -5,6 +5,11 @@ name: Apple ready report
 # review contact, and IAP review screenshots.
 # READ-ONLY. Never submits for review, releases, or changes any state.
 on:
+  # Chain: apple-version success → ready report (reversible, no gate).
+  workflow_run:
+    workflows: ["Apple version (build selection)"]
+    types: [completed]
+    branches: [main]
   workflow_dispatch:
     inputs:
       app_id:
@@ -20,7 +25,10 @@ jobs:
   ready:
     runs-on: ubuntu-latest
     # Key-holding job: runs only from main (GitHub environment branch rule, #246).
-    if: github.actor == 'timfong888' && github.ref == 'refs/heads/main'
+    if: >-
+      github.actor == 'timfong888' &&
+      github.ref == 'refs/heads/main' &&
+      (github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success')
     environment: apple-ops
     timeout-minutes: 10
     steps:
@@ -36,4 +44,6 @@ jobs:
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
           ASC_PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}
           APP_ID: ${{ inputs.app_id }}
-        run: node scripts/asc-ready.mjs --app "$APP_ID"
+        run: |
+          APP_ID="${APP_ID:-6836653723}"
+          node scripts/asc-ready.mjs --app "$APP_ID"
