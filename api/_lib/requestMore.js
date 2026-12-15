@@ -7,6 +7,15 @@
 
 import { logApiError } from './votes.js';
 
+const DB_TIMEOUT_MS = 2000;
+function withTimeout(promise, ms = DB_TIMEOUT_MS) {
+  let timer;
+  const timeout = new Promise((_, reject) => {
+    timer = setTimeout(() => reject(new Error('database timeout')), ms);
+  });
+  return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
+}
+
 const UUID_STR = '[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}';
 const CAT_STR = '[a-z][a-z0-9-]{1,28}[a-z0-9]';
 const EVENT_ID_RE = new RegExp(`^more-requested:${UUID_STR}:${CAT_STR}$`, 'i');
@@ -64,16 +73,16 @@ select count(*)::int as n from more_requests where category_id = $1::text
 export function createSqlStore(query) {
   return {
     async insertRequest({ eventId, categoryId }) {
-      // Let any error (including 42P01 missing-table) propagate; recordRequest's catch
-      // returns 503. The table must be created via the authorized migration workflow,
-      // not auto-created on first production request.
-      const written = await query(INSERT_SQL, [eventId, categoryId]);
+      // withTimeout mirrors the vote path's bounded DB call — prevents the edge
+      // function from hanging when Neon accepts a connection but never resolves.
+      // 42P01 and other errors propagate; recordRequest's catch surfaces them as 503.
+      const written = await withTimeout(query(INSERT_SQL, [eventId, categoryId]));
       return { inserted: written.length === 1 };
     },
     async countByCategory(categoryId) {
       let rows;
       try {
-        rows = await query(COUNT_SQL, [categoryId]);
+        rows = await withTimeout(query(COUNT_SQL, [categoryId]));
       } catch (err) {
         if (err?.code !== MISSING_TABLE) throw err;
         return 0;

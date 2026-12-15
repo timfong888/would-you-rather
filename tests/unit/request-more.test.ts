@@ -229,14 +229,15 @@ test('kids POST fails: marker not persisted → remount re-enables the button (r
   _clearForTest(cat);
 });
 
-test('kids completion screen: request-more section is gated on non-kids categories', () => {
-  // Orchestrator default 2026-12-15: no "Request more" button on kids routes.
-  // The upsell card must check !isKidsCategoryId so kids routes never see the control.
+test('kids completion screen: request-more button uses privacy-safe anonymous handler (issue #541)', () => {
+  // Issue #541 requires the button on every non-sellable completed category, including kids.
+  // Kids use a per-tap anonymous UUID (not a persistent visitorId) + an in-memory
+  // remount guard so each child session sends at most one request per category.
   const src = readFileSync('app/complete/[id].tsx', 'utf8');
-  assert.match(src, /!isKidsCategoryId/,
-    'request-more section must include !isKidsCategoryId guard — kids routes must not show the button');
-  assert.doesNotMatch(src, /isKidsRequestMarked|markKidsRequest/,
-    'moreRequestMarker helpers must not be imported: they are not needed once kids routes are excluded');
+  assert.match(src, /isKidsRequestMarked/,
+    'isKidsRequestMarked must be used — prevents remount double-request on native (no localStorage)');
+  assert.match(src, /markKidsRequest/,
+    'markKidsRequest must be called after successful 2xx to persist the per-category guard');
 });
 
 test('memoryStore satisfies the same contract', async () => {
@@ -248,6 +249,15 @@ test('memoryStore satisfies the same contract', async () => {
   assert.equal(r2.body.counted, false);
   const c = await countByCategory({ store: mem, categoryId: 'high-life' });
   assert.equal((c.body as any).count, 1);
+});
+
+test('never-resolving store: recordRequest returns 503 within DB_TIMEOUT_MS (P2 regression)', async () => {
+  const hangingStore = createSqlStore(() => new Promise(() => {})); // never resolves
+  const start = Date.now();
+  const r = await recordRequest({ store: hangingStore, body: { eventId: eventId(1, 'hang-test'), categoryId: 'hang-test' } });
+  assert.ok(Date.now() - start < 5000, 'must resolve within 5 s when DB hangs (timeout is 2 s)');
+  assert.equal(r.status, 503, 'hanging DB must surface as 503');
+  assert.equal((r.body as any).error, 'unavailable');
 });
 
 test('missing table (42P01) on insertRequest returns 503, never auto-migrates (P1 regression)', async () => {
