@@ -26,8 +26,6 @@ import { COPY } from '@/constants/copy';
 import type { CategoryId } from '@/constants/questions';
 import { useUnlocked, WEB_FREE_UNLOCK } from '@/contexts/UnlockedContext';
 import { SITE_URL } from '@/constants/config';
-import { isKidsRequestMarked, markKidsRequest } from '@/lib/moreRequestMarker';
-
 // Inline env test so the minifier drops the marker string when the flag is off (see app/unlock/[id].tsx).
 const WEB_FREE_UI = Platform.OS === 'web' && process.env.EXPO_PUBLIC_WEB_FREE_UNLOCK === '1' && WEB_FREE_UNLOCK;
 import { useThemedStyles } from '@/contexts/ThemeContext';
@@ -42,16 +40,6 @@ import { pickNextCategory } from '@/lib/nextCategory';
 import SafeScrollView from '@/components/SafeScrollView';
 import BrandMark from '@/components/BrandMark';
 
-function genUuid(): string {
-  if (typeof crypto !== 'undefined' && typeof (crypto as any).randomUUID === 'function') {
-    return (crypto as any).randomUUID();
-  }
-  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
-    const r = (Math.random() * 16) | 0;
-    return (c === 'x' ? r : (r & 0x3) | 0x8).toString(16);
-  });
-}
-
 export default function CompleteScreen() {
   const { id, voted, q } = useLocalSearchParams<{ id: string; voted: 'A' | 'B'; q: string }>();
   const router = useRouter();
@@ -59,10 +47,7 @@ export default function CompleteScreen() {
   const { styles, colors } = useThemedStyles(makeStyles);
   const anim = useRef(new Animated.Value(0)).current;
   const [copyFeedback, setCopyFeedback] = useState<string | null>(null);
-  const [moreRequested, setMoreRequested] = useState<boolean>(() =>
-    // For kids routes, check localStorage so a remount doesn't allow a second request.
-    id ? isKidsRequestMarked(id as string) : false,
-  );
+  const [moreRequested, setMoreRequested] = useState(false);
   const { incomingLinkId, incomingGeneration, visitorId } = useAnalytics();
 
   const category = getCategoryById((id ?? '') as CategoryId);
@@ -155,26 +140,18 @@ export default function CompleteScreen() {
   }, [lastQuestion, safeVoted, id, incomingGeneration, incomingLinkId, visitorId]);
 
   const handleRequestMore = useCallback(async () => {
-    if (!id || moreRequested) return;
-    const kids = isKidsCategoryId(id as string);
-    // Non-kids requires a persistent visitorId; kids gets a fresh per-tap random key (COPPA: no device linking).
-    if (!kids && !visitorId) return;
+    if (!id || moreRequested || !visitorId) return;
     setMoreRequested(true);
-    const deviceId = kids ? genUuid() : visitorId;
-    track('more_requested', { category: id, ...(kids ? {} : { visitor_id: visitorId }) });
+    track('more_requested', { category: id, visitor_id: visitorId });
     // Native has no document origin so the base URL must be absolute (same pattern as lib/votes.ts).
     const base = Platform.OS === 'web' && typeof window !== 'undefined' ? '' : SITE_URL;
     try {
       const res = await fetch(`${base}/api/request-more`, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ eventId: `more-requested:${deviceId}:${id}`, categoryId: id }),
+        body: JSON.stringify({ eventId: `more-requested:${visitorId}:${id}`, categoryId: id }),
       });
-      if (res.ok) {
-        if (kids) markKidsRequest(id as string);
-      } else {
-        setMoreRequested(false);
-      }
+      if (!res.ok) setMoreRequested(false);
     } catch {
       setMoreRequested(false);
     }
@@ -324,8 +301,8 @@ export default function CompleteScreen() {
           </Pressable>
         )}
 
-        {/* Request more dilemmas: non-sellable content waiting */}
-        {remaining > 0 && !sellable && (
+        {/* Request more dilemmas: adult routes only — orchestrator default 2026-12-15 */}
+        {remaining > 0 && !sellable && !isKidsCategoryId(id ?? '') && (
           <View style={styles.upsellCard}>
             <View style={styles.upsellTop}>
               <Text style={styles.upsellIcon}>🔓</Text>

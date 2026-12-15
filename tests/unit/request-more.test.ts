@@ -229,6 +229,16 @@ test('kids POST fails: marker not persisted → remount re-enables the button (r
   _clearForTest(cat);
 });
 
+test('kids completion screen: request-more section is gated on non-kids categories', () => {
+  // Orchestrator default 2026-12-15: no "Request more" button on kids routes.
+  // The upsell card must check !isKidsCategoryId so kids routes never see the control.
+  const src = readFileSync('app/complete/[id].tsx', 'utf8');
+  assert.match(src, /!isKidsCategoryId/,
+    'request-more section must include !isKidsCategoryId guard — kids routes must not show the button');
+  assert.doesNotMatch(src, /isKidsRequestMarked|markKidsRequest/,
+    'moreRequestMarker helpers must not be imported: they are not needed once kids routes are excluded');
+});
+
 test('memoryStore satisfies the same contract', async () => {
   const mem = memoryStore();
   const ev = eventId(1, 'high-life');
