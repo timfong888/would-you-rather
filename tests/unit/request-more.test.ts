@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import { PGlite } from '@electric-sql/pglite';
 // @ts-ignore plain JS
 import { createSqlStore, recordRequest, countByCategory, memoryStore, validateBody, getStore } from '../../api/_lib/requestMore.js';
-import { isKidsRequestMarked, markKidsRequest, kidsRequestMarkerKey, _clearForTest, hydrateKidsMarker, _setAsyncStorageForTest } from '../../lib/moreRequestMarker.js';
+import { isKidsRequestMarked, markKidsRequest, kidsRequestMarkerKey, _clearForTest } from '../../lib/moreRequestMarker.js';
 
 const migration = readFileSync(join(process.cwd(), 'db', 'migrations', '003_more_requests.sql'), 'utf8');
 
@@ -75,33 +75,27 @@ test('invalid categoryId returns 400 from countByCategory', async () => {
   assert.equal(r.status, 400);
 });
 
-test('kids localStorage marker: remount twice → one request', () => {
-  // Simulate what the component does: on first tap markKidsRequest is called,
-  // on remount isKidsRequestMarked returns true → fetch is skipped.
-  const mockStorage = new Map<string, string>();
+test('kids in-memory marker: remount twice → one request (no storage written, COPPA P1)', () => {
+  // Kids routes keep no persistent state (COPPA). The in-memory Set is the only guard.
+  // markKidsRequest must NOT write to localStorage or AsyncStorage.
+  const cat = 'giggle-factory';
+  _clearForTest(cat);
+
+  // Confirm markKidsRequest does not touch localStorage even when it is available.
+  const writes = new Map<string, string>();
   (global as any).localStorage = {
-    getItem: (k: string) => mockStorage.get(k) ?? null,
-    setItem: (k: string, v: string) => { mockStorage.set(k, v); },
+    getItem: (k: string) => writes.get(k) ?? null,
+    setItem: (k: string, v: string) => { writes.set(k, v); },
   };
 
-  const cat = 'giggle-factory';
-  const key = kidsRequestMarkerKey(cat);
-
-  // Mount 1 — before tap: not marked
   assert.equal(isKidsRequestMarked(cat), false, 'initial: not marked');
-
-  // Tap: request fires, marker is written
   markKidsRequest(cat);
-  assert.equal(isKidsRequestMarked(cat), true, 'after tap: marked');
+  assert.equal(writes.size, 0, 'markKidsRequest must not write to localStorage (COPPA)');
+  assert.equal(isKidsRequestMarked(cat), true, 'after mark: in-memory Set blocks remount');
+  assert.equal(isKidsRequestMarked('high-life'), false, 'other category unaffected');
 
-  // Remount (mount 2): marker found → no second request
-  assert.equal(isKidsRequestMarked(cat), true, 'remount sees marker; second request must be skipped');
-
-  // Key is deterministic — same value computed twice
-  assert.equal(kidsRequestMarkerKey(cat), key);
-
-  // Different category is unaffected
-  assert.equal(isKidsRequestMarked('high-life'), false, 'other category not affected');
+  // Key helper is deterministic
+  assert.equal(kidsRequestMarkerKey(cat), `wyr_more_req_${cat}`);
 
   delete (global as any).localStorage;
   _clearForTest(cat);
@@ -274,58 +268,21 @@ test('never-resolving store: recordRequest returns 503 within DB_TIMEOUT_MS (P2 
   assert.equal((r.body as any).error, 'unavailable');
 });
 
-test('kids marker: hydrateKidsMarker reads native storage after app restart (P1 regression)', async () => {
-  // P1 scenario: app restarts → module-level Set is empty → in-memory guard gone.
-  // Without AsyncStorage persistence, the button re-enables and fires a second request.
-  // After the fix: hydrateKidsMarker reads from AsyncStorage and repopulates the Set.
-  const cat = 'restart-kids';
-  _clearForTest(cat);
+test('validateBody: mismatched categoryId in eventId returns 400 (P2 mismatch check)', async () => {
+  // P2: a client could send eventId with category A but categoryId = B, writing
+  // a row attributed to B while the event_id prefix says A. The server must reject this.
+  const uuid = '12345678-abcd-4abc-8abc-123456789abc';
+  const mismatch = validateBody({ eventId: `more-requested:${uuid}:real-category`, categoryId: 'other-category' });
+  assert.equal(mismatch.ok, false, 'mismatched category suffix must be rejected');
+  assert.equal(mismatch.field, 'eventId', 'rejection field must be eventId');
 
-  const mockStorage = new Map<string, string>([[kidsRequestMarkerKey(cat), '1']]);
-  _setAsyncStorageForTest({
-    getItem: async (k: string) => mockStorage.get(k) ?? null,
-    setItem: async (k: string, v: string) => { mockStorage.set(k, v); },
-  });
+  // Matching pair must still pass
+  const match = validateBody({ eventId: `more-requested:${uuid}:real-category`, categoryId: 'real-category' });
+  assert.equal(match.ok, true, 'matching category suffix must pass');
 
-  // After restart: in-memory Set is empty → isKidsRequestMarked returns false
-  assert.equal(isKidsRequestMarked(cat), false, 'simulated restart: in-memory Set is empty');
-
-  // Component mount: hydrateKidsMarker restores from native storage
-  const found = await hydrateKidsMarker(cat);
-  assert.equal(found, true, 'hydration found marker in AsyncStorage');
-
-  // Now the in-memory Set is warm → button stays disabled
-  assert.equal(isKidsRequestMarked(cat), true, 'after hydration: button must stay disabled');
-
-  _clearForTest(cat);
-  _setAsyncStorageForTest(null);
-});
-
-test('kids marker: markKidsRequest writes to native storage for cross-restart persistence', async () => {
-  const cat = 'write-to-native';
-  _clearForTest(cat);
-
-  const writes = new Map<string, string>();
-  _setAsyncStorageForTest({
-    getItem: async (k: string) => writes.get(k) ?? null,
-    setItem: async (k: string, v: string) => { writes.set(k, v); },
-  });
-
-  const saved = (global as any).localStorage;
-  delete (global as any).localStorage; // simulate native: no localStorage
-
-  try {
-    markKidsRequest(cat);
-    // Allow the fire-and-forget setItem Promise to settle
-    await Promise.resolve();
-    await Promise.resolve();
-    assert.equal(writes.get(kidsRequestMarkerKey(cat)), '1',
-      'markKidsRequest must write to AsyncStorage on native so the marker survives app restart');
-  } finally {
-    if (saved !== undefined) (global as any).localStorage = saved;
-    _clearForTest(cat);
-    _setAsyncStorageForTest(null);
-  }
+  // Case-insensitive match (event_id uses lowercase after coercion)
+  const upper = validateBody({ eventId: `more-requested:${uuid}:Real-Category`, categoryId: 'real-category' });
+  assert.equal(upper.ok, true, 'case-insensitive match must pass');
 });
 
 test('missing table (42P01) on insertRequest returns 503, never auto-migrates (P1 regression)', async () => {

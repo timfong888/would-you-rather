@@ -34,7 +34,7 @@ import { useAnalytics } from '@/contexts/AnalyticsContext';
 import { track, buildShareUrl } from '@/lib/analytics';
 import { nativeShareOptions } from '@/lib/shareQuestion';
 import { SHARE_PROMPT, sharePrompt } from '@/lib/shareInvite';
-import { isKidsRequestMarked, markKidsRequest, genAnonymousEventId, hydrateKidsMarker } from '@/lib/moreRequestMarker';
+import { isKidsRequestMarked, markKidsRequest, genAnonymousEventId } from '@/lib/moreRequestMarker';
 import { useTally } from '@/lib/useTally';
 import { INVITE_TITLE, INVITE_TEXT } from '@/lib/results';
 import { pickNextCategory } from '@/lib/nextCategory';
@@ -58,17 +58,6 @@ export default function CompleteScreen() {
   const safeVoted = voted === 'A' || voted === 'B' ? voted : null;
   const lastQuestion = q ? getQuestionById(q) : questions[questions.length - 1];
   const result = useTally(lastQuestion?.id);
-
-  // Hydrate the kids request marker from AsyncStorage on mount so a fresh app
-  // start (which clears the module-level Set) still disables the button when
-  // the child already requested more for this category in a prior session.
-  useEffect(() => {
-    if (isKids && id) {
-      hydrateKidsMarker(id as string).then((alreadyRequested) => {
-        if (alreadyRequested) setMoreRequested(true);
-      });
-    }
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps -- mount only; id/isKids are stable route params
 
   useEffect(() => {
     if (category) track('category_completed', { category: category.id, visitor_id: visitorId });

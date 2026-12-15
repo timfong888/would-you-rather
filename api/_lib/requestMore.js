@@ -28,6 +28,9 @@ export function validateBody(body) {
   const { eventId, categoryId } = body;
   if (typeof eventId !== 'string' || !EVENT_ID_RE.test(eventId)) return { ok: false, field: 'eventId' };
   if (typeof categoryId !== 'string' || !CATEGORY_ID_RE.test(categoryId)) return { ok: false, field: 'categoryId' };
+  // Reject spoofed requests where the category suffix in the event_id doesn't match the body.
+  const embeddedCategory = eventId.split(':').pop()?.toLowerCase();
+  if (embeddedCategory !== categoryId.toLowerCase()) return { ok: false, field: 'eventId' };
   return { ok: true, value: { eventId: eventId.toLowerCase(), categoryId: categoryId.toLowerCase() } };
 }
 
