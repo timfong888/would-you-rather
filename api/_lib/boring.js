@@ -5,7 +5,6 @@
 // Everything takes its store and question list as arguments, so tests run against
 // a real Postgres (pglite) with no network.
 
-import { BORING_MIGRATION_STATEMENTS } from './boring-schema.js';
 import { KIDS_CATEGORIES, logApiError } from './votes.js';
 
 const UUID_V4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -60,11 +59,18 @@ export async function buildDeviceKey({ kids, visitorId }) {
 /**
  * POST /api/boring core. 201 new flag counted, 200 already flagged (not counted again),
  * 400 invalid, 503 storage unavailable.
+ *
+ * Kids questions are excluded from the boring signal: COPPA forbids device IDs
+ * and the server previously assigned a fresh random key per request, letting the
+ * same device increment the count on every reload. Return 200/counted:false
+ * immediately so the client does not retry and nothing is stored.
  */
 export async function recordBoringFlag({ store, questionsById, body }) {
   const parsed = validateBoringBody(body, questionsById);
   if (!parsed.ok) return { status: 400, body: { error: 'invalid', field: parsed.field } };
   const { questionId, visitorId, kids } = parsed.value;
+  // Kids: excluded from the boring signal — per-device uniqueness cannot be guaranteed.
+  if (kids) return { status: 200, body: { counted: false } };
   try {
     const deviceKey = await buildDeviceKey({ kids, visitorId });
     const result = await withTimeout(store.insertFlag({ questionId, deviceKey, kids }));
@@ -106,45 +112,21 @@ from boring_flags
 where question_id = $1::text
 `;
 
-const MISSING_TABLE = '42P01'; // Postgres: undefined_table
-
 /**
  * @param {(text: string, params: unknown[]) => Promise<any[]>} query returns rows
  */
 export function createBoringStore(query) {
-  let ensured = false;
-  async function ensureSchema() {
-    if (ensured) return;
-    for (const stmt of BORING_MIGRATION_STATEMENTS) {
-      try {
-        await query(stmt, []);
-      } catch {
-        // race: another cold start may win; the retry below decides
-      }
-    }
-    ensured = true;
-  }
   return {
     async insertFlag({ questionId, deviceKey, kids }) {
-      const params = [questionId, deviceKey, kids];
-      let written;
-      try {
-        written = await query(INSERT_SQL, params);
-      } catch (err) {
-        if (err?.code !== MISSING_TABLE) throw err;
-        await ensureSchema();
-        written = await query(INSERT_SQL, params);
-      }
+      // No MISSING_TABLE fallback: the migration must run explicitly (Tim's approval
+      // allows the SQL to merge but not to auto-execute — removing the DDL fallback
+      // prevents a Vercel preview with DATABASE_URL from creating the table on first
+      // request). A missing table propagates and surfaces as a 503 to the caller.
+      const written = await query(INSERT_SQL, [questionId, deviceKey, kids]);
       return { inserted: written.length === 1 };
     },
     async countFlags(questionId) {
-      let rows;
-      try {
-        rows = await query(COUNT_SQL, [questionId]);
-      } catch (err) {
-        if (err?.code !== MISSING_TABLE) throw err;
-        rows = [{ n: 0 }];
-      }
+      const rows = await query(COUNT_SQL, [questionId]);
       return Number(rows[0]?.n ?? 0);
     },
   };

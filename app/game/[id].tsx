@@ -1173,7 +1173,7 @@ function makeStyles(colors: ThemeColors) {
       }),
     },
     boringText: {
-      color: colors.textMuted,
+      color: colors.textSecondary,
       fontSize: FONTS.sizes.sm,
     },
     boringTextFlagged: {

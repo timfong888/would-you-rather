@@ -82,34 +82,64 @@ test('count endpoint returns 0 for a question with no flags', async () => {
   assert.deepEqual(res.body, { questionId: ADULT_Q, count: 0 });
 });
 
-// P1 #1 scope: kids categories are in scope (issue #539 "hidden in no category").
-// This test fails if the server rejects kids flags (early-return or 400).
-test('kids question: flag IS accepted and counted — kids are in scope (P1 scope fix)', async () => {
+// ── Kids excluded from boring signal (P1 fix) ────────────────────────────────
+//
+// Per-device dedup cannot be guaranteed for kids: COPPA forbids device IDs,
+// and the server previously assigned a fresh random device_key on every POST,
+// allowing the same device to increment the count on every reload.
+// Fix: return 200/counted:false for kids without storing anything.
+//
+// These tests fail on the previous implementation that stored a row for kids.
+
+test('kids question: flag returns 200 without storing any row (excluded from signal — COPPA)', async () => {
   const res = await recordBoringFlag({
     store,
     questionsById,
     body: { questionId: KIDS_Q },
   });
-  assert.equal(res.status, 201, 'kids flag must be counted — scope requires kids are included');
-  assert.equal(res.body.counted, true, 'kids flag must be recorded as a new count');
-  const { rows } = await db.query<any>('select kids, device_key from boring_flags');
-  assert.equal(rows.length, 1, 'exactly one row stored');
-  assert.equal(rows[0].kids, true);
-  assert.ok(rows[0].device_key.startsWith('boring-kids:'), 'kids flag uses random key, never the visitorId');
+  assert.equal(res.status, 200, 'kids flag must return 200 — excluded from boring signal');
+  assert.equal(res.body.counted, false, 'kids flag must NOT be counted');
+  const { rows } = await db.query<any>('select count(*)::int as n from boring_flags');
+  assert.equal(rows[0].n, 0, 'no row must be stored for a kids flag');
 });
 
-test('kids question: visitorId sent by client is silently dropped (not stored)', async () => {
+test('kids question: visitorId sent by client does not cause a row to be stored', async () => {
   const res = await recordBoringFlag({
     store,
     questionsById,
     body: { questionId: KIDS_Q, visitorId: uuid(1) },
   });
-  assert.equal(res.status, 201, 'kids flag must still be accepted when visitorId is inadvertently sent');
-  const { rows } = await db.query<any>('select device_key from boring_flags');
-  assert.ok(
-    !rows[0].device_key.includes(uuid(1)),
-    'visitorId must not appear in the stored device_key',
+  assert.equal(res.status, 200, 'kids flag with visitorId must return 200');
+  assert.equal(res.body.counted, false, 'kids flag must not be counted even when visitorId is present');
+  const { rows } = await db.query<any>('select count(*)::int as n from boring_flags');
+  assert.equal(rows[0].n, 0, 'no row stored — kids are excluded from the signal regardless of visitorId');
+});
+
+// ── No runtime DDL fallback (P1 fix) ─────────────────────────────────────────
+//
+// Tim's approval authorises the migration to merge but NOT to auto-run against
+// any database until he says "build". Vercel previews with DATABASE_URL would
+// have triggered the DDL on first request. Fix: remove the MISSING_TABLE catch
+// in createBoringStore; a missing table propagates as a 503 error.
+//
+// This test fails on the previous implementation that called ensureSchema()
+// on a 42P01 error.
+
+test('server: insertFlag throws when the table is missing (no runtime DDL fallback)', async () => {
+  const freshDb = new PGlite();
+  // No migration applied — table does not exist
+  const freshStore = createBoringStore(async (text: string, params: unknown[]) => (await freshDb.query(text, params)).rows as any[]);
+  // Must throw with the postgres undefined_table code, NOT auto-migrate
+  await assert.rejects(
+    () => freshStore.insertFlag({ questionId: ADULT_Q, deviceKey: uuid(99), kids: false }),
+    (err: any) => err?.code === '42P01',
+    'insertFlag must propagate the missing-table error rather than running DDL',
   );
+  // Confirm that ensureSchema was NOT called
+  const { rows } = await freshDb.query<any>(
+    "select exists(select 1 from information_schema.tables where table_name = 'boring_flags') as e",
+  );
+  assert.equal(rows[0].e, false, 'boring_flags table must not have been auto-created');
 });
 
 test('invalid questionId returns 400', async () => {
