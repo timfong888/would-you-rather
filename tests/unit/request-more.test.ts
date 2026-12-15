@@ -8,7 +8,6 @@ import { join } from 'node:path';
 import { PGlite } from '@electric-sql/pglite';
 // @ts-ignore plain JS
 import { createSqlStore, recordRequest, countByCategory, memoryStore, validateBody, getStore } from '../../api/_lib/requestMore.js';
-import { isKidsRequestMarked, markKidsRequest, kidsRequestMarkerKey, _clearForTest } from '../../lib/moreRequestMarker.js';
 
 const migration = readFileSync(join(process.cwd(), 'db', 'migrations', '003_more_requests.sql'), 'utf8');
 
@@ -75,85 +74,8 @@ test('invalid categoryId returns 400 from countByCategory', async () => {
   assert.equal(r.status, 400);
 });
 
-test('kids in-memory marker: remount twice → one request (no storage written, COPPA P1)', () => {
-  // Kids routes keep no persistent state (COPPA). The in-memory Set is the only guard.
-  // markKidsRequest must NOT write to localStorage or AsyncStorage.
-  const cat = 'giggle-factory';
-  _clearForTest(cat);
-
-  // Confirm markKidsRequest does not touch localStorage even when it is available.
-  const writes = new Map<string, string>();
-  (global as any).localStorage = {
-    getItem: (k: string) => writes.get(k) ?? null,
-    setItem: (k: string, v: string) => { writes.set(k, v); },
-  };
-
-  assert.equal(isKidsRequestMarked(cat), false, 'initial: not marked');
-  markKidsRequest(cat);
-  assert.equal(writes.size, 0, 'markKidsRequest must not write to localStorage (COPPA)');
-  assert.equal(isKidsRequestMarked(cat), true, 'after mark: in-memory Set blocks remount');
-  assert.equal(isKidsRequestMarked('high-life'), false, 'other category unaffected');
-
-  // Key helper is deterministic
-  assert.equal(kidsRequestMarkerKey(cat), `wyr_more_req_${cat}`);
-
-  delete (global as any).localStorage;
-  _clearForTest(cat);
-});
-
-test('kids taps use distinct random event_ids so each tap counts separately (distinct sessions)', async () => {
-  // Two first-time taps from DIFFERENT sessions each produce a unique UUID → two rows.
-  // This is intentional: each session-first tap is a genuine signal.
-  // Compare with the remount test below: a remount in the SAME session produces 0 extra rows.
-  const kidsUuid1 = `00000000-0000-4000-8000-${String(99).padStart(12, '0')}`;
-  const kidsUuid2 = `00000000-0000-4000-8000-${String(98).padStart(12, '0')}`;
-  await recordRequest({ store, body: { eventId: `more-requested:${kidsUuid1}:giggle-factory`, categoryId: 'giggle-factory' } });
-  await recordRequest({ store, body: { eventId: `more-requested:${kidsUuid2}:giggle-factory`, categoryId: 'giggle-factory' } });
-
-  const c = await countByCategory({ store, categoryId: 'giggle-factory' });
-  assert.equal((c.body as any).count, 2, 'each kids tap with its own UUID produces a distinct count');
-});
-
-test('kids remount within one session: DB row count stays 1 (P1 regression — native path)', async () => {
-  // P1 scenario (issue #541): child taps "Request more" on the completion screen,
-  // navigates away, comes back. Without the in-memory Set, isKidsRequestMarked()
-  // returns false on remount (no localStorage on native) → component re-enables
-  // the button → second fetch fires → DB count becomes 2.
-  //
-  // With the fix: markKidsRequest() writes to the module-level Set; on remount
-  // isKidsRequestMarked() finds the Set entry → moreRequested=true → button stays
-  // disabled → no second fetch → count stays 1.
-  const cat = 'tiny-choices';
-  _clearForTest(cat);
-  const saved = (global as any).localStorage;
-  delete (global as any).localStorage; // simulate React Native: no localStorage
-
-  try {
-    // --- Screen mount 1: user taps "Request more" ---
-    assert.equal(isKidsRequestMarked(cat), false, 'before first tap: not marked');
-    const uuid1 = `00000000-0000-4000-8000-${String(55).padStart(12, '0')}`;
-    await recordRequest({ store, body: { eventId: `more-requested:${uuid1}:${cat}`, categoryId: cat } });
-    markKidsRequest(cat); // component calls this after the fetch
-
-    // --- Screen remount (navigate away and back) ---
-    // Component useState() initializer calls isKidsRequestMarked — must return true
-    const markedOnRemount = isKidsRequestMarked(cat);
-    assert.equal(markedOnRemount, true, 'remount: in-memory Set found — moreRequested stays true, button disabled');
-
-    // No second fetch fired → DB row count must be exactly 1
-    const c = await countByCategory({ store, categoryId: cat });
-    assert.equal((c.body as any).count, 1, 'DB count is exactly 1 after tap + remount on native');
-  } finally {
-    if (saved !== undefined) (global as any).localStorage = saved;
-    _clearForTest(cat);
-  }
-});
-
-test('kids request-more event: event_id never carries a persistent device id or email (COPPA)', () => {
-  // Kids routes must never carry a device id, email, or personal data.
-  // The event_id format is 'more-requested:<uuid>:<categoryId>' where the UUID
-  // is generated fresh per tap (genUuid()) and is never tied to a device or account.
-
+test('event_id: email-shaped value rejected; UUID accepted (data minimization)', () => {
+  // The event_id format is 'more-requested:<uuid>:<categoryId>'.
   // Email-shaped middle segment is rejected by the validator
   const emailId = 'more-requested:user@example.com:tiny-choices';
   assert.equal(validateBody({ eventId: emailId, categoryId: 'tiny-choices' }).ok, false,
@@ -163,31 +85,14 @@ test('kids request-more event: event_id never carries a persistent device id or 
   // like a UUID because it IS one; acceptability comes from the UUID regex, not the
   // content. The point is there is no additional bearer field for device id or email.
   const freshUuid = '12345678-abcd-4abc-8abc-123456789abc';
-  const kidsId = `more-requested:${freshUuid}:tiny-choices`;
-  const parsed = validateBody({ eventId: kidsId, categoryId: 'tiny-choices' });
+  const adultId = `more-requested:${freshUuid}:tiny-choices`;
+  const parsed = validateBody({ eventId: adultId, categoryId: 'tiny-choices' });
   assert.equal(parsed.ok, true, 'UUID-based event_id is accepted');
   // Resulting body must not contain @, +, or any email-like character
   assert.ok(!parsed.value.eventId.includes('@'), 'no email character in stored event_id');
   assert.ok(!parsed.value.eventId.includes('+'), 'no plus-encoded email in stored event_id');
 });
 
-test('kids native (no localStorage): in-memory guard prevents double-request on remount', () => {
-  // On React Native, localStorage is undefined. The module-level Set must block a
-  // second isKidsRequestMarked call after markKidsRequest — the remount scenario.
-  const cat = 'road-trip-rally';
-  _clearForTest(cat);
-  const saved = (global as any).localStorage;
-  delete (global as any).localStorage;
-  try {
-    assert.equal(isKidsRequestMarked(cat), false, 'initial: not marked');
-    markKidsRequest(cat);
-    // Simulate remount: component calls isKidsRequestMarked again at useState init
-    assert.equal(isKidsRequestMarked(cat), true, 'after mark without localStorage: in-memory set must block remount');
-  } finally {
-    if (saved !== undefined) (global as any).localStorage = saved;
-    _clearForTest(cat);
-  }
-});
 
 test('getStore with WYR_VOTE_STORE=memory caches the store across calls (dev idempotency)', async () => {
   // Regression for the bug where getStore() returned a fresh Map on each invocation.
@@ -205,47 +110,30 @@ test('getStore with WYR_VOTE_STORE=memory caches the store across calls (dev ide
   assert.equal(count, 1, 'GET after POST via different handle returns 1 (not 0)');
 });
 
-test('kids POST fails: marker not persisted → remount re-enables the button (regression)', () => {
-  // Regression guard: before the fix, markKidsRequest was called before the fetch,
-  // so a network failure or 503 permanently suppressed the button (marker set, no row inserted).
-  // After the fix, markKidsRequest is called only on a 2xx response.
-  // Here we simulate the new behaviour: a failed POST skips markKidsRequest entirely.
-  const cat = 'offline-kids-category';
-  _clearForTest(cat);
-
-  // Simulate a failed POST: component does NOT call markKidsRequest (new behaviour).
-  // (Old code would have called it here, before the fetch.)
-
-  // Remount: isKidsRequestMarked → false → button reverts to default state.
-  assert.equal(isKidsRequestMarked(cat), false,
-    'failed POST must leave no marker — button must be re-enabled on remount');
-
-  _clearForTest(cat);
-});
-
-test('complete screen: isKids declared before moreRequested useState (render-safe init)', () => {
-  // RN / Hermes throws "cannot access isKids before initialization" if the const
-  // is used in a useState initializer that runs before the const is declared.
-  const lines = readFileSync('app/complete/[id].tsx', 'utf8').split('\n');
-  const isKidsDeclLine = lines.findIndex((l) => /^\s+const isKids\s*=/.test(l));
-  const moreReqUseLine = lines.findIndex((l) => /useState.*isKids|isKids.*useState/.test(l));
-  assert.ok(isKidsDeclLine >= 0, 'isKids declaration not found in component');
-  assert.ok(moreReqUseLine >= 0, 'moreRequested useState using isKids not found');
-  assert.ok(
-    isKidsDeclLine < moreReqUseLine,
-    `isKids (line ${isKidsDeclLine + 1}) must come before the moreRequested useState (line ${moreReqUseLine + 1})`,
-  );
-});
-
-test('kids completion screen: request-more button uses privacy-safe anonymous handler (issue #541)', () => {
-  // Issue #541 requires the button on every non-sellable completed category, including kids.
-  // Kids use a per-tap anonymous UUID (not a persistent visitorId) + an in-memory
-  // remount guard so each child session sends at most one request per category.
+test('kids completion screen: no request-more button (orchestrator default 2026-12-15)', () => {
+  // Orchestrator default: no request-more on kids routes. The button section must be
+  // gated on !isKids so it never renders for kids/teen categories.
   const src = readFileSync('app/complete/[id].tsx', 'utf8');
-  assert.match(src, /isKidsRequestMarked/,
-    'isKidsRequestMarked must be used — prevents remount double-request on native (no localStorage)');
-  assert.match(src, /markKidsRequest/,
-    'markKidsRequest must be called after successful 2xx to persist the per-category guard');
+  assert.match(src, /!isKids/, 'button section must be gated on !isKids');
+  assert.doesNotMatch(src, /markKidsRequest/, 'markKidsRequest must not appear in component');
+  assert.doesNotMatch(src, /isKidsRequestMarked/, 'isKidsRequestMarked must not appear in component');
+  assert.doesNotMatch(src, /genAnonymousEventId/, 'genAnonymousEventId must not appear — adults use stable visitorId');
+});
+
+test('adults: event_id derived before first await so concurrent taps use the same id', () => {
+  // For adult routes, the event_id is `more-requested:<visitorId>:<categoryId>`.
+  // visitorId is stable per session, so concurrent taps produce the same id and
+  // the second INSERT is a no-op (ON CONFLICT DO NOTHING). The key invariant is
+  // that the eventId is derived synchronously before the await fetch() call.
+  const src = readFileSync('app/complete/[id].tsx', 'utf8');
+  // eventIdStr must be computed before the fetch call in handleRequestMore
+  const handleStart = src.indexOf('handleRequestMore');
+  const eventIdPos = src.indexOf('eventIdStr', handleStart);
+  const fetchPos = src.indexOf('await fetch', handleStart);
+  assert.ok(eventIdPos > 0, 'eventIdStr must be defined in handleRequestMore');
+  assert.ok(fetchPos > 0, 'await fetch must exist in handleRequestMore');
+  assert.ok(eventIdPos < fetchPos, 'eventIdStr must be derived before await fetch');
+  assert.match(src, /visitorId.*id|more-requested.*visitorId/, 'eventId uses stable visitorId');
 });
 
 test('memoryStore satisfies the same contract', async () => {

@@ -34,7 +34,6 @@ import { useAnalytics } from '@/contexts/AnalyticsContext';
 import { track, buildShareUrl } from '@/lib/analytics';
 import { nativeShareOptions } from '@/lib/shareQuestion';
 import { SHARE_PROMPT, sharePrompt } from '@/lib/shareInvite';
-import { isKidsRequestMarked, markKidsRequest, genAnonymousEventId } from '@/lib/moreRequestMarker';
 import { useTally } from '@/lib/useTally';
 import { INVITE_TITLE, INVITE_TEXT } from '@/lib/results';
 import { pickNextCategory } from '@/lib/nextCategory';
@@ -49,8 +48,7 @@ export default function CompleteScreen() {
   const anim = useRef(new Animated.Value(0)).current;
   const [copyFeedback, setCopyFeedback] = useState<string | null>(null);
   const isKids = isKidsCategoryId(id ?? '');
-  // For kids routes: restore confirmed state on remount (in-memory guard in moreRequestMarker).
-  const [moreRequested, setMoreRequested] = useState<boolean>(() => isKids && !!id ? isKidsRequestMarked(id) : false);
+  const [moreRequested, setMoreRequested] = useState<boolean>(false);
   const { incomingLinkId, incomingGeneration, visitorId } = useAnalytics();
 
   const category = getCategoryById((id ?? '') as CategoryId);
@@ -143,30 +141,20 @@ export default function CompleteScreen() {
   }, [lastQuestion, safeVoted, id, incomingGeneration, incomingLinkId, visitorId]);
 
   const handleRequestMore = useCallback(async () => {
-    if (!id || moreRequested) return;
-    if (!isKidsCategoryId(id) && !visitorId) return;
+    if (!id || moreRequested || !visitorId) return;
+    // Derive the event id before any await so concurrent taps produce the same id;
+    // the server deduplicates via ON CONFLICT DO NOTHING on event_id.
+    const eventIdStr = `more-requested:${visitorId}:${id}`;
     setMoreRequested(true);
-    track('more_requested', { category: id, ...(isKidsCategoryId(id) ? {} : { visitor_id: visitorId }) });
-    // Native has no document origin so the base URL must be absolute (same pattern as lib/votes.ts).
+    track('more_requested', { category: id, visitor_id: visitorId });
     const base = Platform.OS === 'web' && typeof window !== 'undefined' ? '' : SITE_URL;
-    // Kids: generate a per-tap anonymous UUID (never tied to a device or account, COPPA).
-    // Non-kids: use the persistent visitorId for deduplication.
-    const eventIdStr = isKidsCategoryId(id)
-      ? genAnonymousEventId(id)
-      : `more-requested:${visitorId}:${id}`;
     try {
       const res = await fetch(`${base}/api/request-more`, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ eventId: eventIdStr, categoryId: id }),
       });
-      if (res.ok) {
-        // Persist the kids remount guard only after a confirmed 2xx — prevents
-        // a network failure from permanently suppressing the button.
-        if (isKidsCategoryId(id)) markKidsRequest(id);
-      } else {
-        setMoreRequested(false);
-      }
+      if (!res.ok) setMoreRequested(false);
     } catch {
       setMoreRequested(false);
     }
@@ -316,8 +304,8 @@ export default function CompleteScreen() {
           </Pressable>
         )}
 
-        {/* Request more dilemmas: shown for every non-sellable completed category (issue #541) */}
-        {remaining > 0 && !sellable && (
+        {/* Request more dilemmas: shown for adult non-sellable completed categories (issue #541) */}
+        {remaining > 0 && !sellable && !isKids && (
           <View style={styles.upsellCard}>
             <View style={styles.upsellTop}>
               <Text style={styles.upsellIcon}>🔓</Text>
