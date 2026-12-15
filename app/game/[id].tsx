@@ -36,6 +36,7 @@ import { sharePrompt } from '@/lib/shareInvite';
 import { decodeFriend, matchOutcome, pickLine, headingFor, verdictFor, shareText, uiText, matchEvent } from '@/lib/matchShare';
 import { castVote, fetchTally, getLockedChoice } from '@/lib/votes';
 import { reconcileChoice } from '@/lib/votes-core';
+import { flagBoring, hasBoringFlag } from '@/lib/boring';
 import { formatResult, INVITE_TITLE, INVITE_TEXT, type ResultDisplay } from '@/lib/results';
 import { APP_STORE_LIVE, appStoreUrl, shareCampaign, isIphoneBrowser } from '@/lib/appStore';
 import { recipientEvents, recipientIntro, theyPickedLine, type RecipientAction } from '@/lib/recipient';
@@ -166,6 +167,17 @@ export default function GameScreen() {
   // (the "send it to someone" prompt). Works in every category. The Kids & Family
   // category sends no analytics at all (the shared link is the bare question URL: no link_id or generation).
   const isKidsCategory = !!catId && isKidsCategoryId(catId);
+
+  const [boringFlagged, setBoringFlagged] = useState(false);
+  const boringInFlight = useRef(false);
+  useEffect(() => {
+    // Kids routes: no boring signal (COPPA — no device id or persisted state).
+    if (!question || isKidsCategory) { setBoringFlagged(false); return; }
+    let live = true;
+    hasBoringFlag(question.id).then((v) => { if (live) setBoringFlagged(v); });
+    return () => { live = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [question?.id, isKidsCategory]);
   const runShare = useCallback(async (shareUrl: string, text: string, copyMessage = false) => {
     const web = Platform.OS === 'web' && typeof navigator !== 'undefined';
     const result = await shareLink({
@@ -441,6 +453,21 @@ export default function GameScreen() {
   const handleLeaveCategory = () => {
     router.push(browseHrefFor(catId));
   };
+
+  const handleBoring = useCallback(async () => {
+    if (!question || boringFlagged || boringInFlight.current) return;
+    boringInFlight.current = true;
+    try {
+      const sent = await flagBoring(question.id);
+      // Show "Boring — noted" if the flag was accepted OR already on record.
+      // On network/server error `sent` is false and `hasBoringFlag` returns false
+      // so the button re-enables and the player can retry.
+      const flagged = sent || await hasBoringFlag(question.id);
+      setBoringFlagged(flagged);
+    } finally {
+      boringInFlight.current = false;
+    }
+  }, [question?.id, boringFlagged]);
 
   // Real percentages only, from the server, at or above the vote threshold.
   const pctFor = (label: 'A' | 'B'): number | undefined =>
@@ -767,6 +794,25 @@ export default function GameScreen() {
               </Text>
             </Pressable>
             </>
+            )}
+
+            {/* Boring signal (#539): adults only — kids routes omit this control entirely (COPPA). */}
+            {!isKidsCategory && (
+            <Pressable
+              onPress={handleBoring}
+              disabled={boringFlagged}
+              accessibilityRole="button"
+              accessibilityLabel={boringFlagged ? 'You flagged this question as boring' : 'Flag this question as boring'}
+              hitSlop={{ top: 12, bottom: 12, left: 16, right: 16 }}
+              style={({ pressed }) => [
+                styles.boringButton,
+                pressed && !boringFlagged && { opacity: 0.6 },
+              ]}
+            >
+              <Text style={[styles.boringText, boringFlagged && styles.boringTextFlagged]}>
+                {boringFlagged ? '😴 Boring — noted' : '😴 Boring'}
+              </Text>
+            </Pressable>
             )}
 
           </>
@@ -1115,6 +1161,23 @@ function makeStyles(colors: ThemeColors) {
       ...Platform.select({
         web: { cursor: 'pointer' },
       }),
+    },
+    boringButton: {
+      alignItems: 'center',
+      paddingVertical: SPACING.sm,
+      marginTop: SPACING.xs,
+      minHeight: 44,
+      justifyContent: 'center',
+      ...Platform.select({
+        web: { cursor: 'pointer' },
+      }),
+    },
+    boringText: {
+      color: colors.textSecondary,
+      fontSize: FONTS.sizes.sm,
+    },
+    boringTextFlagged: {
+      color: colors.textSecondary,
     },
   });
 }
