@@ -25,7 +25,7 @@ import {
 import { COPY } from '@/constants/copy';
 import type { CategoryId } from '@/constants/questions';
 import { useUnlocked, WEB_FREE_UNLOCK } from '@/contexts/UnlockedContext';
-
+import { SITE_URL } from '@/constants/config';
 // Inline env test so the minifier drops the marker string when the flag is off (see app/unlock/[id].tsx).
 const WEB_FREE_UI = Platform.OS === 'web' && process.env.EXPO_PUBLIC_WEB_FREE_UNLOCK === '1' && WEB_FREE_UNLOCK;
 import { useThemedStyles, useTheme } from '@/contexts/ThemeContext';
@@ -49,6 +49,8 @@ export default function CompleteScreen() {
   const { isDark } = useTheme();
   const anim = useRef(new Animated.Value(0)).current;
   const [copyFeedback, setCopyFeedback] = useState<string | null>(null);
+  const isKids = isKidsCategoryId(id ?? '');
+  const [moreRequested, setMoreRequested] = useState<boolean>(false);
   const { incomingLinkId, incomingGeneration, visitorId } = useAnalytics();
 
   const category = getCategoryById((id ?? '') as CategoryId);
@@ -139,6 +141,26 @@ export default function CompleteScreen() {
       Share.share(nativeShareOptions({ title, text, url: shareUrl, os: Platform.OS }));
     }
   }, [lastQuestion, safeVoted, id, incomingGeneration, incomingLinkId, visitorId]);
+
+  const handleRequestMore = useCallback(async () => {
+    if (!id || moreRequested || !visitorId) return;
+    // Derive the event id before any await so concurrent taps produce the same id;
+    // the server deduplicates via ON CONFLICT DO NOTHING on event_id.
+    const eventIdStr = `more-requested:${visitorId}:${id}`;
+    setMoreRequested(true);
+    track('more_requested', { category: id, visitor_id: visitorId });
+    const base = Platform.OS === 'web' && typeof window !== 'undefined' ? '' : SITE_URL;
+    try {
+      const res = await fetch(`${base}/api/request-more`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ eventId: eventIdStr, categoryId: id }),
+      });
+      if (!res.ok) setMoreRequested(false);
+    } catch {
+      setMoreRequested(false);
+    }
+  }, [id, visitorId, moreRequested]);
 
   if (!category) {
     return (
@@ -264,22 +286,16 @@ export default function CompleteScreen() {
           )}
         </View>
 
-        {/* Upsell Card: the next tranche to open */}
-        {remaining > 0 && (
+        {/* Upsell Card: sellable tranche */}
+        {remaining > 0 && sellable && (
           <Pressable
-            disabled={!sellable}
             onPress={() => router.push(`/unlock/${id}`)}
-            style={({ pressed }) => [
-              styles.upsellCard,
-              pressed && { opacity: 0.9 },
-            ]}
+            style={({ pressed }) => [styles.upsellCard, pressed && { opacity: 0.9 }]}
           >
             <View style={styles.upsellTop}>
               <Text style={styles.upsellIcon}>🔓</Text>
               <View style={styles.upsellTextBlock}>
-                <Text style={styles.upsellTitle}>
-                  KEEP THE CONVERSATION GOING
-                </Text>
+                <Text style={styles.upsellTitle}>KEEP THE CONVERSATION GOING</Text>
                 <Text style={styles.upsellHook}>
                   {`You've played all ${completedCount} ${category.label} dilemmas. ${nextSize} more are waiting.`}
                 </Text>
@@ -290,10 +306,42 @@ export default function CompleteScreen() {
             </Text>
             <View style={styles.upsellCta}>
               <Text style={styles.upsellCtaText}>
-                {sellable ? `${COPY.openNextShort(nextSize)} · ${priceForCategory(id as string)}${WEB_FREE_UI ? ' · FREE FOR NOW' : ''}` : 'MORE AVAILABLE SOON'}
+                {`${COPY.openNextShort(nextSize)} · ${priceForCategory(id as string)}${WEB_FREE_UI ? ' · FREE FOR NOW' : ''}`}
               </Text>
             </View>
           </Pressable>
+        )}
+
+        {/* Request more dilemmas: shown for adult non-sellable completed categories (issue #541) */}
+        {remaining > 0 && !sellable && !isKids && (
+          <View style={styles.upsellCard}>
+            <View style={styles.upsellTop}>
+              <Text style={styles.upsellIcon}>🔓</Text>
+              <View style={styles.upsellTextBlock}>
+                <Text style={styles.upsellTitle}>KEEP THE CONVERSATION GOING</Text>
+                <Text style={styles.upsellHook}>
+                  {`You've played all ${completedCount} ${category.label} dilemmas. ${nextSize} more are waiting.`}
+                </Text>
+              </View>
+            </View>
+            <Text style={styles.upsellDesc}>
+              Your favorite topic doesn't have to end here. Fresh dilemmas, same category, brand-new debates.
+            </Text>
+            <Pressable
+              onPress={handleRequestMore}
+              disabled={moreRequested}
+              accessibilityRole="button"
+              accessibilityLabel={moreRequested ? 'Requested. Thanks.' : 'Request more dilemmas'}
+              style={({ pressed }) => [
+                moreRequested ? styles.requestMoreConfirmedBtn : styles.requestMoreBtn,
+                pressed && !moreRequested && { opacity: 0.8 },
+              ]}
+            >
+              <Text style={moreRequested ? styles.requestMoreConfirmedText : styles.requestMoreBtnText}>
+                {moreRequested ? '✓  Requested. Thanks.' : 'Request more dilemmas'}
+              </Text>
+            </Pressable>
+          </View>
         )}
 
         {/* Navigation Actions */}
@@ -546,6 +594,36 @@ function makeStyles(colors: ThemeColors) {
       fontSize: FONTS.sizes.sm,
       fontWeight: FONTS.weights.extrabold,
       letterSpacing: 2,
+    },
+    // 'Request more dilemmas' default state — colors.text on colors.surface ≥ 15:1 in both themes
+    requestMoreBtn: {
+      borderWidth: 2,
+      borderColor: colors.text,
+      borderRadius: RADIUS.full,
+      paddingVertical: SPACING.md,
+      alignItems: 'center',
+      marginTop: SPACING.xs,
+      ...Platform.select({ web: { cursor: 'pointer' } }),
+    },
+    requestMoreBtnText: {
+      color: colors.text,
+      fontSize: FONTS.sizes.sm,
+      fontWeight: FONTS.weights.extrabold,
+      letterSpacing: 1.5,
+    },
+    // Confirmed state — same high-contrast text, green border for visual signal
+    requestMoreConfirmedBtn: {
+      borderWidth: 2,
+      borderColor: colors.success,
+      borderRadius: RADIUS.full,
+      paddingVertical: SPACING.md,
+      alignItems: 'center',
+      marginTop: SPACING.xs,
+    },
+    requestMoreConfirmedText: {
+      color: colors.text,
+      fontSize: FONTS.sizes.sm,
+      fontWeight: FONTS.weights.bold,
     },
     actions: {
       gap: SPACING.sm,
