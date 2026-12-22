@@ -521,7 +521,7 @@ function makeStyles(colors: ThemeColors) {
       borderRadius: RADIUS.full,
       paddingVertical: SPACING.md,
       alignItems: 'center',
-      ...Platform.select({ web: { cursor: 'pointer' } }),
+      ...Platform.select({ web: { cursor: 'pointer' as const } }),
     },
     sharePrimaryBtnText: {
       color: colors.textOnColor,
@@ -535,7 +535,7 @@ function makeStyles(colors: ThemeColors) {
       alignItems: 'center',
       borderWidth: 1.5,
       borderColor: colors.primary,
-      ...Platform.select({ web: { cursor: 'pointer' } }),
+      ...Platform.select({ web: { cursor: 'pointer' as const } }),
     },
     shareSecondaryBtnText: {
       color: colors.primary,
@@ -550,7 +550,7 @@ function makeStyles(colors: ThemeColors) {
       padding: SPACING.lg,
       gap: SPACING.md,
       ...Platform.select({
-        web: { cursor: 'pointer' },
+        web: { cursor: 'pointer' as const },
       }),
     },
     upsellTop: {
@@ -603,7 +603,7 @@ function makeStyles(colors: ThemeColors) {
       paddingVertical: SPACING.md,
       alignItems: 'center',
       marginTop: SPACING.xs,
-      ...Platform.select({ web: { cursor: 'pointer' } }),
+      ...Platform.select({ web: { cursor: 'pointer' as const } }),
     },
     requestMoreBtnText: {
       color: colors.text,
@@ -633,7 +633,7 @@ function makeStyles(colors: ThemeColors) {
       paddingVertical: SPACING.md,
       paddingHorizontal: SPACING.md,
       alignItems: 'center',
-      ...Platform.select({ web: { cursor: 'pointer' } }),
+      ...Platform.select({ web: { cursor: 'pointer' as const } }),
     },
     nextCtaText: {
       color: colors.textOnColor,
@@ -648,7 +648,7 @@ function makeStyles(colors: ThemeColors) {
       paddingVertical: SPACING.md,
       alignItems: 'center',
       ...Platform.select({
-        web: { cursor: 'pointer', transition: 'opacity 0.15s ease' },
+        web: { cursor: 'pointer' as const, transition: 'opacity 0.15s ease' },
       }),
     },
     exploreCtaText: {
@@ -659,7 +659,7 @@ function makeStyles(colors: ThemeColors) {
     replayLink: {
       alignItems: 'center',
       paddingVertical: SPACING.sm,
-      ...Platform.select({ web: { cursor: 'pointer' } }),
+      ...Platform.select({ web: { cursor: 'pointer' as const } }),
     },
     replayLinkText: {
       color: colors.textSecondary,
@@ -668,7 +668,7 @@ function makeStyles(colors: ThemeColors) {
     homeLink: {
       alignItems: 'center',
       paddingVertical: SPACING.xs,
-      ...Platform.select({ web: { cursor: 'pointer' } }),
+      ...Platform.select({ web: { cursor: 'pointer' as const } }),
     },
     homeLinkText: {
       color: colors.textSecondary,
