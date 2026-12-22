@@ -224,7 +224,7 @@ function makeStyles(colors: ThemeColors, viewportWidth: number) {
     settingsButton: {
       padding: 4,
       ...Platform.select({
-        web: { cursor: 'pointer' },
+        web: { cursor: 'pointer' as const },
       }),
     },
     settingsIcon: {
@@ -288,7 +288,7 @@ function makeStyles(colors: ThemeColors, viewportWidth: number) {
       paddingVertical: 8,
       ...Platform.select({
         web: {
-          cursor: 'pointer',
+          cursor: 'pointer' as const,
           transition: 'all 0.15s ease',
         },
       }),
@@ -327,7 +327,7 @@ function makeStyles(colors: ThemeColors, viewportWidth: number) {
       gap: SPACING.sm,
       ...Platform.select({
         web: {
-          cursor: 'pointer',
+          cursor: 'pointer' as const,
           transition: 'opacity 0.15s ease',
         },
       }),
@@ -353,7 +353,7 @@ function makeStyles(colors: ThemeColors, viewportWidth: number) {
       paddingVertical: SPACING.md,
       ...Platform.select({
         web: {
-          cursor: 'pointer',
+          cursor: 'pointer' as const,
           transition: 'opacity 0.15s ease',
         },
       }),
@@ -430,7 +430,7 @@ function makeStyles(colors: ThemeColors, viewportWidth: number) {
       gap: SPACING.xs,
       ...Platform.select({
         web: {
-          cursor: 'pointer',
+          cursor: 'pointer' as const,
           transition: 'all 0.2s ease',
         },
       }),
@@ -475,7 +475,7 @@ function makeStyles(colors: ThemeColors, viewportWidth: number) {
       borderColor: colors.border,
       ...Platform.select({
         web: {
-          cursor: 'pointer',
+          cursor: 'pointer' as const,
           transition: 'all 0.15s ease',
         },
       }),

@@ -594,7 +594,7 @@ function makeStyles(colors: ThemeColors) {
       borderRadius: RADIUS.full,
       paddingVertical: SPACING.md,
       alignItems: 'center',
-      ...Platform.select({ web: { cursor: 'pointer' } }),
+      ...Platform.select({ web: { cursor: 'pointer' as const } }),
     },
     shareButtonText: {
       color: colors.textOnColor,
@@ -616,7 +616,7 @@ function makeStyles(colors: ThemeColors) {
       borderWidth: 1.5,
       borderColor: colors.primary,
       marginTop: SPACING.xs,
-      ...Platform.select({ web: { cursor: 'pointer' } }),
+      ...Platform.select({ web: { cursor: 'pointer' as const } }),
     },
     myTakeButtonText: {
       color: colors.primary,
@@ -629,7 +629,7 @@ function makeStyles(colors: ThemeColors) {
       paddingVertical: SPACING.md,
       alignItems: 'center',
       borderWidth: 1,
-      ...Platform.select({ web: { cursor: 'pointer' } }),
+      ...Platform.select({ web: { cursor: 'pointer' as const } }),
     },
     igButtonText: {
       color: colors.textSecondary,
@@ -650,7 +650,7 @@ function makeStyles(colors: ThemeColors) {
       paddingVertical: SPACING.md,
       alignItems: 'center',
       ...Platform.select({
-        web: { cursor: 'pointer', transition: 'opacity 0.15s ease' },
+        web: { cursor: 'pointer' as const, transition: 'opacity 0.15s ease' },
       }),
     },
     nextButtonText: {
@@ -664,7 +664,7 @@ function makeStyles(colors: ThemeColors) {
       paddingVertical: SPACING.md,
       alignItems: 'center',
       ...Platform.select({
-        web: { cursor: 'pointer' },
+        web: { cursor: 'pointer' as const },
       }),
     },
     replayButtonText: {
@@ -675,7 +675,7 @@ function makeStyles(colors: ThemeColors) {
     homeButton2: {
       alignItems: 'center',
       paddingVertical: SPACING.sm,
-      ...Platform.select({ web: { cursor: 'pointer' } }),
+      ...Platform.select({ web: { cursor: 'pointer' as const } }),
     },
     homeButton2Text: {
       color: colors.textSecondary,
