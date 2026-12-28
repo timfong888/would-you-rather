@@ -67,6 +67,24 @@ jobs:
       - name: Verify data mirror
         run: npm run verify:data
 
+  # Story verification scripts (docs/verification.md). Separate from `unit` so the required checks are no slower.
+  verification:
+    name: verification
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Install dependencies
+        run: npm ci --no-audit --no-fund --ignore-scripts
+      - name: Run story verification scripts
+        run: bash scripts/run-verifications.sh .
+
   # Test the vercel.json ignoreCommand with a known docs-only commit and a known app commit.
   # Requires full history (fetch-depth: 0) to resolve those SHAs.
   ignore-cmd:
