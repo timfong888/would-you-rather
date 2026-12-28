@@ -8,7 +8,6 @@ import { join } from 'node:path';
 import { after, test } from 'node:test';
 
 const read = (file: string) => readFileSync(file, 'utf8');
-const stories = () => readdirSync('verification').filter((f) => /^verify-.*\.sh$/.test(f));
 const job = (name: string) =>
   read('.github/workflows/unit.yml').split(/\n(?= {2}[\w-]+:\n)/).find((block) => block.startsWith(`  ${name}:\n`)) ?? '';
 
@@ -27,8 +26,9 @@ test('WYR-55 C1: existing verification commands are inventoried and mapped to st
   const doc = read('docs/verification.md');
   const { scripts } = JSON.parse(read('package.json'));
   for (const name of Object.keys(scripts).filter((s) => /^(test|verify)\b/.test(s))) assert.ok(doc.includes(`npm ${name === 'test' ? 'test' : `run ${name}`}`), name);
-  assert.ok(stories().length > 0);
-  for (const script of stories()) {
+  const stories = readdirSync('verification').filter((f) => /^verify-.*\.sh$/.test(f));
+  assert.ok(stories.length > 0);
+  for (const script of stories) {
     assert.ok(doc.includes(`\`${script}\``), `${script} has no row in docs/verification.md`);
     for (const file of read(`verification/${script}`).match(/(?:tests|scripts)\/[\w./-]+\.(?:tsx?|json)/g) ?? []) assert.ok(existsSync(file), `${script}: ${file}`);
   }
