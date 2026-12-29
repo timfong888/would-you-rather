@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "comment": "Allowlist for agent-run.yml. 'reversible' dispatches immediately; 'one-way' requires environment gate (required reviewer: timfong888).",
+  "workflows": {
+    "wyr-ios-testflight": {
+      "file": "wyr-ios-testflight.yml",
+      "gate": "reversible",
+      "description": "Build WYR and upload to TestFlight"
+    },
+    "apple-version": {
+      "file": "apple-version.yml",
+      "gate": "reversible",
+      "description": "Build selection / version read-back"
+    },
+    "apple-screenshots-69": {
+      "file": "apple-screenshots-69.yml",
+      "gate": "reversible",
+      "description": "Upload App Store screenshots (dry run or apply)"
+    },
+    "apple-ready": {
+      "file": "apple-ready.yml",
+      "gate": "reversible",
+      "description": "Pre-submission readiness report (read-only)"
+    },
+    "apple-iap-create": {
+      "file": "apple-iap-create.yml",
+      "gate": "one-way",
+      "description": "Create IAP products (apply=true is irreversible)"
+    },
+    "apple-metadata": {
+      "file": "apple-metadata.yml",
+      "gate": "reversible",
+      "description": "Sync listing text (dry run or apply)"
+    },
+    "apple-review-info": {
+      "file": "apple-review-info.yml",
+      "gate": "reversible",
+      "description": "Set review contact info (dry run or apply)"
+    },
+    "apple-age-rating": {
+      "file": "apple-age-rating.yml",
+      "gate": "reversible",
+      "description": "Set age rating (dry run or apply)"
+    }
+  }
+}
