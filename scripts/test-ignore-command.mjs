@@ -70,6 +70,17 @@ let failed = 0;
   }
 }
 
+// Test 4: previous SHA not in the clone (git diff exits 128) → exit 1 (run build)
+{
+  const result = runIgnore('deadbeef'.repeat(5), '5491443');
+  if (result === 1) {
+    console.log('✓ missing previous SHA: exit 1 (run)');
+  } else {
+    console.error(`✗ missing previous SHA: expected exit 1, got ${result}`);
+    failed++;
+  }
+}
+
 if (failed > 0) {
   console.error(`\n${failed} test(s) failed.`);
   process.exit(1);
