@@ -12,6 +12,7 @@ name: iOS simulator smoke (Maestro)
 # - every value used inside `run:` comes from this file, not from event data.
 on:
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
     paths:
       - 'app/**'
       - 'components/**'
@@ -49,6 +50,7 @@ env:
 jobs:
   smoke:
     runs-on: macos-15
+    if: github.event_name == 'workflow_dispatch' || github.event.pull_request.draft == false
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
