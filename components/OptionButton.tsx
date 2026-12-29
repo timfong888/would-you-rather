@@ -101,7 +101,7 @@ function makeStyles(colors: ThemeColors) {
       overflow: 'hidden',
       ...Platform.select({
         web: {
-          cursor: 'pointer',
+          cursor: 'pointer' as const,
           transition: 'all 0.2s ease',
         },
       }),

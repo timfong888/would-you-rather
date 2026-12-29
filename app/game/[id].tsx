@@ -938,7 +938,7 @@ function makeStyles(colors: ThemeColors) {
       alignItems: 'center',
       ...Platform.select({
         web: {
-          cursor: 'pointer',
+          cursor: 'pointer' as const,
           transition: 'all 0.15s ease',
         },
       }),
@@ -958,7 +958,7 @@ function makeStyles(colors: ThemeColors) {
       borderWidth: 1,
       borderRadius: RADIUS.full,
       backgroundColor: colors.surface,
-      ...Platform.select({ web: { cursor: 'pointer' } }),
+      ...Platform.select({ web: { cursor: 'pointer' as const } }),
     },
     shareButton: {
       alignItems: 'center',
@@ -966,7 +966,7 @@ function makeStyles(colors: ThemeColors) {
       borderWidth: 1.5,
       borderRadius: RADIUS.full,
       backgroundColor: colors.surface,
-      ...Platform.select({ web: { cursor: 'pointer' } }),
+      ...Platform.select({ web: { cursor: 'pointer' as const } }),
     },
     shareButtonText: {
       fontSize: FONTS.sizes.md,
@@ -983,7 +983,7 @@ function makeStyles(colors: ThemeColors) {
       paddingHorizontal: SPACING.lg,
       ...Platform.select({
         web: {
-          cursor: 'pointer',
+          cursor: 'pointer' as const,
         },
       }),
     },
@@ -1070,7 +1070,7 @@ function makeStyles(colors: ThemeColors) {
       alignItems: 'center',
       ...Platform.select({
         web: {
-          cursor: 'pointer',
+          cursor: 'pointer' as const,
           transition: 'opacity 0.15s ease',
         },
       }),
@@ -1082,7 +1082,7 @@ function makeStyles(colors: ThemeColors) {
       borderWidth: 1.5,
       ...Platform.select({
         web: {
-          cursor: 'pointer',
+          cursor: 'pointer' as const,
           transition: 'opacity 0.15s ease',
         },
       }),
@@ -1096,7 +1096,7 @@ function makeStyles(colors: ThemeColors) {
       alignItems: 'center',
       paddingVertical: 16,
       borderRadius: RADIUS.full,
-      ...Platform.select({ web: { cursor: 'pointer', transition: 'opacity 0.15s ease' } }),
+      ...Platform.select({ web: { cursor: 'pointer' as const, transition: 'opacity 0.15s ease' } }),
     },
     shareCtaButtonText: {
       fontSize: 17,
@@ -1131,7 +1131,7 @@ function makeStyles(colors: ThemeColors) {
     getAppButton: {
       alignItems: 'center',
       paddingVertical: SPACING.sm,
-      ...Platform.select({ web: { cursor: 'pointer' } }),
+      ...Platform.select({ web: { cursor: 'pointer' as const } }),
     },
     getAppText: {
       color: colors.textSecondary,
@@ -1151,7 +1151,7 @@ function makeStyles(colors: ThemeColors) {
       alignSelf: 'flex-start',
       paddingVertical: SPACING.xs,
       ...Platform.select({
-        web: { cursor: 'pointer' },
+        web: { cursor: 'pointer' as const },
       }),
     },
     leaveBottomButton: {
@@ -1159,7 +1159,7 @@ function makeStyles(colors: ThemeColors) {
       paddingVertical: SPACING.sm,
       marginTop: SPACING.xs,
       ...Platform.select({
-        web: { cursor: 'pointer' },
+        web: { cursor: 'pointer' as const },
       }),
     },
     boringButton: {
@@ -1169,7 +1169,7 @@ function makeStyles(colors: ThemeColors) {
       minHeight: 44,
       justifyContent: 'center',
       ...Platform.select({
-        web: { cursor: 'pointer' },
+        web: { cursor: 'pointer' as const },
       }),
     },
     boringText: {

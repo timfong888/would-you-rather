@@ -22,7 +22,7 @@ const styles = StyleSheet.create({
   button: {
     padding: 4,
     ...Platform.select({
-      web: { cursor: 'pointer' },
+      web: { cursor: 'pointer' as const },
     }),
   },
   icon: {

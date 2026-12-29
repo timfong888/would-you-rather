@@ -394,7 +394,7 @@ function makeStyles(colors: ThemeColors) {
     },
     trialBannerPressable: {
       ...Platform.select({
-        web: { cursor: 'pointer', transition: 'opacity 0.15s ease' },
+        web: { cursor: 'pointer' as const, transition: 'opacity 0.15s ease' },
       }),
     },
     unlockedBanner: {
@@ -411,7 +411,7 @@ function makeStyles(colors: ThemeColors) {
       marginTop: SPACING.sm,
       ...Platform.select({
         web: {
-          cursor: 'pointer',
+          cursor: 'pointer' as const,
           transition: 'opacity 0.15s ease',
         },
       }),
@@ -465,7 +465,7 @@ function makeStyles(colors: ThemeColors) {
       borderWidth: 1,
       ...Platform.select({
         web: {
-          cursor: 'pointer',
+          cursor: 'pointer' as const,
           transition: 'all 0.15s ease',
         },
       }),
@@ -565,7 +565,7 @@ function makeStyles(colors: ThemeColors) {
       borderColor: colors.premium,
       ...Platform.select({
         web: {
-          cursor: 'pointer',
+          cursor: 'pointer' as const,
           transition: 'all 0.15s ease',
         },
       }),

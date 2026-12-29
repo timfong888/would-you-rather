@@ -300,7 +300,7 @@ function makeStyles(colors: ThemeColors) {
       paddingVertical: SPACING.md,
       gap: SPACING.sm,
       ...Platform.select({
-        web: { cursor: 'auto' },
+        web: { cursor: 'auto' as const },
       }),
     },
     rowPressed: {
@@ -371,7 +371,7 @@ function makeStyles(colors: ThemeColors) {
     ownerSecondaryBtn: {
       alignItems: 'center',
       paddingVertical: SPACING.xs,
-      ...Platform.select({ web: { cursor: 'pointer' } }),
+      ...Platform.select({ web: { cursor: 'pointer' as const } }),
     },
     ownerSecondaryBtnText: {
       color: colors.textSecondary,

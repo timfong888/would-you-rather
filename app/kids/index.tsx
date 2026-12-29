@@ -83,7 +83,7 @@ function makeStyles(colors: ThemeColors) {
       borderRadius: RADIUS.full,
       paddingVertical: SPACING.md,
       paddingHorizontal: SPACING.xl,
-      ...Platform.select({ web: { cursor: 'pointer' } }),
+      ...Platform.select({ web: { cursor: 'pointer' as const } }),
     },
     pickText: { color: colors.textOnColor, fontSize: FONTS.sizes.md, fontWeight: FONTS.weights.black, letterSpacing: 1 },
     list: { gap: SPACING.sm },

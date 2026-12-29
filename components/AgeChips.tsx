@@ -39,7 +39,7 @@ function makeStyles(colors: ThemeColors) {
       borderWidth: 1,
       borderColor: colors.border,
       backgroundColor: colors.surface,
-      ...Platform.select({ web: { cursor: 'pointer' } }),
+      ...Platform.select({ web: { cursor: 'pointer' as const } }),
     },
     chipOn: { backgroundColor: colors.primary, borderColor: colors.primary },
     chipText: { color: colors.textSecondary, fontSize: FONTS.sizes.sm, fontWeight: FONTS.weights.bold },

@@ -78,7 +78,7 @@ function makeStyles(colors: ThemeColors) {
       borderColor: colors.border,
       ...Platform.select({
         web: {
-          cursor: 'pointer',
+          cursor: 'pointer' as const,
           transition: 'transform 0.15s ease, box-shadow 0.15s ease',
         },
       }),

@@ -53,7 +53,7 @@ function makeStyles(colors: ThemeColors) {
       paddingVertical: SPACING.sm,
       paddingHorizontal: SPACING.lg,
       borderRadius: RADIUS.full,
-      ...Platform.select({ web: { cursor: 'pointer' } }),
+      ...Platform.select({ web: { cursor: 'pointer' as const } }),
     },
     optionSelected: { backgroundColor: colors.magenta },
     optionText: { color: colors.textSecondary, fontSize: FONTS.sizes.sm, fontWeight: FONTS.weights.bold },

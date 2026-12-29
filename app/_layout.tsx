@@ -218,7 +218,7 @@ const styles = StyleSheet.create({
   settingsBtn: {
     padding: 4,
     ...Platform.select({
-      web: { cursor: 'pointer' },
+      web: { cursor: 'pointer' as const },
     }),
   },
   settingsIcon: {
@@ -231,7 +231,7 @@ const styles = StyleSheet.create({
   },
   backBtn: {
     padding: 4,
-    ...Platform.select({ web: { cursor: 'pointer' } }),
+    ...Platform.select({ web: { cursor: 'pointer' as const } }),
   },
   backIcon: {
     fontSize: 24,

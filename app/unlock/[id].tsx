@@ -771,7 +771,7 @@ function makeStyles(colors: ThemeColors) {
       backgroundColor: colors.surfaceLight,
       alignItems: 'center',
       justifyContent: 'center',
-      ...Platform.select({ web: { cursor: 'pointer' } }),
+      ...Platform.select({ web: { cursor: 'pointer' as const } }),
     },
     badgeContainer: {
       alignItems: 'center',
@@ -884,7 +884,7 @@ function makeStyles(colors: ThemeColors) {
       paddingVertical: SPACING.md,
       alignItems: 'center',
       ...Platform.select({
-        web: { cursor: 'pointer', transition: 'opacity 0.15s ease' },
+        web: { cursor: 'pointer' as const, transition: 'opacity 0.15s ease' },
       }),
     },
     unlockBtnText: {
@@ -905,7 +905,7 @@ function makeStyles(colors: ThemeColors) {
     },
     restoreBtn: {
       paddingVertical: SPACING.sm,
-      ...Platform.select({ web: { cursor: 'pointer' } }),
+      ...Platform.select({ web: { cursor: 'pointer' as const } }),
     },
     restoreBtnText: {
       color: colors.textSecondary,
@@ -1037,7 +1037,7 @@ function makeStyles(colors: ThemeColors) {
     codeLink: {
       alignSelf: 'center',
       paddingVertical: SPACING.xs,
-      ...Platform.select({ web: { cursor: 'pointer' } }),
+      ...Platform.select({ web: { cursor: 'pointer' as const } }),
     },
     codeLinkText: {
       color: colors.textSecondary,
@@ -1070,7 +1070,7 @@ function makeStyles(colors: ThemeColors) {
     },
     codeSecondaryBtn: {
       paddingVertical: SPACING.xs,
-      ...Platform.select({ web: { cursor: 'pointer' } }),
+      ...Platform.select({ web: { cursor: 'pointer' as const } }),
     },
     codeSecondaryBtnText: {
       color: colors.textSecondary,
@@ -1080,7 +1080,7 @@ function makeStyles(colors: ThemeColors) {
       borderRadius: RADIUS.full,
       paddingVertical: SPACING.sm,
       paddingHorizontal: SPACING.lg,
-      ...Platform.select({ web: { cursor: 'pointer', transition: 'opacity 0.15s ease' } }),
+      ...Platform.select({ web: { cursor: 'pointer' as const, transition: 'opacity 0.15s ease' } }),
     },
     codeApplyBtnText: {
       color: '#FFFFFF',
@@ -1160,7 +1160,7 @@ function makeStyles(colors: ThemeColors) {
       alignItems: 'center',
       marginTop: SPACING.sm,
       ...Platform.select({
-        web: { cursor: 'pointer', transition: 'opacity 0.15s ease' },
+        web: { cursor: 'pointer' as const, transition: 'opacity 0.15s ease' },
       }),
     },
     startPlayingBtnText: {

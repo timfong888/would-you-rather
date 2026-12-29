@@ -115,7 +115,7 @@ function makeChipStyles(colors: ThemeColors) {
       paddingHorizontal: SPACING.md,
       paddingVertical: 6,
       ...Platform.select({
-        web: { cursor: 'pointer', transition: 'all 0.15s ease' },
+        web: { cursor: 'pointer' as const, transition: 'all 0.15s ease' },
       }),
     },
     chipEmoji: { fontSize: 13 },
@@ -157,7 +157,7 @@ function makeTabStyles(colors: ThemeColors) {
       paddingVertical: SPACING.sm,
       paddingHorizontal: SPACING.md,
       position: 'relative',
-      ...Platform.select({ web: { cursor: 'pointer' } }),
+      ...Platform.select({ web: { cursor: 'pointer' as const } }),
     },
     tabLabel: {
       color: colors.textSecondary,
@@ -473,7 +473,7 @@ function makeCardStyles(colors: ThemeColors) {
       alignItems: 'center',
       marginTop: SPACING.xs,
       ...Platform.select({
-        web: { cursor: 'pointer', transition: 'all 0.15s ease' },
+        web: { cursor: 'pointer' as const, transition: 'all 0.15s ease' },
       }),
     },
     playButtonText: {
@@ -678,7 +678,7 @@ function makeStyles(colors: ThemeColors) {
       borderRadius: RADIUS.full,
       paddingHorizontal: SPACING.md,
       paddingVertical: 8,
-      ...Platform.select({ web: { cursor: 'pointer' } }),
+      ...Platform.select({ web: { cursor: 'pointer' as const } }),
     },
     browseButtonText: {
       color: colors.textSecondary,
@@ -723,7 +723,7 @@ function makeStyles(colors: ThemeColors) {
     clearFilter: {
       fontSize: FONTS.sizes.sm,
       fontWeight: FONTS.weights.semibold,
-      ...Platform.select({ web: { cursor: 'pointer' } }),
+      ...Platform.select({ web: { cursor: 'pointer' as const } }),
     },
     feed: {
       paddingHorizontal: SPACING.lg,
