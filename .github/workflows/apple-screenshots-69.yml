@@ -3,7 +3,10 @@ name: Apple Screenshots 6.9" upload
 # Uploads the 6 composed PNGs from store/ios/screenshots/iphone-6.9/ to the
 # APP_IPHONE_69 (1320×2868) screenshot set via App Store Connect API.
 # DRY RUN by default: validates PNG dimensions and prints file list; no API calls.
-# Set apply=true only when Tim has approved the screenshots for submission.
+# Set apply=true to capture fresh screenshots and upload them immediately. The
+# images uploaded are whatever the simulator renders during this run — there is no
+# separate approval step between capture and upload. Approve the run, not a
+# pre-reviewed set of images on main.
 # NEVER calls reviewSubmissions or any publish path.
 on:
   workflow_dispatch:
@@ -28,19 +31,47 @@ permissions:
   contents: read
 
 jobs:
+  # Capture fresh screenshots before an apply run so the upload always uses current art.
+  # Skipped for dry-run dispatches (apply=false). Actor-gated so a collaborator who
+  # dispatches with apply=true is blocked here rather than triggering a 60-min macOS
+  # build and an auto-merge before reaching the upload actor check.
+  capture:
+    name: Capture screenshots (apply only)
+    # Rerun guard: triggering_actor differs from actor on a rerun initiated by another user.
+    if: inputs.apply && github.actor == 'timfong888' && github.triggering_actor == 'timfong888'
+    permissions:
+      contents: write
+      pull-requests: write
+    uses: ./.github/workflows/ios-simulator-screenshots.yml
+
   upload:
+    needs: [capture]
     runs-on: ubuntu-latest
     # Key-holding job: runs only from main (GitHub environment branch rule, #246).
-    if: github.actor == 'timfong888'
+    # always() lets this run even when capture was skipped (dry run).
+    if: >
+      always() &&
+      github.actor == 'timfong888' &&
+      github.triggering_actor == 'timfong888' &&
+      (!inputs.apply || needs.capture.result == 'success')
     environment: apple-ops
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           persist-credentials: false
-          # Always read PNGs from main so the upload set matches what has been
-          # reviewed and merged, regardless of which ref triggered the dispatch.
           ref: main
+
+      # When capture ran (apply=true), use the artifact it produced rather than the
+      # git tree. publish-screenshots may only have queued an auto-merge; main might
+      # still be stale. The artifact is the authoritative freshly-captured set.
+      - name: Download composed screenshots from capture
+        if: inputs.apply
+        uses: actions/download-artifact@fa0a91b85d4f404e444306234b6b2a7f4e09b494 # v4.1.8
+        with:
+          name: composed-screenshots-iphone-6.9
+          path: store/ios/screenshots/iphone-6.9/
+
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 20
